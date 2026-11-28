@@ -301,6 +301,18 @@ def boost_comments(kid: int):
     return {"ok": True}
 
 
+@app.post("/api/keywords/{kid}/boost_scans")
+def boost_scans(kid: int):
+    """그 키워드가 보는 커뮤니티의 '통째로 받기' 작업을 맨 앞으로(최근 달부터)."""
+    n = 0
+    for s in q("SELECT name FROM subreddits WHERE keyword_id=? AND kind='mention'", (kid,)):
+        if worker._bulk(s["name"]):
+            worker.enqueue_scans(s["name"], kid, -20)
+            n += x("UPDATE jobs SET priority=-20, tries=0, next_at=0 WHERE kind='scan' AND lower(sub)=lower(?) "
+                   "AND status IN ('queued','hold')", (s["name"],)).rowcount
+    return {"ok": True, "jobs": n}
+
+
 @app.post("/api/unboost_sub")
 def unboost_sub(body: BoostIn):
     """맨 앞에 세운 무거운 커뮤니티 작업을 보통 순서로 되돌림(줄을 막을 때)."""
