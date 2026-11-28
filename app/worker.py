@@ -85,6 +85,32 @@ def reddit_terms(kid):
     return [t for t in out if not any(u != t and (p := _pat(u)) and p.search(t.lower()) for u in out)]
 
 
+def covered(rows):
+    """(term, month) → 그 달을 조각 창(쪼갠 표시 제외)이 다 덮었는지."""
+    days = {}
+    for r in rows:
+        if r["status"] == "split" or not r["start"] or not r["end"]:
+            continue
+        m = r["start"][:7]
+        d = (dt.date.fromisoformat(r["end"]) - dt.date.fromisoformat(r["start"])).days
+        days[(r["term"], m)] = days.get((r["term"], m), 0) + d
+    out = set()
+    for (t, m), d in days.items():
+        a, b = month_bounds(m)
+        if d >= (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days:
+            out.add((t, m))
+    return out
+
+
+def _heal(sub, term):
+    rows = q("SELECT term,start,end,status FROM mention_windows WHERE sub=? AND term=?", (sub, term))
+    cov = covered(rows)
+    busy = {r["month"] for r in q(f"SELECT DISTINCT month FROM jobs WHERE kind='mention' AND sub=? AND term=? AND status IN {ACTIVE}", (sub, term))}
+    busy |= {r["start"][:7] for r in q(f"SELECT start FROM jobs WHERE kind IN ('mention') AND sub=? AND term=? AND status IN {ACTIVE}", (sub, term)) if r["start"]}
+    for m in {r["start"][:7] for r in rows} - {mm for _, mm in cov} - busy:
+        x("DELETE FROM mention_windows WHERE sub=? AND term=? AND substr(start,1,7)=?", (sub, term, m))
+
+
 def enqueue_keyword(kid, refresh=False):
     try:
         _enqueue_keyword(kid, refresh)
@@ -187,6 +213,7 @@ def _enqueue_keyword(kid, refresh=False):
                 for m in redo:
                     x("DELETE FROM mention_windows WHERE sub=? AND term=? AND substr(start,1,7)=?",
                       (s["name"], t, m))
+            _heal(s["name"], t)   # 쪼갠 뒤 조각이 사라져 '빈 달'이 된 곳은 지우고 다시 받음
             have = {r["start"] for r in q(
                 "SELECT start FROM mention_windows WHERE sub=? AND term=?", (s["name"], t))}
             years = {}

@@ -737,8 +737,9 @@ def build(kid: int):
                     roots.add((r["term"], m))
                 if r["status"] != "split":
                     cnt[(r["term"], m)] = cnt.get((r["term"], m), 0) + (r["count"] or 0)
+            cov = worker.covered(q(f"SELECT term,start,end,status FROM mention_windows WHERE sub=? AND term IN ({ph})", (s, *tms)))
             out[s] = {m: {tm.removeprefix("c:"): cnt.get((tm, m), 0) for tm in tms} for m in months
-                      if (s, m) not in pending and all((tm, m) in roots for tm in tms)}
+                      if (s, m) not in pending and all((tm, m) in roots and (tm, m) in cov for tm in tms)}   # 달 전체를 다 센 것만(빈 조각이 0으로 보이지 않게)
         return out
 
     rterms = worker.reddit_terms(kid)
