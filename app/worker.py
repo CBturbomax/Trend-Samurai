@@ -437,6 +437,10 @@ def do_scan(job):
     _set(job, "done", f"글 {p['n']}개 받아 {len(terms)}개 검색어 셈")
 
 
+def _real(ts):
+    return sum(1 for t in ts if not isinstance(t, float))   # 봇 댓글(float) 제외
+
+
 def do_mention(job):
     sub = job["sub"]
     if not job["term"].startswith(CPFX) and _bulk(sub):   # 통째로 받기로 바뀐 커뮤니티
@@ -447,7 +451,7 @@ def do_mention(job):
     was_hold = job["status_before"] == "hold"
     try:
         ts = _search_retry(job, job["start"], job["end"], 3)
-        n = len(ts)
+        n = _real(ts)
         if days > 40:   # 여러 달짜리 요청: 100건씩 이어 받아 달별로 나눔(달마다 따로 묻는 것보다 요청 수가 훨씬 적음)
             months = [m for m in all_months() if job["start"][:7] <= m and month_bounds(m)[1] <= max(job["end"], month_bounds(job["start"][:7])[1])]
             page = ts
@@ -464,7 +468,7 @@ def do_mention(job):
             if len(page) == 100 or broke:  # 다 못 받음 → 받은 것 중 '끝난 달'은 저장하고, 나머지 기간만 다음 작업으로(전엔 전부 버림)
                 last_m = dt.datetime.fromtimestamp(ts[-1], dt.timezone.utc).strftime("%Y-%m")
                 cnt = {}
-                for t in ts:
+                for t in (t for t in ts if not isinstance(t, float)):
                     k = dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m")
                     cnt[k] = cnt.get(k, 0) + 1
                 for m in [m for m in months if m < last_m]:
@@ -482,7 +486,7 @@ def do_mention(job):
                 state["sub_streak"][sub] = 0
                 return _set(job, "done", f"{len(ts)}건 받음 → ~{last_m} 저장, 나머지는 이어서")
             cnt = {}
-            for t in ts:
+            for t in (t for t in ts if not isinstance(t, float)):
                 k = dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m")
                 cnt[k] = cnt.get(k, 0) + 1
             for m in months:
@@ -494,15 +498,15 @@ def do_mention(job):
             if job["term"].startswith(CPFX):
                 x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"cok:{sub}", "1", time.time()))
             return _set(job, "done", f"{len(ts)}건 · 요청 {pages}번")
-        if n >= 100 and days > 1:   # 한 달 창이 꽉 참 → 반으로 나누지 않고 이어 받기
+        if len(ts) >= 100 and days > 1:   # 한 달 창이 꽉 참 → 반으로 나누지 않고 이어 받기
             page = ts
             while len(page) == 100:
                 page = _search_retry(job, page[-1] + 1, job["end"])
-                n += len(page)
+                n += _real(page)
             ts = []
         while len(ts) == 100:  # 하루짜리 창인데도 100건: 이어서 받기
             ts = _search(job, ts[-1] + 1, job["end"])
-            n += len(ts)
+            n += _real(ts)
     except arctic.BadRequest as e:
         return _set(job, "failed", str(e)[:150])
     except arctic.SlowDown as e:

@@ -97,6 +97,10 @@ async def lifespan(app):
                 if r:
                     worker.make_bulk(r[0]["name"], r[0]["keyword_id"], prio)
         x("INSERT OR REPLACE INTO meta VALUES('bulk_v1','1',?)", (time.time(),))
+    # 봇 안내 댓글(AsianBeauty: '메디큐브 언급 글 삭제됨')이 댓글 수에 섞였던 곳 → 다시 셈
+    if not q("SELECT 1 FROM meta WHERE key='botfix_v1'"):
+        x("DELETE FROM mention_windows WHERE term LIKE 'c:%' AND lower(sub)='asianbeauty'")
+        x("INSERT OR REPLACE INTO meta VALUES('botfix_v1','1',?)", (time.time(),))
     # 댓글: 여러 달짜리 대기 작업은 지우고 달 단위로 다시(아래 enqueue에서)
     x("DELETE FROM jobs WHERE kind='mention' AND term LIKE 'c:%' AND status IN ('queued','hold') AND julianday(end)-julianday(start) > 40")
     # 댓글은 대표 검색어 하나만: 그 밖의 댓글 검색 대기분 정리
@@ -637,6 +641,13 @@ def probe_ttcc(tag: str = "medicube", period: int = 1095, country: str = "US"):
         return tk.creative_center(tag, period, country)
     except Exception as e:
         return {"err": f"{type(e).__name__}: {e}"[:300]}
+
+
+@app.get("/api/windows")
+def windows(sub: str, term: str):
+    """점검용: 한 커뮤니티·검색어의 저장된 창과 남은 작업."""
+    return {"windows": [dict(r) for r in q("SELECT start,end,count,status FROM mention_windows WHERE lower(sub)=lower(?) AND term=? ORDER BY start", (sub, term))],
+            "jobs": [dict(r) for r in q("SELECT start,end,status,tries,priority,msg FROM jobs WHERE kind='mention' AND lower(sub)=lower(?) AND term=? AND status!='done' ORDER BY start", (sub, term))]}
 
 
 @app.get("/api/diag")

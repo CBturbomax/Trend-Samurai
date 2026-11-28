@@ -66,12 +66,18 @@ def list_posts(sub, after, before):
         "limit": 100, "sort": "asc", "fields": "id,created_utc,title,selftext"}, 90)
 
 
+BOTS = {"automoderator"}
+
+
 def search_comments(sub, term, after, before):
-    """본문에 term이 든 댓글의 created_utc 목록(최대 100개, 오래된 순). 글 검색보다 무거워 달 단위로 씀."""
+    """본문에 term이 든 댓글의 created_utc 목록(최대 100개, 오래된 순). 글 검색보다 무거워 달 단위로 씀.
+    봇 댓글(예: '메디큐브 언급 글은 삭제됨' 자동 안내)은 소수 시각(float)으로 돌려줌 → 이어 받기엔 쓰고 셀 때는 뺌."""
+    after = int(after) if isinstance(after, float) else after
     data = _get("/api/comments/search", {
         "subreddit": sub, "body": term, "after": after, "before": before,
-        "limit": 100, "sort": "asc", "fields": "created_utc"})
-    return [d["created_utc"] for d in data]
+        "limit": 100, "sort": "asc", "fields": "created_utc,author"})
+    return [d["created_utc"] + 0.25 if (d.get("author") or "").lower() in BOTS or (d.get("author") or "").lower().endswith("bot")
+            else d["created_utc"] for d in data]
 
 
 def find_subreddits(prefix):
