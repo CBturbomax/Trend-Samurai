@@ -301,12 +301,21 @@ def boost_comments(kid: int):
     return {"ok": True}
 
 
+@app.post("/api/unboost_scans")
+def unboost_scans():
+    x("UPDATE jobs SET priority=2 WHERE kind='scan' AND priority<0 AND status IN ('queued','hold')")
+    return {"ok": True}
+
+
 @app.post("/api/keywords/{kid}/boost_scans")
 def boost_scans(kid: int):
     """그 키워드가 보는 커뮤니티의 '통째로 받기' 작업을 맨 앞으로(최근 달부터)."""
     n = 0
+    d = build(kid)
+    months = [m for m in d["months"] if m >= C.MENTION_POST_START and m < d["cur_month"]]
     for s in q("SELECT name FROM subreddits WHERE keyword_id=? AND kind='mention'", (kid,)):
-        if worker._bulk(s["name"]):
+        have = (d.get("mentions") or {}).get(s["name"], {})
+        if worker._bulk(s["name"]) and any(m not in have for m in months):   # 이 키워드에 빈 달이 있는 곳만
             worker.enqueue_scans(s["name"], kid, -20)
             n += x("UPDATE jobs SET priority=-20, tries=0, next_at=0 WHERE kind='scan' AND lower(sub)=lower(?) "
                    "AND status IN ('queued','hold')", (s["name"],)).rowcount
