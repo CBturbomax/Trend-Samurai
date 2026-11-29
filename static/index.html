@@ -294,7 +294,7 @@ function visMonths(ms){const n=S.range==='1y'?13:S.range==='3y'?37:ms.length;ret
 
 /* ───── 차트 (손코딩 SVG) ─────
    series: [{name,color,pts:{'2024-01':값|null}}]  o:{title,desc,source,foot,months,cur} */
-function curF(){const d=S.data||Object.values(S.cmpData||{})[0];if(!d||!d.cur_month||!d.days_elapsed)return null;const m=d.cur_month,n=new Date(+m.slice(0,4),+m.slice(5),0).getDate();return d.days_elapsed<n?n/d.days_elapsed:null}
+function curF(){return null}   // 진행 중인 달은 추정 없이 오늘까지의 실제 값만
 function chart(id,o){
   const pl=PLAT[S.tab];
   if(pl)o.series.forEach(x=>{if(x.bold||x.isTotal||o.series.length===1)x.color=pl.c});
@@ -376,7 +376,7 @@ function hover(e){const svg=e.target.closest&&e.target.closest('.pcwrap svg');if
   svg.querySelector('.hov').innerHTML=r.series.filter(s=>s.pts[m]!=null).map(s=>`<circle cx="${x}" cy="${Yv(s.pts[m])}" r="4.5" fill="${s.color}" stroke="#fff" stroke-width="1.5"/>`).join('');
   const tip=svg.parentNode.querySelector('.tip');
   const F=m===r.o.cur&&!r.o.index&&!r.o.daily?curF():null;
-  tip.innerHTML=`<div class="tip-h">${m}${m===r.o.cur?' · 진행 중'+(F?` (오늘까지 · 월말 추정)`:''):''}</div>`+r.series.filter(s=>s.pts[m]!=null).sort((a,b)=>b.pts[m]-a.pts[m]).map(s=>`<div class="tip-r"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${fmt(s.pts[m])}${F?` → ${fmt(Math.round(s.pts[m]*F))}`:''}</b></div>`).join('');
+  tip.innerHTML=`<div class="tip-h">${m}${m===r.o.cur?' · 진행 중 (오늘까지)':''}</div>`+r.series.filter(s=>s.pts[m]!=null).sort((a,b)=>b.pts[m]-a.pts[m]).map(s=>`<div class="tip-r"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${fmt(s.pts[m])}${F?` → ${fmt(Math.round(s.pts[m]*F))}`:''}</b></div>`).join('');
   tip.style.display='block';const px=x/W*b.width;tip.style.left=Math.max(0,px>b.width/2?px-tip.offsetWidth-14:px+14)+'px'}
 function unhover(svg){svg.querySelector('.guide').style.display='none';svg.querySelector('.hov').innerHTML='';svg.parentNode.querySelector('.tip').style.display='none'}
 document.addEventListener('mousemove',hover);document.addEventListener('touchmove',hover,{passive:true});document.addEventListener('touchstart',hover,{passive:true});
@@ -388,7 +388,7 @@ function ownSeries(d,idx){ // idx 0=글, 1=댓글 → 하루 평균
   return Object.entries(d.own).map(([sub,ms],i)=>({name:'r/'+sub,color:PAL[i%PAL.length],mode:S.unit==='daily'?'daily':'avg',raw:Object.fromEntries(Object.entries(ms).map(([m,v])=>[m,v[idx]])),
     pts:Object.fromEntries(Object.entries(ms).map(([m,v])=>[m,S.unit==='daily'?v[idx]/daysIn(m,d):v[idx]]))}));
 }
-const UN=()=>S.unit==='daily'?{t:'하루 평균 ',u:'개/일',s:'/일',n:''}:{t:'월별 ',u:'개/월',s:'/월',n:' 이번 달: 빈 점=오늘까지, ◆=월말 추정(지난 일수 비례).'};
+const UN=()=>S.unit==='daily'?{t:'하루 평균 ',u:'개/일',s:'/일',n:''}:{t:'월별 ',u:'개/월',s:'/월',n:' 이번 달(빈 점)은 오늘까지의 실제 합계.'};
 function sumAny(name,list,months){const pts={};months.forEach(m=>{const v=list.map(s=>s.pts[m]).filter(x=>x!=null);if(v.length)pts[m]=v.reduce((a,b)=>a+b,0)});return{name,color:Y,bold:true,pts,mode:'avg'}}
 const ownAll=(d,idx)=>{const l=ownSeries(d,idx);if(l.length<2)return l;if(S.unit!=='daily')return totalOf('합계',l);const t=sumAny('합계',l,d.months);if(S.unit==='daily'){t.mode='daily';t.raw={};d.months.forEach(m=>{const v=l.map(s=>s.raw[m]).filter(x=>x!=null);if(v.length)t.raw[m]=v.reduce((a,b)=>a+b,0)})}return[t,...l]};
 function totalOf(name,list){return[{name,color:Y,bold:true,isTotal:true,pts:{}},...list.map(x=>({...x,part:true}))]}

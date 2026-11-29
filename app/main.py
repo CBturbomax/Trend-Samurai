@@ -865,7 +865,7 @@ def build(kid: int):
 _ALERT = {"t": 0.0, "v": None}
 
 
-def _highs(name, pts, cur, min_n=12):
+def _highs(name, pts, cur, min_n=12, tie_ok=False):
     """pts: {기간: 값}. 마지막 완료 기간 값이 이전 최고를 넘으면 신고가, 최고의 95% 이상이면 근접."""
     ks = sorted(k for k, v in pts.items() if v is not None and k != cur)
     if len(ks) < min_n:
@@ -875,6 +875,8 @@ def _highs(name, pts, cur, min_n=12):
     top = max(prev, v)
     if top <= 0 or v <= 0:
         return None
+    if tie_ok and v == prev:   # 검색 관심도(지수): 이전 최고와 같으면 '최고 타이'도 신고가로(예: 92 → 92)
+        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100}
     if sum(1 for k in ks if pts[k] == top) >= 2:   # 최고값이 여러 달 같음 = 수집 한도에 걸린 값(진짜 신고가 아님)
         return None
     if v > prev:
@@ -895,7 +897,7 @@ def keyword_alerts(d):
             for pts in (w, tw.get((gp, "JP")) or (tw.get(("web", "JA")) if gp == "web" else None)):
                 if pts:
                     done = {k: v[0] for k, v in sorted(pts.items()) if not v[1]}
-                    cands.append(_highs(label, {k: done[k] for k in sorted(done)[-104:]}, None, 26))
+                    cands.append(_highs(label, {k: done[k] for k in sorted(done)[-104:]}, None, 26, True))
             cands = [c for c in cands if c]
             if cands:
                 out.append(max(cands, key=lambda c: (c["kind"] == "high", c["pct"])))
@@ -908,7 +910,7 @@ def keyword_alerts(d):
         out.append(_highs(label, s, cur))
     pw = next((t["points"] for t in d.get("trends_w", []) if t["gprop"] == "pinterest" and t["geo"] == "US" and t["points"]), None)
     if pw:   # 핀터레스트 주간(미국, 최근 2년): 마지막 주가 지난 최고를 넘었나
-        out.append(_highs("핀터레스트 검색", {k: v[0] for k, v in sorted(pw.items())}, None, 26))
+        out.append(_highs("핀터레스트 검색", {k: v[0] for k, v in sorted(pw.items())}, None, 26, True))
     # 유튜브 영상 수는 아직 달마다 받은 깊이(1차 3페이지/2차 8페이지)가 달라 최근 달이 높게 나옴 → 2차가 끝날 때까지 알림에서 제외
     rp = {}
     for ms in d["own"].values():
