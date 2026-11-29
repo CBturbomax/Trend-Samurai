@@ -419,7 +419,7 @@ def do_scan(job):
     key = f"scanp:{sub.lower()}:{m}"
     terms = _scan_terms(sub)
     pats = {t: _pat(t) for t in terms}
-    title_only = sub.lower() in C.GIANT_SUBS
+    title_only = False   # 통째로 받을 땐 본문도 이미 받으므로 큰 커뮤니티도 제목+본문(제목만이면 실측 2.5배 적게 셈)
     r = q("SELECT value FROM meta WHERE key=?", (key,))
     p = json.loads(r[0]["value"]) if r else {"after": a, "ids": [], "cnt": {}, "n": 0}
     cnt = p["cnt"]

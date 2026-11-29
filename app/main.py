@@ -97,6 +97,20 @@ async def lifespan(app):
                 if r:
                     worker.make_bulk(r[0]["name"], r[0]["keyword_id"], prio)
         x("INSERT OR REPLACE INTO meta VALUES('bulk_v1','1',?)", (time.time(),))
+    # 큰 커뮤니티(제목만 세던 곳) 중 통째로 받는 곳: 본문까지 다시 셈
+    if not q("SELECT 1 FROM meta WHERE key='fullscan_v1'"):
+        for r in q("SELECT key FROM meta WHERE key LIKE 'bulk:%'"):
+            sb = r["key"][5:]
+            if sb not in C.GIANT_SUBS:
+                continue
+            row = q("SELECT keyword_id, name FROM subreddits WHERE kind='mention' AND lower(name)=? LIMIT 1", (sb,))
+            if not row:
+                continue
+            x("DELETE FROM mention_windows WHERE lower(sub)=? AND term NOT LIKE 'c:%'", (sb,))
+            x("DELETE FROM jobs WHERE kind='scan' AND lower(sub)=? AND status IN ('queued','hold')", (sb,))
+            x("DELETE FROM meta WHERE key LIKE ?", (f"scanp:{sb}:%",))
+            worker.enqueue_scans(row[0]["name"], row[0]["keyword_id"], -20 if sb in ("skincareaddiction", "asianbeauty") else 2)
+        x("INSERT OR REPLACE INTO meta VALUES('fullscan_v1','1',?)", (time.time(),))
     # 봇 안내 댓글(AsianBeauty: '메디큐브 언급 글 삭제됨')이 댓글 수에 섞였던 곳 → 다시 셈
     if not q("SELECT 1 FROM meta WHERE key='botfix_v1'"):
         x("DELETE FROM mention_windows WHERE term LIKE 'c:%' AND lower(sub)='asianbeauty'")
