@@ -1090,7 +1090,10 @@ def _next(kinds=None, group=None):
         r = None
         if group == "reddit" and "mention" in kinds:
             state["rturn"] = state.get("rturn", 0) + 1
-            if state["rturn"] % 2 == 0:
+            if state["rturn"] % 2 == 1:   # 두 번에 한 번은 앞당기지 않은 통째 받기(앞당긴 건 통째 받기 줄이 맡음) → 다른 키워드도 계속 참
+                r = q("SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id WHERE j.status='queued' AND j.next_at<=? "
+                      "AND j.kind='scan' AND j.priority>=0 ORDER BY j.priority, j.month DESC, IFNULL(k.rank,9999), j.id LIMIT 1", (now,))
+            if not r and state["rturn"] % 2 == 0:
                 r = q("SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id "
                       f"WHERE j.status='queued' AND j.next_at<=? AND j.kind='mention' AND {cf} "
                       "ORDER BY j.priority, IFNULL(k.rank,9999), j.tries, j.month DESC, j.id LIMIT 1", (now,))
@@ -1163,7 +1166,8 @@ def loop(group="all", kinds=None):
                 time.sleep(2)
                 continue
             job["status_before"] = job["status"]
-            x("UPDATE jobs SET status='running' WHERE id=?", (job["id"],))
+            if not x("UPDATE jobs SET status='running' WHERE id=? AND status=?", (job["id"], job["status"])).rowcount:
+                continue   # 다른 줄이 먼저 가져감
             cur[group] = job
             HANDLERS[job["kind"]](job)
         except Exception as e:  # 예상 못 한 오류로 워커가 죽지 않게
