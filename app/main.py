@@ -48,13 +48,11 @@ async def lifespan(app):
     x("DELETE FROM jobs WHERE kind='ytstats' AND status!='done'")   # 유튜브 매일 누적 기록도 안 함
     # 구글 트렌드 대기열: 전세계(WW) 주간 → 일본 → 미국·월별 → 쇼핑 순(새 키워드 가산점 -10은 유지)
     x("""UPDATE jobs SET priority=(CASE
-          WHEN month='W' AND gprop='froogle' THEN 3
-          WHEN month='W' AND geo='WW' THEN 0
+          WHEN month='W' AND geo='WW' AND gprop='web' THEN 0
+          WHEN month='W' AND geo='WW' THEN 1
           WHEN month='W' AND geo='JP' THEN 1
-          WHEN month='W' THEN 2
-          WHEN geo='WW' AND gprop='web' THEN 1
-          WHEN geo='WW' THEN 2
-          WHEN gprop='web' THEN 3 ELSE 4 END) + (CASE WHEN priority<0 THEN -10 ELSE 0 END)
+          WHEN month='W' AND gprop='froogle' THEN 4
+          WHEN month='W' THEN 3 ELSE 6 END) + (CASE WHEN priority<0 THEN -10 ELSE 0 END)
         WHERE kind='trends' AND status IN ('queued','hold')""")
     x("DELETE FROM jobs WHERE kind='ytc' AND status!='done'")   # 유튜브 댓글 수는 수집하지 않음
     # 글 언급 기준이 바뀌면(제목만 → 제목+본문) 이전 집계를 지우고 다시 셈
@@ -322,6 +320,27 @@ def unboost_comments(kid: int):
 def boost_comments(kid: int):
     """그 키워드의 레딧 댓글 언급 작업을 맨 앞으로."""
     x("UPDATE jobs SET priority=-20, tries=0, next_at=0 WHERE keyword_id=? AND kind='mention' AND term LIKE 'c:%' AND status IN ('queued','hold')", (kid,))
+    return {"ok": True}
+
+
+@app.post("/api/trends_reorder")
+def trends_reorder():
+    """밀린 구글 작업 정리: 전세계 주간 먼저, 월별(5년)은 30일 안에 받은 건 취소."""
+    x("UPDATE jobs SET priority=CASE WHEN month='W' AND geo='WW' AND gprop='web' THEN 0 WHEN month='W' AND geo='WW' THEN 1 "
+      "WHEN month='W' AND gprop='froogle' THEN 4 WHEN month='W' THEN 3 ELSE 6 END, tries=0 WHERE kind='trends' AND status IN ('queued','hold') AND priority>-20")
+    cut = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).isoformat(timespec="seconds")
+    n = x("DELETE FROM jobs WHERE kind='trends' AND status IN ('queued','hold') AND IFNULL(month,'')!='W' AND EXISTS "
+          "(SELECT 1 FROM trends t WHERE t.batch=jobs.keyword_id||':'||jobs.gprop||':'||jobs.geo AND t.updated_at>?)", (cut,)).rowcount
+    left = {r["k"]: r["n"] for r in q("SELECT IFNULL(month,'M')||' '||gprop||' '||geo k, COUNT(*) n FROM jobs WHERE kind='trends' AND status IN ('queued','hold') GROUP BY 1")}
+    return {"ok": True, "deleted": n, "left": left}
+
+
+@app.post("/api/keywords/{kid}/trends_now")
+def trends_now(kid: int):
+    """그 키워드의 전세계 주간 구글·유튜브 검색을 바로 다시 받음(맨 앞)."""
+    for g in ("web", "youtube"):
+        x("DELETE FROM jobs WHERE kind='trends' AND keyword_id=? AND gprop=? AND geo='WW' AND month='W' AND status IN ('queued','hold')", (kid, g))
+        worker._add(kid, "trends", -20, gprop=g, geo="WW", month="W")
     return {"ok": True}
 
 

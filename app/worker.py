@@ -134,18 +134,18 @@ def _enqueue_keyword(kid, refresh=False):
         if s["kind"] == "own" and not q(
                 "SELECT 1 FROM sub_monthly WHERE sub=? AND updated_at>? LIMIT 1", (s["name"], fresh)):
             _add(kid, "totals", 0, sub=s["name"])
+    # 구글은 시간당 10~15건만 받아 줌 → 자주 볼 것만 자주: 전세계 주간 5일, 미국 주간·쇼핑 14일, 월별(5년) 30일
+    def ago(days):
+        return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).isoformat(timespec="seconds")
     for gprop, geo in C.TRENDS_COMBOS:
         g, r = gprop or "web", geo or "WW"
-        if not q("SELECT 1 FROM trends WHERE batch=? AND updated_at>? LIMIT 1", (f"{kid}:{g}:{r}", fresh)):
-            _add(kid, "trends", TREND_PRIO[(g, r)], gprop=g, geo=r)
-        # 주간 값: 6일 안에 받은 게 없으면 다시(전세계 먼저)
-        wk = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=6)).isoformat(timespec="seconds")
-        if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? AND updated_at>? LIMIT 1", (kid, g, r, wk)):
-            _add(kid, "trends", 0 if r == "WW" else 2, gprop=g, geo=r, month="W")
+        if not q("SELECT 1 FROM trends WHERE batch=? AND updated_at>? LIMIT 1", (f"{kid}:{g}:{r}", ago(30))):
+            _add(kid, "trends", 6, gprop=g, geo=r)
+        if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? AND updated_at>? LIMIT 1", (kid, g, r, ago(5 if r == "WW" else 14))):
+            _add(kid, "trends", {"web": 0, "youtube": 1}[g] if r == "WW" else 3, gprop=g, geo=r, month="W")
     # 구글 쇼핑 검색(전세계, 주간): 구매 의도에 가까운 검색
-    wk2 = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=6)).isoformat(timespec="seconds")
-    if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='froogle' AND geo='WW' AND updated_at>? LIMIT 1", (kid, wk2)):
-        _add(kid, "trends", 3, gprop="froogle", geo="WW", month="W")
+    if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='froogle' AND geo='WW' AND updated_at>? LIMIT 1", (kid, ago(14))):
+        _add(kid, "trends", 4, gprop="froogle", geo="WW", month="W")
     # 일본 브랜드: 일본에서 일본어로 검색한 구글·유튜브 주간(6일 안에 받은 게 없으면)
     if q("SELECT 1 FROM meta WHERE key=?", (f"ja:{kid}",)):
         wk = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=6)).isoformat(timespec="seconds")
