@@ -276,10 +276,12 @@ def daily_refresh():
 
 # ── arctic-shift 호출: 간격 지키기 + 실패 시 대기 ─────────────
 _cstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}   # 댓글 전용 줄의 대기 상태(글 줄과 따로)
+_sstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}   # 통째 받기 전용 줄
 
 
 def call(fn, *a):
-    st = _cstate if threading.current_thread().name == "worker-redditc" else state   # 댓글이 느리거나 실패해도 글 수집은 안 멈추게
+    name = threading.current_thread().name
+    st = _cstate if name == "worker-redditc" else _sstate if name == "worker-reddits" else state   # 줄마다 따로 대기(한 줄이 느려도 나머지는 계속)
     return _call(st, fn, *a)
 
 
@@ -397,7 +399,12 @@ def make_bulk(sub, kid, prio):
     enqueue_scans(sub, kid, prio)
 
 
+HEAVY_SUBS = {"skincareaddiction", "watches", "food", "sneakers", "makeupaddiction", "cooking", "japantravel"}   # 한 달 글 4천~1.5만 → 맨 뒤(가벼운 곳부터 채워야 더 많은 키워드가 빨리 참)
+
+
 def enqueue_scans(sub, kid, prio=3):
+    if sub.lower() in HEAVY_SUBS:
+        prio = max(prio, 4)
     terms = _scan_terms(sub)
     if not terms:
         return
@@ -1061,7 +1068,8 @@ HANDLERS["scan"] = do_scan
 
 # 사이트별로 줄을 따로 세워 동시에 처리(같은 사이트 안에서는 여전히 한 번에 하나)
 GROUPS = {
-    "reddit": ("totals", "mention", "discover", "scan"),
+    "reddit": ("totals", "mention", "discover"),
+    "reddits": ("scan",),   # 통째 받기(무거움)는 따로 — 검색·총계 작업이 안 밀리게
     "redditc": ("mention",),   # 레딧 댓글 언급만(느림) — 글 수집과 따로 돌림
     "youtube": ("yt", "ytc", "ytstats"),
     "etc": ("trends", "tiktok", "global"),
@@ -1071,6 +1079,10 @@ GROUPS = {
 
 def _next(kinds=None, group=None):
     kinds = kinds or tuple(HANDLERS)
+    if group == "reddits":
+        r = q("SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id WHERE j.status='queued' AND j.next_at<=? AND j.kind='scan' "
+              "ORDER BY j.priority, j.month DESC, IFNULL(k.rank,9999), j.id LIMIT 1", (time.time(),))
+        return dict(r[0]) if r else None
     if group in ("reddit", "redditc"):   # 레딧 글 줄은 댓글 작업 제외, 댓글 줄은 댓글 작업만
         cf = "j.term LIKE 'c:%'" if group == "redditc" else "(j.term IS NULL OR j.term NOT LIKE 'c:%')"
         now = time.time()
@@ -1080,7 +1092,7 @@ def _next(kinds=None, group=None):
             state["rturn"] = state.get("rturn", 0) + 1
             if state["rturn"] % 2 == 0:
                 r = q("SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id "
-                      f"WHERE j.status='queued' AND j.next_at<=? AND j.kind IN ('mention','scan') AND {cf} "
+                      f"WHERE j.status='queued' AND j.next_at<=? AND j.kind='mention' AND {cf} "
                       "ORDER BY j.priority, IFNULL(k.rank,9999), j.tries, j.month DESC, j.id LIMIT 1", (now,))
         if not r:
             r = q(f"SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id "
