@@ -650,6 +650,15 @@ def windows(sub: str, term: str):
             "jobs": [dict(r) for r in q("SELECT start,end,status,tries,priority,msg FROM jobs WHERE kind='mention' AND lower(sub)=lower(?) AND term=? AND status!='done' ORDER BY start", (sub, term))]}
 
 
+@app.get("/api/stacks")
+def stacks():
+    """점검용: 워커 스레드가 지금 어디서 멈춰 있는지."""
+    import sys, threading, traceback
+    names = {t.ident: t.name for t in threading.enumerate()}
+    return {names.get(i, str(i)): traceback.format_stack(f)[-6:] for i, f in sys._current_frames().items()
+            if names.get(i, "").startswith("worker")}
+
+
 @app.get("/api/diag")
 def diag():
     """저장 공간·DB 쓰기 상태(쓰기 오류 원인 찾기용)."""

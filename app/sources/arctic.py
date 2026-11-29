@@ -2,6 +2,8 @@
 import collections
 import datetime as dt
 
+import time
+
 import requests
 
 from ..config import ARCTIC_BASE, START_DATE
@@ -27,14 +29,20 @@ _s.headers["User-Agent"] = "keyword-tracker (personal research)"
 
 def _get(path, params, timeout=60):
     try:
-        r = _s.get(ARCTIC_BASE + path, params=params, timeout=timeout)
+        r = _s.get(ARCTIC_BASE + path, params=params, timeout=(10, timeout))
     except requests.RequestException as e:
         raise SlowDown(f"연결 오류: {type(e).__name__}")
     if r.status_code == 200:
         return r.json().get("data") or []
     if r.status_code == 429:
         wait = r.headers.get("X-RateLimit-Reset")
-        raise SlowDown("429 요청 제한", float(wait) if wait else None)
+        try:
+            w = float(wait) if wait else None
+        except ValueError:
+            w = None
+        if w and w > 1e9:   # 시각(epoch)으로 온 경우 → 남은 초로
+            w = w - time.time()
+        raise SlowDown("429 요청 제한", min(max(w, 5), 300) if w else None)   # 아무리 길어도 5분(전엔 상한이 없어 멈출 수 있었음)
     if r.status_code == 400:
         raise BadRequest(r.text[:200])
     raise SlowDown(f"HTTP {r.status_code}")
