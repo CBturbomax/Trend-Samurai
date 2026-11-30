@@ -101,6 +101,7 @@ async def lifespan(app):
         hv = sorted(worker.HEAVY_SUBS)
         x(f"UPDATE jobs SET priority=4 WHERE kind='scan' AND status IN ('queued','hold') AND lower(sub) IN ({','.join('?'*len(hv))})", hv)
         x("INSERT OR REPLACE INTO meta VALUES('scanorder_v1','1',?)", (time.time(),))
+    x("UPDATE jobs SET priority=-15 WHERE kind='scan' AND month=? AND priority>-15 AND status IN ('queued','hold')", (worker.all_months()[-1],))   # 이번 달 먼저
     # 큰 커뮤니티(제목만 세던 곳) 중 통째로 받는 곳: 본문까지 다시 셈
     if not q("SELECT 1 FROM meta WHERE key='fullscan_v1'"):
         for r in q("SELECT key FROM meta WHERE key LIKE 'bulk:%'"):

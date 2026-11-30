@@ -432,7 +432,7 @@ def enqueue_scans(sub, kid, prio=3):
         if m < C.MENTION_POST_START:
             break
         if len(have.get(m, ())) < len(terms):
-            _add(kid, "scan", prio, sub=sub, month=m)
+            _add(kid, "scan", -15 if m == all_months()[-1] else prio, sub=sub, month=m)   # 이번 달은 가벼우니 맨 앞(차트 끝이 비지 않게)
 
 
 def do_scan(job):
