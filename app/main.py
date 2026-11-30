@@ -355,7 +355,7 @@ def boost_scans(kid: int):
     """그 키워드가 보는 커뮤니티의 '통째로 받기' 작업을 맨 앞으로(최근 달부터)."""
     n = 0
     d = build(kid)
-    months = [m for m in d["months"] if m >= C.MENTION_POST_START and m < d["cur_month"]]
+    months = [m for m in d["months"] if m >= C.MENTION_POST_START]   # 이번 달도(빠지면 차트 끝이 비어 보임)
     for s in q("SELECT name FROM subreddits WHERE keyword_id=? AND kind='mention'", (kid,)):
         have = (d.get("mentions") or {}).get(s["name"], {})
         if worker._bulk(s["name"]) and any(m not in have for m in months):   # 이 키워드에 빈 달이 있는 곳만
