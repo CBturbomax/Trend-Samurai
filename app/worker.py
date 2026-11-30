@@ -630,10 +630,67 @@ def do_totals(job):
         t = job["tries"] + 1
         return _set(job, "hold" if t >= 6 else "queued", f"{e} · 재시도 {t}회",
                     time.time() + 3600 if t >= 6 else 0, t)
+    if not posts and not comments:   # 작은 커뮤니티는 아카이브에 월별 통계가 없음 → 글·댓글 목록을 넘기며 직접 셈
+        return _totals_listing(job)
     for m in sorted(set(posts) | set(comments)):
         x("INSERT OR REPLACE INTO sub_monthly VALUES(?,?,?,?,?)",
           (job["sub"], m, posts.get(m, 0), comments.get(m, 0), now_iso()))
-    _set(job, "done", "" if posts or comments else "데이터 없음")
+    _set(job, "done", "")
+
+
+def _ts(m):
+    return dt.datetime.strptime(m + "-01", "%Y-%m-%d").replace(tzinfo=dt.timezone.utc).timestamp()
+
+
+def _totals_listing(job, budget=240):
+    """월별 통계가 없는 전용 커뮤니티: 글·댓글을 100개씩 넘기며 달별로 셈. 한 번에 4분만 하고 진행 상황을 저장해 이어 함.
+    다 세면 다음부터는 지난달부터만 다시 셈."""
+    sub = job["sub"]
+    key = f"lst:{sub.lower()}"
+    r = q("SELECT value FROM meta WHERE key=?", (key,))
+    st = json.loads(r[0]["value"]) if r else {}
+    if "what" not in st:   # 새 회차 시작
+        st = {"from": st.get("from", C.START_DATE[:7]), "what": "posts", "after": None, "acc": {"posts": {}, "comments": {}}}
+    end = time.time()
+    t0 = time.time()
+    while st["what"]:
+        after = st["after"] or _ts(st["from"])
+        try:
+            ts = call(arctic.list_times, sub, st["what"], after, end)
+        except arctic.BadRequest as e:
+            return _set(job, "failed", str(e)[:150])
+        except arctic.SlowDown as e:
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(st), time.time()))
+            t = job["tries"] + 1
+            return _set(job, "queued", f"{e} · 직접 세는 중 · 재시도 {t}회", time.time() + 120, t)
+        acc = st["acc"][st["what"]]
+        for t_ in ts:
+            m = dt.datetime.fromtimestamp(t_, dt.timezone.utc).strftime("%Y-%m")
+            acc[m] = acc.get(m, 0) + 1
+        if len(ts) < 100:
+            st["what"], st["after"] = ("comments" if st["what"] == "posts" else None), None
+        else:
+            st["after"] = int(ts[-1])   # 같은 초에 여러 개면 경계에서 겹칠 수 있어 아래에서 다음 초부터
+            st["after"] += 1
+        if time.time() - t0 > budget and st["what"]:
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(st), time.time()))
+            m = dt.datetime.fromtimestamp(st["after"] or _ts(st["from"]), dt.timezone.utc).strftime("%Y-%m")
+            return _set(job, "queued", f"직접 세는 중({st['what']} {m}까지)", 0, 0)
+    # 다 셈 → 시작 달부터 이번 달까지 모두 저장(없는 달은 0)
+    cur = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
+    y, mo = map(int, st["from"].split("-"))
+    x("BEGIN")
+    while f"{y}-{mo:02d}" <= cur:
+        m = f"{y}-{mo:02d}"
+        x("INSERT OR REPLACE INTO sub_monthly VALUES(?,?,?,?,?)",
+          (sub, m, st["acc"]["posts"].get(m, 0), st["acc"]["comments"].get(m, 0), now_iso()))
+        y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+    x("COMMIT")
+    y, mo = map(int, cur.split("-"))
+    prev = f"{y - 1}-12" if mo == 1 else f"{y}-{mo - 1:02d}"
+    x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps({"from": prev}), time.time()))
+    n = sum(st["acc"]["posts"].values())
+    _set(job, "done", "" if n else "글 없음(직접 셈)")
 
 
 def do_trends(job):

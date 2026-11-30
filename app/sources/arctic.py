@@ -59,6 +59,14 @@ def monthly_totals(sub, what):
     return out
 
 
+def list_times(sub, what, after, before):
+    """검색어 없이 그 기간 글/댓글의 created_utc 목록(최대 100개, 오래된 순). 월별 통계가 없는 작은 커뮤니티를 직접 셀 때."""
+    path = "/api/posts/search" if what == "posts" else "/api/comments/search"
+    return [d["created_utc"] for d in _get(path, {
+        "subreddit": sub, "after": int(after), "before": int(before),
+        "limit": 100, "sort": "asc", "fields": "created_utc"}, 90)]
+
+
 def search_posts(sub, term, after, before, field="title"):
     """제목에 term이 든 글의 created_utc 목록(최대 100개, 오래된 순)."""
     data = _get("/api/posts/search", {
