@@ -655,8 +655,9 @@ def _totals_listing(job, budget=240):
     t0 = time.time()
     while st["what"]:
         after = st["after"] or _ts(st["from"])
+        before = min(end, after + 31 * 86400)   # 한 번에 한 달 범위만(넓게 물으면 아카이브가 시간 초과 422)
         try:
-            ts = call(arctic.list_times, sub, st["what"], after, end)
+            ts = call(arctic.list_times, sub, st["what"], after, before)
         except arctic.BadRequest as e:
             return _set(job, "failed", str(e)[:150])
         except arctic.SlowDown as e:
@@ -667,7 +668,9 @@ def _totals_listing(job, budget=240):
         for t_ in ts:
             m = dt.datetime.fromtimestamp(t_, dt.timezone.utc).strftime("%Y-%m")
             acc[m] = acc.get(m, 0) + 1
-        if len(ts) < 100:
+        if len(ts) < 100 and before < end:
+            st["after"] = int(before)   # 이 달 범위는 끝 → 다음 범위로
+        elif len(ts) < 100:
             st["what"], st["after"] = ("comments" if st["what"] == "posts" else None), None
         else:
             st["after"] = int(ts[-1])   # 같은 초에 여러 개면 경계에서 겹칠 수 있어 아래에서 다음 초부터
