@@ -118,6 +118,13 @@ def _heal(sub, term):
         x("DELETE FROM mention_windows WHERE sub=? AND term=? AND substr(start,1,7)=?", (sub, term, m))
 
 
+def last_done_week():
+    """구글 트렌드 주(일요일 시작) 중 다 끝난 마지막 주의 시작일."""
+    t = today()
+    sun = t - dt.timedelta(days=(t.weekday() + 1) % 7)   # 이번 주 일요일
+    return (sun - dt.timedelta(days=7)).isoformat()
+
+
 def enqueue_keyword(kid, refresh=False):
     try:
         _enqueue_keyword(kid, refresh)
@@ -148,7 +155,9 @@ def _enqueue_keyword(kid, refresh=False):
         g, r = gprop or "web", geo or "WW"
         if not q("SELECT 1 FROM trends WHERE batch=? AND updated_at>? LIMIT 1", (f"{kid}:{g}:{r}", ago(30))):
             _add(kid, "trends", 6, gprop=g, geo=r)
-        if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? AND updated_at>? LIMIT 1", (kid, g, r, ago(5 if r == "WW" else 14))):
+        lastw = q("SELECT MAX(week) w FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", (kid, g, r))[0]["w"]
+        behind = r == "WW" and (not lastw or lastw < last_done_week())   # 받긴 했어도 지난주가 빠졌으면(덜 끝난 주를 뺀 경로로 받은 경우) 다시
+        if behind or not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? AND updated_at>? LIMIT 1", (kid, g, r, ago(5 if r == "WW" else 14))):
             _add(kid, "trends", {"web": 0, "youtube": 1}[g] if r == "WW" else 3, gprop=g, geo=r, month="W")
     # 구글 쇼핑 검색(전세계, 주간): 구매 의도에 가까운 검색
     if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='froogle' AND geo='WW' AND updated_at>? LIMIT 1", (kid, ago(14))):
