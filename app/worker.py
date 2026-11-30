@@ -1210,6 +1210,9 @@ def _next(kinds=None, group=None):
             if state["rturn"] % 2 == 1:   # 두 번에 한 번은 앞당기지 않은 통째 받기(앞당긴 건 통째 받기 줄이 맡음) → 다른 키워드도 계속 참
                 r = q("SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id WHERE j.status='queued' AND j.next_at<=? "
                       "AND j.kind='scan' AND j.priority>=0 ORDER BY j.priority, j.month DESC, IFNULL(k.rank,9999), j.id LIMIT 1", (now,))
+            if not r and state["rturn"] % 2 == 0:   # 전용 커뮤니티 총계(몇 개 안 됨)가 언급 작업 뒤에 영영 밀리지 않게 먼저
+                r = q("SELECT j.* FROM jobs j WHERE j.status='queued' AND j.next_at<=? AND j.kind='totals' "
+                      "ORDER BY j.priority, j.id LIMIT 1", (now,))
             if not r and state["rturn"] % 2 == 0:
                 r = q("SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id "
                       f"WHERE j.status='queued' AND j.next_at<=? AND j.kind='mention' AND {cf} "
