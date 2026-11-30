@@ -430,13 +430,17 @@ def enqueue_scans(sub, kid, prio=3):
         return
     ph = ",".join("?" * len(terms))
     have = {}
-    for r in q(f"SELECT term, start FROM mention_windows WHERE sub=? AND term IN ({ph}) AND status!='split'", (sub, *terms)):
+    cur = all_months()[-1]
+    stale = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=20)).isoformat(timespec="seconds")
+    for r in q(f"SELECT term, start, updated_at FROM mention_windows WHERE sub=? AND term IN ({ph}) AND status!='split'", (sub, *terms)):
+        if r["start"][:7] == cur and (r["updated_at"] or "") < stale:   # 이번 달은 하루마다 다시 셈(전엔 한 번 받고 멈춤)
+            continue
         have.setdefault(r["start"][:7], set()).add(r["term"])
     for m in reversed(all_months()):
         if m < C.MENTION_POST_START:
             break
         if len(have.get(m, ())) < len(terms):
-            _add(kid, "scan", -15 if m == all_months()[-1] else prio, sub=sub, month=m)   # 이번 달은 가벼우니 맨 앞(차트 끝이 비지 않게)
+            _add(kid, "scan", -25 if m == cur else prio, sub=sub, month=m)   # 이번 달은 가벼우니 맨 앞(차트 끝이 비지 않게)
 
 
 def do_scan(job):
