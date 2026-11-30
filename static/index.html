@@ -560,17 +560,17 @@ function amzChart(d){   // 아마존 미국 검색량(월별 추정, Momentum Co
 function viewGoogle(d){return trendChart(d,'web')+(S.geo==='JP'?'':shopChart(d))}
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},names=Object.keys(t);if(!names.length)return '';
-  const all=[...new Set(names.flatMap(n=>Object.keys(t[n])))].sort().slice(-18);
+  let all=[...new Set(names.flatMap(n=>Object.keys(t[n])))].sort();all=all.slice(S.range==='1y'?-13:S.range==='3y'?-37:0);   // 기간 선택(전체·3년·1년) 그대로
   const Z=SZ(),{W,H,L,R,T,B,f}=Z,pw=W-L-R,ph=H-T-B,n=all.length,bw=pw/n*0.7;
   const tot=all.map(m=>names.reduce((a,k)=>a+(t[k][m]||0),0)),[ym,step]=nice(Math.max(...tot,1)),Yv=v=>T+ph-v/ym*ph;
   const col=i=>PAL[i%PAL.length];let g='';
   for(let v=0;v<=ym+1e-9;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#fff" stroke-opacity="${v?.06:.18}"/><text x="${L-8}" y="${Yv(v)+f*.35}" text-anchor="end" fill="#7d8996" font-size="${f}">${fmtS(v)}</text>`;
   all.forEach((m,i)=>{const x=L+pw*(i+.5)/n-bw/2;let acc=0;
     names.forEach((k,j)=>{const v=t[k][m]||0;if(!v)return;g+=`<rect x="${x}" y="${Yv(acc+v)}" width="${bw}" height="${Yv(acc)-Yv(acc+v)}" fill="${col(j)}"><title>${esc(k)}: ${fmt(Math.round(v))}</title></rect>`;acc+=v});
-    g+=`<text x="${x+bw/2}" y="${Yv(acc)-5}" text-anchor="middle" fill="#c5cdd6" font-size="${f-2}">${fmtS(acc)}</text>`;
-    if(i%3===0||i===n-1)g+=`<text x="${x+bw/2}" y="${H-B+f+8}" text-anchor="middle" fill="#7d8996" font-size="${f-1}">${m.slice(2).replace('-','.')}</text>`});
+    g+=`${n<=24||i===n-1||i%Math.ceil(n/12)===0?`<text x="${x+bw/2}" y="${Yv(acc)-5}" text-anchor="middle" fill="#c5cdd6" font-size="${f-2}">${fmtS(acc)}</text>`:''}`;
+    if(i%Math.max(1,Math.ceil(n/16))===0||i===n-1)g+=`<text x="${x+bw/2}" y="${H-B+f+8}" text-anchor="middle" fill="#7d8996" font-size="${f-1}">${m.slice(2).replace('-','.')}</text>`});
   const lm=all[n-1],py=(+lm.slice(0,4)-1)+lm.slice(4),rows=names.map((k,j)=>({k,j,v:t[k][lm]||0,p:t[k][py]})).sort((a,b)=>b.v-a.v);
-  return `<section class="panel chart-panel" style="--acc:#FF9900"><div class="panel-head"><h2>${ICO.amz}아마존 · 검색어별 검색량 (미국)</h2><span class="unit">최근 1년 많이 검색된 ${names.length}개 · 막대에 마우스를 올리면 검색어별 값</span></div>
+  return `<section class="panel chart-panel" style="--acc:#FF9900"><div class="panel-head"><h2>${ICO.amz}아마존 · 검색어별 검색량 (미국)</h2><span class="unit">최근 1년 많이 검색된 ${names.length}개 · 위 기간 버튼(전체·3년·1년)으로 범위 조절 · 막대에 마우스를 올리면 검색어별 값</span></div>
    <div class="legend">${rows.map(r=>`<span class="lg"><i style="background:${col(r.j)}"></i>${esc(r.k)}</span>`).join('')}</div>
    <div class="chart-box"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>
    <div class="table-wrap"><table class="data-table"><thead><tr><th>검색어</th><th>${lm}</th><th>1년 전</th><th>증감</th></tr></thead><tbody>${rows.map(r=>`<tr><td><i style="display:inline-block;width:10px;height:10px;background:${col(r.j)};margin-right:6px"></i>${esc(r.k)}</td><td>${fmt(Math.round(r.v))}</td><td>${r.p?fmt(Math.round(r.p)):'-'}</td><td>${r.p?((r.v/r.p-1)*100).toFixed(0)+'%':'신규'}</td></tr>`).join('')}</tbody></table></div></section>`}
