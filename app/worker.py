@@ -301,7 +301,7 @@ _sstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}   # 통째 받기
 
 def call(fn, *a):
     name = threading.current_thread().name
-    st = _cstate if name == "worker-redditc" else _sstate if name == "worker-reddits" else state   # 줄마다 따로 대기(한 줄이 느려도 나머지는 계속)
+    st = _cstate if name == "worker-redditc" else _sstate if name in ("worker-reddits", "worker-reddtot") else state   # 줄마다 따로 대기(한 줄이 느려도 나머지는 계속)
     return _call(st, fn, *a)
 
 
@@ -1185,7 +1185,8 @@ HANDLERS["amz"] = do_amz
 
 # 사이트별로 줄을 따로 세워 동시에 처리(같은 사이트 안에서는 여전히 한 번에 하나)
 GROUPS = {
-    "reddit": ("totals", "mention", "discover"),
+    "reddit": ("mention", "discover"),
+    "reddtot": ("totals",),   # 전용 커뮤니티 총계(작은 곳은 직접 세서 오래 걸림) — 따로 돌려 언급 작업에 안 밀리게
     "reddits": ("scan",),   # 통째 받기(무거움)는 따로 — 검색·총계 작업이 안 밀리게
     "redditc": ("mention",),   # 레딧 댓글 언급만(느림) — 글 수집과 따로 돌림
     "youtube": ("yt", "ytc", "ytstats"),
