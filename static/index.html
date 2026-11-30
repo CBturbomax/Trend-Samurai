@@ -541,7 +541,14 @@ function viewTiktok(d){
   return `<div class="box dim small warn">게시물 활동 지수 · 2026-10부터 집계 기준이 바뀌어 급등 · 참고만</div>`
     +chart('tt-hist',{daily:true,months:wk,cur:null,title:`참고 · ${esc(d.keyword)} 게시물 활동 지수 (주간)`,desc:'상대 지수',foot:'',source:'',series:[{name:'활동 지수',color:'#6b7785',pts}]});
 }
-function viewGoogle(d){return trendChart(d,'web')}
+function shopChart(d){   // 구글 쇼핑 검색(전세계, 주간): 사려고 찾는 검색 — 구매 의도에 가까움
+  const w=(d.trends_w||[]).find(t=>t.gprop==='froogle'&&t.geo==='WW');
+  if(!w||!Object.keys(w.points).length)return '<div class="box dim">구글 쇼핑 검색 · 수집 중</div>';
+  let weeks=Object.keys(w.points).sort();const n=S.range==='1y'?53:S.range==='3y'?157:weeks.length;weeks=weeks.slice(-n);
+  const cur=weeks.find(k=>w.points[k][1])||null;
+  return chart('trendw-froogle',{daily:true,months:weeks,cur,title:'구글 쇼핑 · 검색 관심도 (전세계, 주간)',desc:'구매 의도 검색',
+    series:[{name:'쇼핑 검색',color:PAL[2],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:''})}
+function viewGoogle(d){return trendChart(d,'web')+(S.geo==='JP'?'':shopChart(d))}
 const PGEO=[['US','미국'],['CA','캐나다'],['GB','영국'],['DE','독일'],['FR','프랑스'],['IT','이탈리아'],['ES','스페인'],['BR','브라질'],['MX','멕시코'],['AR','아르헨티나'],['CO','콜롬비아'],['KR','한국'],['IN','인도'],['ID','인도네시아'],['PH','필리핀']],PGN=Object.fromEntries(PGEO);
 const PGC={US:'#2F6FED',CA:'#E06C75',GB:'#D9534F',DE:'#17A2B8',FR:'#C99A2E',IT:'#8E44AD',ES:'#E83E8C',BR:'#2EA043',MX:'#9CCC65',AR:'#4DD0E1',CO:'#FFB74D',KR:'#C792EA',IN:'#FF8A65',ID:'#B0BEC5',PH:'#F48FB1'};
 const PREG=[['WW','전세계 평균',['US','CA','GB','DE','FR','IT','ES','BR','MX','AR','CO','KR','IN','ID','PH']],['NA','북미',['US','CA']],['EU','유럽',['GB','DE','FR','IT','ES']],['LA','남미',['BR','MX','AR','CO']],['AS','아시아',['KR','IN','ID','PH']]];
