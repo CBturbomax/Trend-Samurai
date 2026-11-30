@@ -621,6 +621,8 @@ def do_mention(job):
 
 
 def do_totals(job):
+    if q("SELECT 1 FROM meta WHERE key=?", (f"lst:{job['sub'].lower()}",)):   # 월별 통계가 없어 직접 세는 커뮤니티 → 통계 조회 생략
+        return _totals_listing(job)
     try:
         posts = call(arctic.monthly_totals, job["sub"], "posts")
         comments = call(arctic.monthly_totals, job["sub"], "comments")
@@ -660,10 +662,13 @@ def _totals_listing(job, budget=240):
             ts = call(arctic.list_times, sub, st["what"], after, before)
         except arctic.BadRequest as e:
             return _set(job, "failed", str(e)[:150])
-        except arctic.SlowDown as e:
+        except arctic.SlowDown as e:   # 아카이브가 가끔 시간 초과(422) → 잠깐 쉬고 그 자리에서 다시(진행은 유지)
+            st["fails"] = st.get("fails", 0) + 1
+            if st["fails"] % 5 and time.time() - t0 < budget:
+                time.sleep(10)
+                continue
             x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(st), time.time()))
-            t = job["tries"] + 1
-            return _set(job, "queued", f"{e} · 직접 세는 중 · 재시도 {t}회", time.time() + 120, t)
+            return _set(job, "queued", f"{e} · 직접 세는 중", time.time() + 120, 0)
         acc = st["acc"][st["what"]]
         for t_ in ts:
             m = dt.datetime.fromtimestamp(t_, dt.timezone.utc).strftime("%Y-%m")
