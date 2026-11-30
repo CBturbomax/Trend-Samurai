@@ -296,12 +296,13 @@ def daily_refresh():
 
 # ── arctic-shift 호출: 간격 지키기 + 실패 시 대기 ─────────────
 _cstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}   # 댓글 전용 줄의 대기 상태(글 줄과 따로)
-_sstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}   # 통째 받기 전용 줄
+_sstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}
+_tstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}   # 전용 커뮤니티 총계 줄   # 통째 받기 전용 줄
 
 
 def call(fn, *a):
     name = threading.current_thread().name
-    st = _cstate if name == "worker-redditc" else _sstate if name in ("worker-reddits", "worker-reddtot") else state   # 줄마다 따로 대기(한 줄이 느려도 나머지는 계속)
+    st = _cstate if name == "worker-redditc" else _sstate if name == "worker-reddits" else _tstate if name == "worker-reddtot" else state   # 줄마다 따로 대기(한 줄이 느려도 나머지는 계속)
     return _call(st, fn, *a)
 
 
