@@ -557,7 +557,9 @@ function amzChart(d){   // 아마존 미국 검색량(월별 추정, Momentum Co
   const ms=Object.keys(pts).sort(),months=d.months.filter(m=>m>=ms[0]&&m<=ms[ms.length-1]);
   return chart('amz-us',{months,cur:null,title:'아마존 · 검색량 (미국, 월별 추정)',desc:'회/월 · 키워드가 들어간 검색어 합',
     series:[{name:'아마존 검색량',color:PAL[4],pts}],source:'Momentum Commerce'})}
-function viewGoogle(d){return trendChart(d,'web')+(S.geo==='JP'?'':shopChart(d)+amzChart(d))}
+function viewGoogle(d){return trendChart(d,'web')+(S.geo==='JP'?'':shopChart(d))}
+function viewAmz(d){return amzChart(d)}
+const amzPts=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='amazon'&&t.geo==='US');return w?Object.fromEntries(Object.entries(w.points).map(([k,v])=>[k.slice(0,7),v[0]])):{}};
 const PGEO=[['US','미국'],['CA','캐나다'],['GB','영국'],['DE','독일'],['FR','프랑스'],['IT','이탈리아'],['ES','스페인'],['BR','브라질'],['MX','멕시코'],['AR','아르헨티나'],['CO','콜롬비아'],['KR','한국'],['IN','인도'],['ID','인도네시아'],['PH','필리핀']],PGN=Object.fromEntries(PGEO);
 const PGC={US:'#2F6FED',CA:'#E06C75',GB:'#D9534F',DE:'#17A2B8',FR:'#C99A2E',IT:'#8E44AD',ES:'#E83E8C',BR:'#2EA043',MX:'#9CCC65',AR:'#4DD0E1',CO:'#FFB74D',KR:'#C792EA',IN:'#FF8A65',ID:'#B0BEC5',PH:'#F48FB1'};
 const PREG=[['WW','전세계 평균',['US','CA','GB','DE','FR','IT','ES','BR','MX','AR','CO','KR','IN','ID','PH']],['NA','북미',['US','CA']],['EU','유럽',['GB','DE','FR','IT','ES']],['LA','남미',['BR','MX','AR','CO']],['AS','아시아',['KR','IN','ID','PH']]];
@@ -616,17 +618,20 @@ function viewCompare(){
   if(S.tab==='pin'){const ser=ds.map(d=>({name:d.keyword,color:kcol(d.id),pts:pinPts(d)||{}})).filter(x=>Object.keys(x.pts).length);
     const weeks=[...new Set(ser.flatMap(x=>Object.keys(x.pts)))].sort();
     return pinSel()+(ser.length?chart('cmp-pin',{daily:true,months:weeks,cur:null,title:`핀터레스트 · 검색 관심도 (${pinName()}, 주간)`,desc:'',source:'',foot:'',series:ser}):'<div class="box dim">핀터레스트 자료 없음</div>');}
+  if(S.tab==='amz'){const ser=ds.map(d=>({name:d.keyword,color:kcol(d.id),pts:amzPts(d)})).filter(x=>Object.keys(x.pts).length);
+    return ser.length?chart('cmp-amz',{...o,cur:null,title:'아마존 · 검색량 (미국, 월별 추정)',desc:'회/월',source:'Momentum Commerce',series:ser}):'<div class="box dim">아마존 자료 없음</div>';}
   return '<div class="box dim">요약표는 키워드 하나씩</div>';
 }
 const ICO={
+ amz:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#FF9900"/><path d="M5 12.5c3 2 7 2 10 0" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round"/><path d="M13.6 11.6l1.6.8-.6 1.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round"/></svg>',
  reddit:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#FF4500"/><ellipse cx="10" cy="11.5" rx="6" ry="4.2" fill="#fff"/><circle cx="7.7" cy="11" r="1" fill="#FF4500"/><circle cx="12.3" cy="11" r="1" fill="#FF4500"/><circle cx="13.6" cy="4.6" r="1.3" fill="#fff"/><path d="M10 7.3 11 4.2 13.6 4.6" stroke="#fff" stroke-width=".9" fill="none"/></svg>',
  yt:'<svg class="ico" viewBox="0 0 20 20"><rect x="0" y="3.5" width="20" height="13" rx="4" fill="#FF0000"/><path d="M8 7v6l5.2-3z" fill="#fff"/></svg>',
  google:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#fff"/><path d="M10 4.2a5.8 5.8 0 1 0 5.6 7.1H10V8.9h8" fill="none" stroke="#4285F4" stroke-width="2.6"/><path d="M4.6 7.6A5.8 5.8 0 0 1 14 5.6" fill="none" stroke="#EA4335" stroke-width="2.6"/><path d="M4.4 12.3a5.8 5.8 0 0 0 1.6 2.3" fill="none" stroke="#FBBC05" stroke-width="2.6"/><path d="M6 14.6a5.8 5.8 0 0 0 8 .6" fill="none" stroke="#34A853" stroke-width="2.6"/></svg>',
  pin:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#E60023"/><path d="M10.4 3.6c-3.7 0-5.6 2.6-5.6 4.8 0 1.3.5 2.5 1.6 2.9.2.1.3 0 .4-.2l.2-.7c0-.2 0-.3-.1-.4-.3-.4-.5-.9-.5-1.6 0-2.1 1.6-3.9 4.1-3.9 2.2 0 3.5 1.4 3.5 3.2 0 2.4-1.1 4.4-2.6 4.4-.9 0-1.5-.7-1.3-1.6.2-1 .7-2.2.7-2.9 0-.7-.4-1.2-1.1-1.2-.9 0-1.6.9-1.6 2.2 0 .8.3 1.3.3 1.3l-1.1 4.6c-.3 1.4 0 3 0 3.2 0 .1.1.1.2 0 .1-.1 1-1.3 1.4-2.6l.5-2.1c.3.5 1 .9 1.8.9 2.4 0 4-2.2 4-5.1 0-2.2-1.9-4.3-4.7-4.3z" fill="#fff"/></svg>',
  tiktok:'<svg class="ico" viewBox="0 0 20 20"><rect width="20" height="20" rx="5" fill="#000"/><text x="10.8" y="15.2" font-size="13" font-weight="900" text-anchor="middle" fill="#FE2C55">♪</text><text x="9.4" y="14.2" font-size="13" font-weight="900" text-anchor="middle" fill="#25F4EE">♪</text><text x="10" y="14.7" font-size="13" font-weight="900" text-anchor="middle" fill="#fff">♪</text></svg>'};
-const PLAT={reddit:{c:'#FF4500',i:ICO.reddit},yt:{c:'#FF0000',i:ICO.yt},google:{c:'#4285F4',i:ICO.google},tiktok:{c:'#25F4EE',i:ICO.tiktok},pin:{c:'#E60023',i:ICO.pin}};
-const TABS=[['reddit',ICO.reddit+'레딧'],['yt',ICO.yt+'유튜브'],['tiktok',ICO.tiktok+'틱톡'],['google',ICO.google+'구글'],['pin',ICO.pin+'핀터레스트']];
-const VIEW={reddit:viewReddit,yt:viewYT,tiktok:viewTiktok,google:viewGoogle,pin:viewPin,year:yearTable};
+const PLAT={reddit:{c:'#FF4500',i:ICO.reddit},yt:{c:'#FF0000',i:ICO.yt},google:{c:'#4285F4',i:ICO.google},tiktok:{c:'#25F4EE',i:ICO.tiktok},pin:{c:'#E60023',i:ICO.pin},amz:{c:'#FF9900',i:ICO.amz}};
+const TABS=[['reddit',ICO.reddit+'레딧'],['yt',ICO.yt+'유튜브'],['tiktok',ICO.tiktok+'틱톡'],['google',ICO.google+'구글'],['pin',ICO.pin+'핀터레스트'],['amz',ICO.amz+'아마존']];
+const VIEW={reddit:viewReddit,yt:viewYT,tiktok:viewTiktok,google:viewGoogle,pin:viewPin,amz:viewAmz,year:yearTable};
 function kpis(d){
   const lm=d.months[d.months.length-2],sum=l=>{const v=l.map(s=>s.pts[lm]).filter(v=>v!=null);return v.length?v.reduce((a,b)=>a+b,0):null};
   const k=(cls,label,v)=>`<div class="kpi ${cls}"><span class="kpi-label">${label}</span><strong class="kpi-num">${v}</strong></div>`;
@@ -638,7 +643,7 @@ function kpis(d){
 function render(){
   const d=S.data;
   if(!d){   // 키워드를 고르기 전: 탭과 빈 차트 틀을 보여 줌
-    const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도'};
+    const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도',amz:'아마존 · 검색량 (미국)'};
     const pl=PLAT[S.tab]||PLAT.reddit,Z=SZ(),{W,H,L,R,T:Tp,B,f}=Z;
     let g='';for(let i=0;i<=4;i++){const y=Tp+(H-Tp-B)*i/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${i===4?.18:.06}"/>`}
     $('#result').innerHTML=`<section class="panel"><div class="filters">${`<div class="toggle-group">${TABS.map(([k,n])=>`<button class="toggle tab ${S.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`}</div></section>
