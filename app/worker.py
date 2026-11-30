@@ -82,7 +82,14 @@ def reddit_terms(kid):
         seen.add(n)
         out.append(t)
     # 다른 검색어를 통째로 품은 검색어는 뺌('rhode skin'은 'rhode'에 이미 들어가 있어 더하면 두 번 셈)
-    return [t for t in out if not any(u != t and (p := _pat(u)) and p.search(t.lower()) for u in out)]
+    def toks(t):
+        return " ".join(re.findall(r"[a-z0-9]+", t.lower())) if t.isascii() else t.lower()
+    uniq, seen2 = [], set()
+    for t in out:   # 'dr melaxin'·'dr.melaxin'처럼 단어가 같은 표기는 하나만(전엔 서로를 품었다고 둘 다 지워 검색어가 0개가 됨)
+        if toks(t) not in seen2:
+            seen2.add(toks(t))
+            uniq.append(t)
+    return [t for t in uniq if not any(len(toks(u)) < len(toks(t)) and (p := _pat(u)) and p.search(t.lower()) for u in uniq)]
 
 
 def covered(rows):
