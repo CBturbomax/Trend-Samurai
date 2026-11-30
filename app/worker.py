@@ -1112,6 +1112,11 @@ def do_amz(job):
     if not data:
         x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amz_none:{kid}", "none", time.time()))
         return _set(job, "done", "아마존 검색어 없음")
+    import json as _j
+    terms = getattr(momentum.monthly, "terms", {}) or {}
+    last = max(data)
+    top = sorted(terms, key=lambda t: -sum(v for m, v in terms[t].items() if m >= str(int(last[:4]) - 1) + last[4:]))[:12]   # 최근 1년 많이 검색된 순 12개
+    x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amzterms:{kid}", _j.dumps({t: terms[t] for t in top}), time.time()))
     x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='amazon' AND geo='US'", (kid,))
     for m, v in data.items():
         x("INSERT INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, "amazon", "US", m + "-01", v, 0, now_iso()))

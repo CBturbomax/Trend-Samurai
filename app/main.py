@@ -346,9 +346,11 @@ def trends_now(kid: int):
 
 
 @app.post("/api/amz_retry")
-def amz_retry():
-    """아마존 검색량이 없던 키워드를 다시 시도(검색어 후보를 넓힌 뒤)."""
+def amz_retry(all: int = 0):
+    """아마존 검색량이 없던 키워드를 다시 시도(all=1이면 전부 다시 — 검색어별 값 채우기 등)."""
     ids = [r["key"].split(":")[1] for r in q("SELECT key FROM meta WHERE key LIKE 'amz_none:%'")]
+    if all:
+        ids = [str(r["id"]) for r in q("SELECT id FROM keywords")]
     x("DELETE FROM meta WHERE key LIKE 'amz_none:%'")
     for kid in ids:
         worker._add(int(kid), "amz", 1, gprop="amazon", geo="US", month="M")
@@ -872,6 +874,7 @@ def build(kid: int):
     return {
         "tiktok": [{"tag": t, "rows": rows[:90]} for t, rows in tt.items()],
         "tiktok_history": tt_hist,
+        "amz_terms": json.loads((q("SELECT value FROM meta WHERE key=?", (f"amzterms:{kid}",)) or [{"value": "{}"}])[0]["value"]),
         "tiktok_videos": json.loads((q("SELECT value FROM meta WHERE key=?", (f"ttvid:{kid}",)) or [{"value": "[]"}])[0]["value"]),
         "full": bool(q("SELECT 1 FROM meta WHERE key=?", (f"full:{kid}",))),
         "tiktok_mixed": k[0]["name"] in TT_MIXED,

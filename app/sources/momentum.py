@@ -36,8 +36,11 @@ def monthly(term, start="2022-01-01", end=None):
     end = end or time.strftime("%Y-%m-%d")
     r = s.post(B + "/api/branded-search/volumes", json={"terms": terms, "start": start, "end": end}, headers=h, timeout=120)
     r.raise_for_status()
-    out = {}
+    out, by = {}, {}
     for x in r.json().get("data", []):
-        m = x["month"][:7]
-        out[m] = out.get(m, 0) + (x.get("volume") or 0)
+        m, v = x["month"][:7], (x.get("volume") or 0)
+        out[m] = out.get(m, 0) + v
+        t = by.setdefault(x["search_term"], {})
+        t[m] = t.get(m, 0) + v
+    monthly.terms = {t: {m: round(v) for m, v in ms.items()} for t, ms in by.items()}   # 검색어별(마지막 호출)
     return {m: round(v) for m, v in out.items()}
