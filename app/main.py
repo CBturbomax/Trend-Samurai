@@ -345,6 +345,16 @@ def trends_now(kid: int):
     return {"ok": True}
 
 
+@app.post("/api/amz_retry")
+def amz_retry():
+    """아마존 검색량이 없던 키워드를 다시 시도(검색어 후보를 넓힌 뒤)."""
+    ids = [r["key"].split(":")[1] for r in q("SELECT key FROM meta WHERE key LIKE 'amz_none:%'")]
+    x("DELETE FROM meta WHERE key LIKE 'amz_none:%'")
+    for kid in ids:
+        worker._add(int(kid), "amz", 1, gprop="amazon", geo="US", month="M")
+    return {"ok": True, "jobs": len(ids)}
+
+
 @app.post("/api/unboost_scans")
 def unboost_scans():
     x("UPDATE jobs SET priority=2 WHERE kind='scan' AND priority<0 AND status IN ('queued','hold')")

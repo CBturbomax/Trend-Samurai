@@ -1092,23 +1092,30 @@ HANDLERS["scan"] = do_scan
 
 def do_amz(job):
     kid = job["keyword_id"]
-    term = q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid LIMIT 1", (kid,))
-    term = term[0]["term"] if term else q("SELECT name FROM keywords WHERE id=?", (kid,))[0]["name"]
-    if len(term) < 4:   # 도구가 4글자 미만 검색을 받지 않음
-        x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amz_none:{kid}", "short", time.time()))
-        return _set(job, "done", "검색어가 4글자 미만")
-    time.sleep(5)
-    try:
-        data = momentum.monthly(term)
-    except Exception as e:
-        return _set(job, "queued", f"아마존 검색량 오류: {type(e).__name__}", time.time() + 3600, job["tries"] + 1)
+    name = q("SELECT name FROM keywords WHERE id=?", (kid,))[0]["name"]
+    vs = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))]
+    cands = []
+    for t in [name] + vs:   # 이름 → 표기 순, 하이픈은 띄어쓰기로, 'japan'·'skincare' 같은 꼬리말은 떼고도 시도
+        for c in (t, t.replace("-", " "), re.sub(r"\s+(japan|skincare|gym|official|brand)$", "", t.replace("-", " "))):
+            c = c.strip().lower()
+            if len(c) >= 3 and c not in cands:
+                cands.append(c)
+    data = {}
+    for c in cands[:4]:
+        time.sleep(4)
+        try:
+            data = momentum.monthly(c)
+        except Exception as e:
+            return _set(job, "queued", f"아마존 검색량 오류: {type(e).__name__}", time.time() + 3600, job["tries"] + 1)
+        if data:
+            break
     if not data:
         x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amz_none:{kid}", "none", time.time()))
         return _set(job, "done", "아마존 검색어 없음")
     x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='amazon' AND geo='US'", (kid,))
     for m, v in data.items():
         x("INSERT INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, "amazon", "US", m + "-01", v, 0, now_iso()))
-    _set(job, "done", f"{len(data)}개월")
+    _set(job, "done", f"{len(data)}개월 ({c})")
 
 
 HANDLERS["amz"] = do_amz
