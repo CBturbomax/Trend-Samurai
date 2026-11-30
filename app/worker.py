@@ -8,7 +8,7 @@ import time
 from . import autotune
 from . import config as C
 from .db import q, x
-from .sources import arctic, pinterest, pullpush, tiktok, trends, youtube, youtube_web
+from .sources import arctic, momentum, pinterest, pullpush, tiktok, trends, youtube, youtube_web
 
 state = {"current": None, "cooldown_until": 0.0, "streak": 0, "next_ok": 0.0,
          "sub_streak": {}, "note": "", "pp_next": 0.0, "pp_streak": 0}
@@ -162,6 +162,10 @@ def _enqueue_keyword(kid, refresh=False):
     # 구글 쇼핑 검색(전세계, 주간): 구매 의도에 가까운 검색
     if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='froogle' AND geo='WW' AND updated_at>? LIMIT 1", (kid, ago(14))):
         _add(kid, "trends", 4, gprop="froogle", geo="WW", month="W")
+    # 아마존 미국 검색량(Momentum 무료 도구, 월별): 7일마다
+    if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='amazon' AND updated_at>? LIMIT 1", (kid, ago(7))) \
+            and not q("SELECT 1 FROM meta WHERE key=? AND updated_at>?", (f"amz_none:{kid}", time.time() - 7 * 86400)):
+        _add(kid, "amz", 2, gprop="amazon", geo="US", month="M")
     # 일본 브랜드: 일본에서 일본어로 검색한 구글·유튜브 주간(6일 안에 받은 게 없으면)
     if q("SELECT 1 FROM meta WHERE key=?", (f"ja:{kid}",)):
         wk = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=6)).isoformat(timespec="seconds")
@@ -1082,6 +1086,30 @@ HANDLERS["pin"] = do_pin
 HANDLERS["scan"] = do_scan
 
 
+def do_amz(job):
+    kid = job["keyword_id"]
+    term = q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid LIMIT 1", (kid,))
+    term = term[0]["term"] if term else q("SELECT name FROM keywords WHERE id=?", (kid,))[0]["name"]
+    if len(term) < 4:   # 도구가 4글자 미만 검색을 받지 않음
+        x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amz_none:{kid}", "short", time.time()))
+        return _set(job, "done", "검색어가 4글자 미만")
+    time.sleep(5)
+    try:
+        data = momentum.monthly(term)
+    except Exception as e:
+        return _set(job, "queued", f"아마존 검색량 오류: {type(e).__name__}", time.time() + 3600, job["tries"] + 1)
+    if not data:
+        x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amz_none:{kid}", "none", time.time()))
+        return _set(job, "done", "아마존 검색어 없음")
+    x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='amazon' AND geo='US'", (kid,))
+    for m, v in data.items():
+        x("INSERT INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, "amazon", "US", m + "-01", v, 0, now_iso()))
+    _set(job, "done", f"{len(data)}개월")
+
+
+HANDLERS["amz"] = do_amz
+
+
 # 사이트별로 줄을 따로 세워 동시에 처리(같은 사이트 안에서는 여전히 한 번에 하나)
 GROUPS = {
     "reddit": ("totals", "mention", "discover"),
@@ -1089,7 +1117,7 @@ GROUPS = {
     "redditc": ("mention",),   # 레딧 댓글 언급만(느림) — 글 수집과 따로 돌림
     "youtube": ("yt", "ytc", "ytstats"),
     "etc": ("trends", "tiktok", "global"),
-    "pin": ("pin",),
+    "pin": ("pin", "amz"),
 }
 
 
@@ -1146,6 +1174,8 @@ def _next(kinds=None, group=None):
 
 
 def describe(j):
+    if j["kind"] == "amz":
+        return "아마존 검색량(Momentum)"
     if j["kind"] == "scan":
         return f"r/{j['sub']} {j['month']} 글 통째로 받아 세는 중" + (f" (재시도 {j['tries']}회)" if j["tries"] else "")
     if j["kind"] == "mention":
