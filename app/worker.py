@@ -433,15 +433,20 @@ def enqueue_scans(sub, kid, prio=3):
     have = {}
     cur = all_months()[-1]
     stale = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=20)).isoformat(timespec="seconds")
+    prev = all_months()[-2]
+    now_ = dt.datetime.now(dt.timezone.utc)
+    settled = now_ >= dt.datetime.fromisoformat(cur + "-01T03:00:00+00:00")   # 달이 바뀌고 3시간 뒤(아카이브가 마지막 글까지 받은 뒤)
     for r in q(f"SELECT term, start, updated_at FROM mention_windows WHERE sub=? AND term IN ({ph}) AND status!='split'", (sub, *terms)):
         if r["start"][:7] == cur and (r["updated_at"] or "") < stale:   # 이번 달은 하루마다 다시 셈(전엔 한 번 받고 멈춤)
+            continue
+        if r["start"][:7] == prev and settled and (r["updated_at"] or "") < cur + "-01":   # 지난달을 달이 끝나기 전에 센 거면 한 번 더(마지막 몇 시간 글 포함)
             continue
         have.setdefault(r["start"][:7], set()).add(r["term"])
     for m in reversed(all_months()):
         if m < C.MENTION_POST_START:
             break
         if len(have.get(m, ())) < len(terms):
-            _add(kid, "scan", -25 if m == cur else prio, sub=sub, month=m)   # 이번 달은 가벼우니 맨 앞(차트 끝이 비지 않게)
+            _add(kid, "scan", -25 if m == cur else -20 if m == prev else prio, sub=sub, month=m)   # 이번 달은 가벼우니 맨 앞(차트 끝이 비지 않게)
 
 
 def do_scan(job):
