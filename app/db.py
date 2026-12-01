@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS global_months(
   keyword_id INTEGER, kind TEXT, month TEXT, status TEXT,   -- done | open(아카이브가 이 달 중간까지만 있음)
   total INTEGER, updated_at TEXT, PRIMARY KEY(keyword_id, kind, month));
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT, updated_at REAL);
+CREATE TABLE IF NOT EXISTS high_log(k TEXT PRIMARY KEY, keyword_id INTEGER, keyword TEXT, metric TEXT, at TEXT, seen_at TEXT, est INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS yt_videos(
   keyword_id INTEGER, video_id TEXT, published TEXT, title TEXT, channel TEXT,
   views INTEGER, likes INTEGER, comments INTEGER, updated_at TEXT,

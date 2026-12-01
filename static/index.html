@@ -209,6 +209,16 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .mx-k{font-weight:800;color:#fff}.mx-c{color:#7d8996;font-size:12px}.mx-d{color:#8b96a2;font-variant-numeric:tabular-nums;font-size:12px}
 .mx td.mx-h,.mx td.mx-p,.mx td.mx-n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .mx td.mx-h{color:#3fb950;background:rgba(63,185,80,.08)}.mx td.mx-p{color:#d9b84a}.mx td.mx-n{color:#3a4550}
+.al-row{display:flex;gap:12px;align-items:flex-start}.al-row>.al-wrap{flex:1 1 auto;min-width:0}
+.al-log{flex:0 0 340px;max-height:248px;overflow:auto;border:1px solid var(--line);background:#0f1419;scrollbar-width:thin;scrollbar-color:#2e3a46 transparent}
+.al-log h4{position:sticky;top:0;margin:0;background:#161d24;color:#8b96a2;font-size:11px;font-weight:700;letter-spacing:.04em;padding:7px 12px;border-bottom:1px solid var(--line)}
+.lg-day{padding:6px 12px 2px;color:#5d6976;font-size:11px;font-weight:700}
+.lg-i{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:5px 12px;font-size:12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.03)}
+.lg-i:hover{background:rgba(255,255,255,.035)}
+.lg-k{color:#fff;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-m{display:inline-flex;align-items:center;gap:4px;color:#c9d1d9;font-weight:600}.lg-m svg{width:13px;height:13px}
+.lg-p{color:#8b96a2;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+@media(max-width:1100px){.al-row{flex-direction:column;align-items:stretch}.al-log{flex-basis:auto}}
 @media(max-width:640px){.mx{table-layout:auto}.mx colgroup{display:none}.mx th:nth-child(2),.mx td:nth-child(2){display:none}.mx th,.mx td{padding:6px 5px;font-size:11px}}
 /* ── 크게 ── */
 .panel-head h2{font-size:22px}
@@ -732,19 +742,30 @@ function savedHtml(){
   const MT={'구글 검색':'google','유튜브 검색':'yt','레딧 글 수':'reddit','틱톡 조회수':'tiktok','핀터레스트 검색':'pin','아마존 검색':'amz'};
   const cell=(a,m)=>!a?`<td class="mx-n" data-t="${MT[m]}">·</td>`:a.kind==='high'?`<td class="mx-h" data-t="${MT[m]}">신고가</td>`:`<td class="mx-p" data-t="${MT[m]}">${a.pct}%</td>`;
   const abox=al.length?`<section class="alerts"><div class="al-head"><h3>신고가 모니터</h3><span class="al-k1">${nh}</span><span class="al-l">신고가</span><span class="al-k2">${al.length-nh}</span><span class="al-l">근접 (최고 대비 95%↑)</span></div>
-   <div class="al-wrap"><table class="mx"><colgroup><col class="c-k"><col class="c-c">${MET.map(()=>'<col class="c-m">').join('')}<col class="c-d"></colgroup>
+   <div class="al-row"><div class="al-wrap"><table class="mx"><colgroup><col class="c-k"><col class="c-c">${MET.map(()=>'<col class="c-m">').join('')}<col class="c-d"></colgroup>
    <thead><tr><th>키워드</th><th>분류</th>${MET.map(m=>`<th class="mh" title="${m}" style="--pc:${MC[m].c}">${MC[m].i}<span>${MC[m].t}</span></th>`).join('')}<th class="r">기준</th></tr></thead>
    <tbody>${al.map(r=>{const by=Object.fromEntries(r.alerts.map(a=>[a.metric,a]));const at=r.alerts.map(a=>a.at.slice(0,7)).sort().pop();
      const first=MET.find(m=>by[m]&&by[m].kind==='high')||MET.find(m=>by[m]);
-     return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}<td class="r mx-d">${at}</td></tr>`}).join('')}</tbody></table></div></section>`:'';
+     return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}<td class="r mx-d">${at}</td></tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
   return abox+`<div class="filters"><label class="search-box kw-search"><input type="text" id="kwFilter" placeholder="찾기" value="${esc(S.kwq)}"></label></div>
    ${f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${selIn(g)?'<b>•</b>':''}</button>`).join('')}</div>`}
    <div class="kgrid">${list.map((k,i)=>{const on=S.sel.includes(k.id),c=on?kcol(k.id):'';
      const sc=k.mom??0,tier=sc>=80?'t1':sc>=60?'t2':sc>=40?'t3':'t4';
      return `<button class="kcell kwbtn ${on?'on':''}" data-id="${k.id}" ${on?`style="color:${c};border-color:${c}"`:''}><em>${i+1}</em><div class="kc-m"><span class="kc-n">${esc(k.name)}${(S.alertIds||{})[k.id]?'<i class="hi">▲</i>':''}</span><span class="kc-s">${k.near==null?'수집 중':`최고 대비 ${k.near}%`}</span></div><b class="kc-sc ${tier}">${k.mom??'–'}</b><i class="kc-bar ${tier}" style="width:${sc}%"></i></button>`}).join('')||'<span class="dim">없음</span>'}</div>`;
 }
+function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최신 순
+  const L=S.highLog||[];if(!L.length)return '';
+  const MON=['레딧 글 수','틱톡 조회수','아마존 검색'];
+  const per=(a,m)=>{const mo=+a.slice(5,7);return a.length===7||MON.includes(m)?`${mo}월`:`${mo}/${+a.slice(8,10)} 주`};
+  const day=r=>{const d=new Date(r.est?r.seen_at+'T00:00:00':r.seen_at);return `${d.getMonth()+1}/${d.getDate()}`};
+  let last='',out='';
+  L.forEach(r=>{const dd=day(r);if(dd!==last){last=dd;out+=`<div class="lg-day">${dd}${r.est?' 무렵':''}</div>`}
+    const c=MC[r.metric]||{c:'#888',i:'',t:''};
+    out+=`<div class="lg-i" data-id="${r.keyword_id}" data-t="${MT[r.metric]||'google'}" title="${esc(r.metric)} · ${esc(r.at)}"><span class="lg-k">${esc(r.keyword)}</span><span class="lg-m" style="color:${c.c}">${c.i}<span style="color:#c9d1d9">${c.t}</span></span><span class="lg-p">${per(r.at,r.metric)}</span></div>`});
+  return `<aside class="al-log"><h4>신고가 기록 · 최신 순</h4>${out}</aside>`;
+}
 function renderSaved(){const a=document.activeElement,typing=a&&a.id==='kwFilter',pos=typing?a.selectionStart:0;$('#savedBox').innerHTML=S.ks.length?savedHtml():'';if(typing){const i=$('#kwFilter');i.focus();i.setSelectionRange(pos,pos)}}
-async function loadAlerts(){try{S.alerts=await api('/api/alerts');S.alertIds={};S.alerts.forEach(r=>{if(r.highs)S.alertIds[r.id]=1});renderSaved()}catch(e){}}
+async function loadAlerts(){try{api('/api/high_log').then(r=>{S.highLog=r;renderSaved()}).catch(()=>{});S.alerts=await api('/api/alerts');S.alertIds={};S.alerts.forEach(r=>{if(r.highs)S.alertIds[r.id]=1});renderSaved()}catch(e){}}
 setInterval(loadAlerts,600000);
 async function loadSaved(){
   S.ks=await api('/api/keywords');renderSaved();if(!S.alerts)loadAlerts();if(!S.data)render();
@@ -783,7 +804,7 @@ const vals=sel=>[...document.querySelectorAll(sel+':checked')].map(x=>x.value);
 
 document.addEventListener('click',async e=>{
   // 신고가 모니터: 그 키워드 하나만 골라 해당 플랫폼 차트로 이동(누른 칸의 플랫폼, 아니면 신고가 난 플랫폼)
-  const row=e.target.closest('tr.mxrow');
+  const row=e.target.closest('tr.mxrow')||e.target.closest('.lg-i');
   if(row){const td=e.target.closest('td[data-t]');S.tab=(td||row).dataset.t;S.sel=[];await select(+row.dataset.id);
     const r=$('#result');if(r)window.scrollTo({top:r.getBoundingClientRect().top+scrollY-8,behavior:'smooth'});return}
   const t=e.target.closest('button')||e.target;   // 버튼 안의 글자·아이콘을 눌러도 버튼으로 인식

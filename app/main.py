@@ -162,6 +162,7 @@ async def lifespan(app):
     sched.add_job(tg_job, "interval", minutes=30)
     sched.add_job(worker.refresh_current, "cron", hour="0,6,12,18", minute=40)
     threading.Thread(target=refresh_rank, daemon=True).start()
+    threading.Thread(target=tg_job, daemon=True).start()
     sched.start()
     yield
     sched.shutdown(wait=False)
@@ -1072,10 +1073,20 @@ def _mention_full(kid):
     return bool(ms) and all(len([m for m in v if m in done]) >= len(done) - 1 for v in ms.values())
 
 
+MONTHLY_METRICS = ("레딧 글 수", "틱톡 조회수", "아마존 검색")
+
+
+def _period_end(at, metric=""):
+    """신고가 기간이 끝난 날(처음 기록할 때 언제 났는지 추정용). 월 단위 지표는 다음 달 1일, 주 단위는 7일 뒤."""
+    d = dt.date.fromisoformat(at if len(at) == 10 else at + "-01")
+    if len(at) == 7 or metric in MONTHLY_METRICS:
+        y, m = d.year + (d.month == 12), d.month % 12 + 1
+        return dt.date(y, m, 1).isoformat()
+    return (d + dt.timedelta(days=7)).isoformat()
+
+
 def tg_job():
-    """30분마다: 새 신고가를 텔레그램으로."""
-    if not tg._tok():
-        return
+    """30분마다: 새 신고가를 기록(언제 처음 잡혔는지)하고, 텔레그램 토큰이 있으면 보냄."""
     try:
         items = []
         for r in alerts():
@@ -1084,10 +1095,25 @@ def tg_job():
                     continue
                 if a["metric"] == "레딧 글 수" and not _mention_full(r["id"]):
                     continue
-                items.append((r["keyword"], a["metric"], a["at"]))
-        tg.notify(items)
+                items.append((r["id"], r["keyword"], a["metric"], a["at"]))
+        first = not q("SELECT 1 FROM high_log LIMIT 1")
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        for kid, kw, m, at in items:
+            if first:   # 처음 켤 때 이미 있던 신고가: 기간이 끝난 날로 추정
+                x("INSERT OR IGNORE INTO high_log VALUES(?,?,?,?,?,?,1)", (f"{kid}|{m}|{at}", kid, kw, m, at, _period_end(at, m)))
+            else:
+                x("INSERT OR IGNORE INTO high_log VALUES(?,?,?,?,?,?,0)", (f"{kid}|{m}|{at}", kid, kw, m, at, now))
+        if tg._tok():
+            tg.notify([(kw, m, at) for _, kw, m, at in items])
     except Exception:
         pass
+
+
+@app.get("/api/high_log")
+def high_log(limit: int = 200):
+    """신고가가 언제 잡혔는지 기록(최신 순)."""
+    return [dict(r) for r in q("SELECT keyword_id, keyword, metric, at, seen_at, est FROM high_log "
+                               "ORDER BY seen_at DESC, at DESC LIMIT ?", (limit,))]
 
 
 @app.post("/api/tg_test")
