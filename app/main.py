@@ -163,6 +163,7 @@ async def lifespan(app):
     sched.add_job(worker.refresh_current, "cron", hour="0,6,12,18", minute=40)
     threading.Thread(target=refresh_rank, daemon=True).start()
     threading.Thread(target=tg_job, daemon=True).start()
+    threading.Thread(target=worker.refresh_current, daemon=True).start()   # 재시작해도 이번 달 숫자가 오래 묵지 않게
     sched.start()
     yield
     sched.shutdown(wait=False)
