@@ -1079,7 +1079,7 @@ MONTHLY_METRICS = ("레딧 글 수", "틱톡 조회수", "아마존 검색")
 def _period_end(at, metric=""):
     """신고가 기간이 끝난 날(처음 기록할 때 언제 났는지 추정용). 월 단위 지표는 다음 달 1일, 주 단위는 7일 뒤."""
     d = dt.date.fromisoformat(at if len(at) == 10 else at + "-01")
-    if len(at) == 7 or metric in MONTHLY_METRICS:
+    if len(at) == 7 or (metric in MONTHLY_METRICS and at.endswith("-01")):
         y, m = d.year + (d.month == 12), d.month % 12 + 1
         return dt.date(y, m, 1).isoformat()
     return (d + dt.timedelta(days=7)).isoformat()
