@@ -198,10 +198,10 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .al-head h3{font-size:14px;font-weight:800;letter-spacing:.02em;margin:0 10px 0 0;color:#fff}
 .al-k1{font-size:18px;font-weight:800;color:#3fb950;font-variant-numeric:tabular-nums}.al-k2{font-size:18px;font-weight:800;color:#d9b84a;margin-left:6px;font-variant-numeric:tabular-nums}
 .al-l{font-size:12px;color:#7d8996}
-.al-wrap{max-height:248px;overflow:auto;border:1px solid var(--line);background:#0f1419;scrollbar-width:thin;scrollbar-color:#2e3a46 transparent}
+.al-wrap{max-height:340px;overflow:auto;border:1px solid var(--line);background:#0f1419;scrollbar-width:thin;scrollbar-color:#2e3a46 transparent}
 .al-wrap::-webkit-scrollbar{width:8px}.al-wrap::-webkit-scrollbar-thumb{background:#2e3a46}
 .mx{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
-.mx col.c-k{width:19%}.mx col.c-c{width:15%}.mx col.c-m{width:12%}.mx col.c-d{width:9%}
+.mx col.c-k{width:20%}.mx col.c-c{width:14%}.mx col.c-m{width:11%}
 .mx th{position:sticky;top:0;background:#161d24;color:#8b96a2;font-size:11px;font-weight:700;letter-spacing:.04em;text-align:left;padding:7px 12px;border-bottom:1px solid var(--line)}
 .mx th.r,.mx td.r{text-align:right}
 .mx td{padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.04);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -209,15 +209,15 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .mx-k{font-weight:800;color:#fff}.mx-c{color:#7d8996;font-size:12px}.mx-d{color:#8b96a2;font-variant-numeric:tabular-nums;font-size:12px}
 .mx td.mx-h,.mx td.mx-p,.mx td.mx-n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .mx td.mx-h{color:#3fb950;background:rgba(63,185,80,.08)}.mx td.mx-p{color:#d9b84a}.mx td.mx-n{color:#3a4550}
-.al-row{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}.al-row>.al-wrap{min-width:0}
-.al-log{min-width:0;max-height:248px;overflow:auto;border:1px solid var(--line);background:#0f1419;scrollbar-width:thin;scrollbar-color:#2e3a46 transparent}
-.al-log h4{position:sticky;top:0;margin:0;background:#161d24;color:#8b96a2;font-size:11px;font-weight:700;letter-spacing:.04em;padding:7px 12px;border-bottom:1px solid var(--line)}
-.lg-day{padding:6px 12px 2px;color:#5d6976;font-size:11px;font-weight:700}
-.lg-i{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:5px 12px;font-size:12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.03)}
+.al-row{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;align-items:start}.al-row>.al-wrap{min-width:0}
+.al-log{min-width:0;max-height:340px;overflow:auto;border:1px solid var(--line);background:#0f1419;scrollbar-width:thin;scrollbar-color:#2e3a46 transparent}
+.al-log h4{position:sticky;top:0;z-index:1;margin:0;background:#161d24;color:#c9d1d9;font-size:14px;font-weight:800;padding:10px 14px;border-bottom:1px solid var(--line)}
+.lg-day{padding:10px 14px 4px;color:#8b96a2;font-size:13px;font-weight:800}
+.lg-i{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 14px;font-size:15px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.03)}
 .lg-i:hover{background:rgba(255,255,255,.035)}
 .lg-k{color:#fff;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lg-m{display:inline-flex;align-items:center;gap:4px;color:#c9d1d9;font-weight:600}.lg-m svg{width:13px;height:13px}
-.lg-p{color:#8b96a2;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.lg-m{display:inline-flex;align-items:center;gap:5px;color:#c9d1d9;font-weight:600}.lg-m svg{width:17px;height:17px}
+.lg-p{color:#c9d1d9;font-variant-numeric:tabular-nums;min-width:66px;text-align:right}
 @media(max-width:900px){.al-row{grid-template-columns:1fr}}
 @media(max-width:640px){.mx{table-layout:auto}.mx colgroup{display:none}.mx th:nth-child(2),.mx td:nth-child(2){display:none}.mx th,.mx td{padding:6px 5px;font-size:11px}}
 /* ── 크게 ── */
@@ -742,11 +742,11 @@ function savedHtml(){
   const MT={'구글 검색':'google','유튜브 검색':'yt','레딧 글 수':'reddit','틱톡 조회수':'tiktok','핀터레스트 검색':'pin','아마존 검색':'amz'};
   const cell=(a,m)=>!a?`<td class="mx-n" data-t="${MT[m]}">·</td>`:a.kind==='high'?`<td class="mx-h" data-t="${MT[m]}">신고가</td>`:`<td class="mx-p" data-t="${MT[m]}">${a.pct}%</td>`;
   const abox=al.length?`<section class="alerts"><div class="al-head"><h3>신고가 모니터</h3><span class="al-k1">${nh}</span><span class="al-l">신고가</span><span class="al-k2">${al.length-nh}</span><span class="al-l">근접 (최고 대비 95%↑)</span></div>
-   <div class="al-row"><div class="al-wrap"><table class="mx"><colgroup><col class="c-k"><col class="c-c">${MET.map(()=>'<col class="c-m">').join('')}<col class="c-d"></colgroup>
-   <thead><tr><th>키워드</th><th>분류</th>${MET.map(m=>`<th class="mh" title="${m}" style="--pc:${MC[m].c}">${MC[m].i}<span>${MC[m].t}</span></th>`).join('')}<th class="r">기준</th></tr></thead>
+   <div class="al-row"><div class="al-wrap"><table class="mx"><colgroup><col class="c-k"><col class="c-c">${MET.map(()=>'<col class="c-m">').join('')}</colgroup>
+   <thead><tr><th>키워드</th><th>분류</th>${MET.map(m=>`<th class="mh" title="${m}" style="--pc:${MC[m].c}">${MC[m].i}<span>${MC[m].t}</span></th>`).join('')}</tr></thead>
    <tbody>${al.map(r=>{const by=Object.fromEntries(r.alerts.map(a=>[a.metric,a]));const at=r.alerts.map(a=>a.at.slice(0,7)).sort().pop();
      const first=MET.find(m=>by[m]&&by[m].kind==='high')||MET.find(m=>by[m]);
-     return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}<td class="r mx-d">${at.slice(2).replace('-','.')}</td></tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
+     return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}</tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
   return abox+`<div class="filters"><label class="search-box kw-search"><input type="text" id="kwFilter" placeholder="찾기" value="${esc(S.kwq)}"></label></div>
    ${f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${selIn(g)?'<b>•</b>':''}</button>`).join('')}</div>`}
    <div class="kgrid">${list.map((k,i)=>{const on=S.sel.includes(k.id),c=on?kcol(k.id):'';
@@ -757,9 +757,9 @@ function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최�
   const L=S.highLog||[];if(!L.length)return '';
   const MON=['레딧 글 수','틱톡 조회수','아마존 검색'];
   const per=(a,m)=>{const mo=+a.slice(5,7);return a.length===7||(MON.includes(m)&&a.endsWith('-01'))?`${mo}월`:`${mo}/${+a.slice(8,10)} 주`};
-  const day=r=>{const d=new Date(r.est?r.seen_at+'T00:00:00':r.seen_at);return `${d.getMonth()+1}/${d.getDate()}`};
+  const day=r=>{if(r.est)return 'est';const d=new Date(r.seen_at);return `${d.getMonth()+1}/${d.getDate()}`};
   let last='',out='';
-  L.forEach(r=>{const dd=day(r);if(dd!==last){last=dd;out+=`<div class="lg-day">${dd}${r.est?' 무렵':''}</div>`}
+  L.forEach(r=>{const dd=day(r);if(dd!==last){last=dd;out+=`<div class="lg-day">${r.est?'이 기록 시작 전에 잡힌 것':dd}</div>`}
     const c=MC[r.metric]||{c:'#888',i:'',t:''};
     out+=`<div class="lg-i" data-id="${r.keyword_id}" data-t="${MT[r.metric]||'google'}" title="${esc(r.metric)} · ${esc(r.at)}"><span class="lg-k">${esc(r.keyword)}</span><span class="lg-m" style="color:${c.c}">${c.i}<span style="color:#c9d1d9">${c.t}</span></span><span class="lg-p">${per(r.at,r.metric)}</span></div>`});
   return `<aside class="al-log"><h4>신고가 기록 · 최신 순</h4>${out}</aside>`;
