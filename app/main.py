@@ -701,8 +701,9 @@ def probe_ttcc(tag: str = "medicube", period: int = 1095, country: str = "US"):
 @app.get("/api/windows")
 def windows(sub: str, term: str):
     """점검용: 한 커뮤니티·검색어의 저장된 창과 남은 작업."""
-    return {"windows": [dict(r) for r in q("SELECT start,end,count,status FROM mention_windows WHERE lower(sub)=lower(?) AND term=? ORDER BY start", (sub, term))],
-            "jobs": [dict(r) for r in q("SELECT start,end,status,tries,priority,msg FROM jobs WHERE kind='mention' AND lower(sub)=lower(?) AND term=? AND status!='done' ORDER BY start", (sub, term))]}
+    return {"windows": [dict(r) for r in q("SELECT start,end,count,status,updated_at FROM mention_windows WHERE lower(sub)=lower(?) AND term=? ORDER BY start", (sub, term))],
+            "jobs": [dict(r) for r in q("SELECT start,end,status,tries,priority,msg FROM jobs WHERE kind='mention' AND lower(sub)=lower(?) AND term=? AND status!='done' ORDER BY start", (sub, term))],
+            "scans": [dict(r) for r in q("SELECT id,month,status,priority,msg,next_at FROM jobs WHERE kind='scan' AND lower(sub)=lower(?) ORDER BY id DESC LIMIT 6", (sub,))]}
 
 
 @app.get("/api/stacks")
