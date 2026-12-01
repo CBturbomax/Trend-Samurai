@@ -160,6 +160,7 @@ async def lifespan(app):
     sched.add_job(worker.daily_refresh, "cron", hour=C.DAILY_HOUR, minute=10)
     sched.add_job(refresh_rank, "interval", hours=1)
     sched.add_job(tg_job, "interval", minutes=30)
+    sched.add_job(worker.refresh_current, "cron", hour="0,6,12,18", minute=40)
     threading.Thread(target=refresh_rank, daemon=True).start()
     sched.start()
     yield

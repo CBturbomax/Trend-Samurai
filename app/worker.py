@@ -289,6 +289,19 @@ def _enqueue_keyword(kid, refresh=False):
     x("COMMIT")
 
 
+def refresh_current():
+    """6시간마다: 이번 달 레딧 언급을 다시 셈(하루 한 번이면 월초엔 0으로 오래 남음)."""
+    cur = all_months()[-1]
+    old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)).isoformat(timespec="seconds")
+    x("DELETE FROM mention_windows WHERE substr(start,1,7)=? AND updated_at<? AND term NOT LIKE 'c:%' "
+      "AND lower(sub) NOT IN (SELECT substr(key,6) FROM meta WHERE key LIKE 'bulk:%')", (cur, old))
+    for k in q("SELECT id FROM keywords"):
+        try:
+            enqueue_keyword(k["id"])
+        except Exception:
+            pass
+
+
 def daily_refresh():
     for k in q("SELECT id FROM keywords"):
         enqueue_keyword(k["id"], refresh=True)
