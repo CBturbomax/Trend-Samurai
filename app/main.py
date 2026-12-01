@@ -153,6 +153,9 @@ async def lifespan(app):
         x("DELETE FROM jobs WHERE kind='mention' AND status IN ('queued','hold') AND julianday(end)-julianday(start)>400")   # 해마다 나뉜 댓글 대기분도 합쳐서 다시
     x("DELETE FROM meta WHERE key LIKE 'pin_none:%' AND key NOT LIKE 'pin_none:%:%'")
     x("DELETE FROM jobs WHERE kind='pin' AND status='done' AND msg LIKE '%자료 없음%'")
+    # 핀터레스트: 미국에 자료가 없는 키워드의 다른 나라 대기분은 지움(헛요청이 줄을 막아 업데이트가 밀림)
+    x("DELETE FROM jobs WHERE kind='pin' AND geo!='US' AND status IN ('queued','hold') AND keyword_id IN "
+      "(SELECT CAST(substr(key,10,length(key)-12) AS INTEGER) FROM meta WHERE key LIKE 'pin_none:%:US')")
     for k in q("SELECT id FROM keywords"):   # 새로 생긴 수집 항목이 있으면 기존 키워드에도 채움
         worker.enqueue_keyword(k["id"])
     worker.start()

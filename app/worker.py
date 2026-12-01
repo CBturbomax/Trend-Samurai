@@ -174,7 +174,10 @@ def _enqueue_keyword(kid, refresh=False):
                 _add(kid, "trends", 1, gprop=g, geo="JP", month="W")
     # 핀터레스트 주간(나라별, 최근 2년): 6일 안에 받은 게 없으면 다시(미국 먼저)
     wk = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=6)).isoformat(timespec="seconds")
+    us_none = q("SELECT 1 FROM meta WHERE key=? AND updated_at>?", (f"pin_none:{kid}:US", time.time() - 7 * 86400))
     for i, cc in enumerate(PIN_GEOS):
+        if us_none and cc != "US":   # 미국에도 없는 검색어면 다른 나라도 거의 없음 → 헛요청으로 줄이 막히지 않게 건너뜀
+            continue
         if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='pinterest' AND geo=? AND updated_at>? LIMIT 1", (kid, cc, wk)) \
                 and not q("SELECT 1 FROM meta WHERE key=? AND updated_at>?", (f"pin_none:{kid}:{cc}", time.time() - 86400)):
             _add(kid, "pin", 0 if cc == "US" else 1, gprop="pinterest", geo=cc, month="W")
@@ -1170,6 +1173,8 @@ def do_pin(job):
             break
     if not pts:
         x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"pin_none:{kid}:{job['geo']}", "1", time.time()))
+        if job["geo"] == "US":   # 미국에 없으면 다른 나라 대기분도 정리
+            x("DELETE FROM jobs WHERE kind='pin' AND keyword_id=? AND geo!='US' AND status IN ('queued','hold')", (kid,))
         return _set(job, "done", "핀터레스트 자료 없음")
     x("BEGIN")
     x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='pinterest' AND geo=?", (kid, job["geo"]))
