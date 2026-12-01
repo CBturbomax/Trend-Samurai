@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config as C
-from . import autotune, db, seed, variants, worker
+from . import autotune, db, seed, tg, variants, worker
 from .db import q, x
 from .sources import arctic, youtube
 
@@ -159,6 +159,7 @@ async def lifespan(app):
     sched = BackgroundScheduler()
     sched.add_job(worker.daily_refresh, "cron", hour=C.DAILY_HOUR, minute=10)
     sched.add_job(refresh_rank, "interval", hours=1)
+    sched.add_job(tg_job, "interval", minutes=30)
     threading.Thread(target=refresh_rank, daemon=True).start()
     sched.start()
     yield
@@ -1060,6 +1061,42 @@ def refresh_rank():
         x("COMMIT")
     except Exception:
         pass
+
+
+def _mention_full(kid):
+    """레딧 언급이 2023-01부터 지난달까지 거의 다 채워졌는지(덜 찬 상태의 '신고가'는 착시라 알림 안 함)."""
+    d = build(kid)
+    done = [m for m in d["months"] if "2023-01" <= m < d["cur_month"]]
+    ms = d.get("mentions") or {}
+    return bool(ms) and all(len([m for m in v if m in done]) >= len(done) - 1 for v in ms.values())
+
+
+def tg_job():
+    """30분마다: 새 신고가를 텔레그램으로."""
+    if not tg._tok():
+        return
+    try:
+        items = []
+        for r in alerts():
+            for a in r["alerts"]:
+                if a["kind"] != "high":
+                    continue
+                if a["metric"] == "레딧 글 수" and not _mention_full(r["id"]):
+                    continue
+                items.append((r["keyword"], a["metric"], a["at"]))
+        tg.notify(items)
+    except Exception:
+        pass
+
+
+@app.post("/api/tg_test")
+def tg_test():
+    """텔레그램 연결 확인: 등록된 채팅 수와 시험 메시지 결과."""
+    if not tg._tok():
+        return {"ok": False, "why": "TELEGRAM_BOT_TOKEN 없음"}
+    ids = tg.chats()
+    sent = [tg._call("sendMessage", chat_id=c, text="트렌드 사무라이 알림 시험 ✅").get("ok") for c in ids]
+    return {"ok": True, "chats": len(ids), "sent": sent}
 
 
 @app.get("/api/keywords/{kid}/data")
