@@ -445,7 +445,7 @@ def enqueue_scans(sub, kid, prio=3):
     ph = ",".join("?" * len(terms))
     have = {}
     cur = all_months()[-1]
-    stale = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=20)).isoformat(timespec="seconds")
+    stale = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)).isoformat(timespec="seconds")   # 이번 달은 5~6시간마다 다시 셈
     prev = all_months()[-2]
     now_ = dt.datetime.now(dt.timezone.utc)
     settled = now_ >= dt.datetime.fromisoformat(cur + "-01T03:00:00+00:00")   # 달이 바뀌고 3시간 뒤(아카이브가 마지막 글까지 받은 뒤)
