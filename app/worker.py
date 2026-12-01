@@ -290,16 +290,27 @@ def _enqueue_keyword(kid, refresh=False):
 
 
 def refresh_current():
-    """6시간마다: 이번 달 레딧 언급을 다시 셈(하루 한 번이면 월초엔 0으로 오래 남음)."""
+    """6시간마다: 이번 달 레딧 언급을 다시 셈(하루 한 번이면 월초엔 0으로 오래 남음).
+    키워드 전체를 다시 큐에 넣지 않고(다른 작업과 겹쳐 조용히 실패하던 것) 오래된 이번 달 창만 골라 바로 다시 받음."""
     cur = all_months()[-1]
+    a, b = month_bounds(cur)
     old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)).isoformat(timespec="seconds")
-    x("DELETE FROM mention_windows WHERE substr(start,1,7)=? AND updated_at<? AND term NOT LIKE 'c:%' "
-      "AND lower(sub) NOT IN (SELECT substr(key,6) FROM meta WHERE key LIKE 'bulk:%')", (cur, old))
-    for k in q("SELECT id FROM keywords"):
-        try:
-            enqueue_keyword(k["id"])
-        except Exception:
-            pass
+    rows = q("SELECT DISTINCT w.sub, w.term, s.keyword_id FROM mention_windows w JOIN subreddits s "
+             "ON lower(s.name)=lower(w.sub) AND s.kind='mention' "
+             "WHERE substr(w.start,1,7)=? AND w.updated_at<? AND w.term NOT LIKE 'c:%' "
+             "AND lower(w.sub) NOT IN (SELECT substr(key,6) FROM meta WHERE key LIKE 'bulk:%')", (cur, old))
+    for r in rows:
+        x("DELETE FROM mention_windows WHERE sub=? AND term=? AND substr(start,1,7)=?", (r["sub"], r["term"], cur))
+        _add(r["keyword_id"], "mention", 3, sub=r["sub"], term=r["term"], month=cur, start=a, end=b)
+    # 이번 달 창이 아예 없는 (sub, 검색어)도 채움
+    for s_ in q("SELECT keyword_id, name FROM subreddits WHERE kind='mention'"):
+        if _bulk(s_["name"]):
+            enqueue_scans(s_["name"], s_["keyword_id"], 2)
+            continue
+        for t in reddit_terms(s_["keyword_id"]):
+            if not q("SELECT 1 FROM mention_windows WHERE lower(sub)=lower(?) AND term=? AND substr(start,1,7)=? LIMIT 1", (s_["name"], t, cur)):
+                _add(s_["keyword_id"], "mention", 3, sub=s_["name"], term=t, month=cur, start=a, end=b)
+    x("INSERT OR REPLACE INTO meta VALUES('refresh_current',?,?)", (f"{len(rows)} 창 다시", time.time()))
 
 
 def daily_refresh():
