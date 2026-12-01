@@ -201,7 +201,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .al-wrap{max-height:248px;overflow:auto;border:1px solid var(--line);background:#0f1419;scrollbar-width:thin;scrollbar-color:#2e3a46 transparent}
 .al-wrap::-webkit-scrollbar{width:8px}.al-wrap::-webkit-scrollbar-thumb{background:#2e3a46}
 .mx{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
-.mx col.c-k{width:22%}.mx col.c-c{width:14%}.mx col.c-m{width:13%}.mx col.c-d{width:12%}
+.mx col.c-k{width:19%}.mx col.c-c{width:15%}.mx col.c-m{width:12%}.mx col.c-d{width:9%}
 .mx th{position:sticky;top:0;background:#161d24;color:#8b96a2;font-size:11px;font-weight:700;letter-spacing:.04em;text-align:left;padding:7px 12px;border-bottom:1px solid var(--line)}
 .mx th.r,.mx td.r{text-align:right}
 .mx td{padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.04);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -746,7 +746,7 @@ function savedHtml(){
    <thead><tr><th>키워드</th><th>분류</th>${MET.map(m=>`<th class="mh" title="${m}" style="--pc:${MC[m].c}">${MC[m].i}<span>${MC[m].t}</span></th>`).join('')}<th class="r">기준</th></tr></thead>
    <tbody>${al.map(r=>{const by=Object.fromEntries(r.alerts.map(a=>[a.metric,a]));const at=r.alerts.map(a=>a.at.slice(0,7)).sort().pop();
      const first=MET.find(m=>by[m]&&by[m].kind==='high')||MET.find(m=>by[m]);
-     return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}<td class="r mx-d">${at}</td></tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
+     return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}<td class="r mx-d">${at.slice(2).replace('-','.')}</td></tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
   return abox+`<div class="filters"><label class="search-box kw-search"><input type="text" id="kwFilter" placeholder="찾기" value="${esc(S.kwq)}"></label></div>
    ${f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${selIn(g)?'<b>•</b>':''}</button>`).join('')}</div>`}
    <div class="kgrid">${list.map((k,i)=>{const on=S.sel.includes(k.id),c=on?kcol(k.id):'';
