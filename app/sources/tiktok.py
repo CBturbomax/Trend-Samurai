@@ -22,6 +22,27 @@ def tag_for(term):
     return re.sub(r"[^0-9a-z가-힣]", "", term.lower())
 
 
+def drop_cache():
+    """크롬·playwright 실행 파일이 페이지 캐시에 남으면 Railway 가 메모리로 쳐서 돈을 받는다 → 쓰고 나면 비운다."""
+    dirs = ["/usr/lib/chromium"]
+    try:
+        import playwright
+        dirs.append(os.path.dirname(playwright.__file__))
+    except Exception:
+        pass
+    for d in dirs:
+        for root, _, files in os.walk(d):
+            for f in files:
+                try:
+                    fd = os.open(os.path.join(root, f), os.O_RDONLY)
+                    try:
+                        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+                    finally:
+                        os.close(fd)
+                except OSError:
+                    pass
+
+
 def hashtag_stats(tags):
     """→ {tag: {'videos': 게시물 수, 'views': 누적 조회수} | None(없는 해시태그)}"""
     try:
@@ -55,6 +76,8 @@ def hashtag_stats(tags):
         raise
     except Exception as e:
         raise TikTokError(f"브라우저 실행 실패: {type(e).__name__}: {str(e)[:100]}")
+    finally:
+        drop_cache()
     return out
 
 

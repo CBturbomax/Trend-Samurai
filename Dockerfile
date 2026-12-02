@@ -11,5 +11,7 @@ COPY static static
 COPY seed seed
 # DB는 /data 에 저장 → 호스팅 서비스에서 /data 에 볼륨(영구 디스크)을 붙일 것
 ENV KT_DB=/data/tracker.db
+# 메모리 조각 줄이기(스레드마다 메모리 덩어리를 따로 잡지 않게)
+ENV MALLOC_ARENA_MAX=2
 # 주소(Networking)에 지정한 포트 8000 으로 고정
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
