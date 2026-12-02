@@ -216,7 +216,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .lg-i{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 14px;font-size:15px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.03)}
 .lg-i:hover{background:rgba(255,255,255,.035)}
 .lg-k{color:#fff;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lg-m{display:inline-flex;align-items:center;gap:5px;color:#c9d1d9;font-weight:600}.lg-m svg{width:17px;height:17px}
+.lg-m{display:inline-flex;align-items:center;gap:5px;color:#c9d1d9;font-weight:600}.lg-m svg{width:20px;height:20px}
 .lg-p{color:#c9d1d9;font-variant-numeric:tabular-nums;min-width:66px;text-align:right}
 @media(max-width:900px){.al-row{grid-template-columns:1fr}}
 @media(max-width:640px){.mx{table-layout:auto}.mx colgroup{display:none}.mx th:nth-child(2),.mx td:nth-child(2){display:none}.mx th,.mx td{padding:6px 5px;font-size:11px}}
@@ -241,7 +241,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .kcell{min-width:0}
 @media(max-width:640px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:300px}}
 .mx th.mh{text-align:center;border-top:3px solid var(--pc);border-left:1px solid var(--line);white-space:nowrap}
-.mx th.mh .ico{width:18px;height:18px;vertical-align:-4px;margin-right:5px}
+.mx th.mh .ico{width:22px;height:22px;vertical-align:-6px;margin:0}
 .mx th.mh span{font-size:12px;color:#a9b4bf}
 .mx td.mx-h,.mx td.mx-p,.mx td.mx-n{text-align:center;border-left:1px solid var(--line)}
 .mx td.mx-h{background:rgba(46,160,67,.22);color:#56d364;font-weight:800}
@@ -743,7 +743,7 @@ function savedHtml(){
   const cell=(a,m)=>!a?`<td class="mx-n" data-t="${MT[m]}">·</td>`:a.kind==='high'?`<td class="mx-h" data-t="${MT[m]}">신고가</td>`:`<td class="mx-p" data-t="${MT[m]}">${a.pct}%</td>`;
   const abox=al.length?`<section class="alerts"><div class="al-head"><h3>신고가 모니터</h3><span class="al-k1">${nh}</span><span class="al-l">신고가</span><span class="al-k2">${al.length-nh}</span><span class="al-l">근접 (최고 대비 95%↑)</span></div>
    <div class="al-row"><div class="al-wrap"><table class="mx"><colgroup><col class="c-k"><col class="c-c">${MET.map(()=>'<col class="c-m">').join('')}</colgroup>
-   <thead><tr><th>키워드</th><th>분류</th>${MET.map(m=>`<th class="mh" title="${m}" style="--pc:${MC[m].c}">${MC[m].i}<span>${MC[m].t}</span></th>`).join('')}</tr></thead>
+   <thead><tr><th>키워드</th><th>분류</th>${MET.map(m=>`<th class="mh" title="${m}" style="--pc:${MC[m].c}">${MC[m].i}</th>`).join('')}</tr></thead>
    <tbody>${al.map(r=>{const by=Object.fromEntries(r.alerts.map(a=>[a.metric,a]));const at=r.alerts.map(a=>a.at.slice(0,7)).sort().pop();
      const first=MET.find(m=>by[m]&&by[m].kind==='high')||MET.find(m=>by[m]);
      return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}</tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
@@ -761,7 +761,7 @@ function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최�
   let last='',out='';
   L.forEach(r=>{const dd=day(r);if(dd!==last){last=dd;out+=`<div class="lg-day">${r.est?'이 기록 시작 전에 잡힌 것':dd}</div>`}
     const c=MC[r.metric]||{c:'#888',i:'',t:''};
-    out+=`<div class="lg-i" data-id="${r.keyword_id}" data-t="${MT[r.metric]||'google'}" title="${esc(r.metric)} · ${esc(r.at)}"><span class="lg-k">${esc(r.keyword)}</span><span class="lg-m" style="color:${c.c}">${c.i}<span style="color:#c9d1d9">${c.t}</span></span><span class="lg-p">${per(r.at,r.metric)}</span></div>`});
+    out+=`<div class="lg-i" data-id="${r.keyword_id}" data-t="${MT[r.metric]||'google'}" title="${esc(r.metric)} · ${esc(r.at)}"><span class="lg-k">${esc(r.keyword)}</span><span class="lg-m" title="${esc(r.metric)}">${c.i}</span><span class="lg-p">${per(r.at,r.metric)}</span></div>`});
   return `<aside class="al-log"><h4>신고가 기록 · 최신 순</h4>${out}</aside>`;
 }
 function renderSaved(){const a=document.activeElement,typing=a&&a.id==='kwFilter',pos=typing?a.selectionStart:0;$('#savedBox').innerHTML=S.ks.length?savedHtml():'';if(typing){const i=$('#kwFilter');i.focus();i.setSelectionRange(pos,pos)}}
