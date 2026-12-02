@@ -321,7 +321,7 @@ def refresh_current():
             if not q("SELECT 1 FROM mention_windows WHERE lower(sub)=lower(?) AND term=? AND substr(start,1,7)=? LIMIT 1", (s_["name"], t, cur)):
                 _add(s_["keyword_id"], "mention", 3, sub=s_["name"], term=t, month=cur, start=a, end=b)
     # 유튜브 이번 달도 6시간마다(하루 한 번이면 월초에 0으로 오래 남음)
-    old6 = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=6)).isoformat(timespec="seconds")
+    old6 = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=11)).isoformat(timespec="seconds")   # 12시간마다(6시간마다는 유튜브 줄이 이것만 하느라 밀림)
     ny = 0
     if not yt_key():
         for k in q("SELECT id FROM keywords"):
