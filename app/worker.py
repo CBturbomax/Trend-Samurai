@@ -977,12 +977,16 @@ def do_yt_web(job):
     t0 = now_iso()   # 받기 시작한 시각: 이번에 본 영상만 세려고(예전에 본 영상까지 합치면 자주 다시 받은 달만 부풀었음)
     try:
         groups = [terms[0]] if len(terms) == 1 else [terms] if len(terms) <= 4 else [terms[i:i + 4] for i in range(0, min(len(terms), 16), 4)]
-        for t in groups:   # 표기가 여럿이면 한 번의 검색으로(요청 수 감소) — 너무 많으면(샤크닌자 29개) 유튜브가 검색을 망가뜨려 4개씩 나눠 검색
+        a0 = dt.date.fromisoformat(job["start"])
+        mid = (a0 + (b - a0) / 2).isoformat()
+        subs = [(job["start"], mid), (mid, job["end"])] if (b - a0).days > 20 else [(job["start"], job["end"])]
+        # 유튜브 검색은 한 달을 통째로 물으면 결과를 들쭉날쭉 일찍 끊음(같은 달 178↔262개) → 보름씩 두 번 물으면 훨씬 고르게 나옴
+        for t, (sa, sb) in [(t, w) for t in groups for w in subs]:   # 표기가 여럿이면 한 번의 검색으로(요청 수 감소) — 너무 많으면(샤크닌자 29개) 유튜브가 검색을 망가뜨려 4개씩 나눠 검색
             token, pages, dry = None, 0, 0
             while True:
                 for i in range(4):   # 한 페이지가 막혀도 그 페이지만 잠깐 쉬고 다시(전엔 한 번 막히면 그 달을 처음부터 다시 받아 거의 안 끝났음)
                     try:
-                        vids, token = _ytw(youtube_web.search_page, t, job["start"], job["end"], token)
+                        vids, token = _ytw(youtube_web.search_page, t, sa, sb, token)
                         break
                     except youtube.YTError:
                         if i == 3:

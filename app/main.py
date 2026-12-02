@@ -310,6 +310,19 @@ class KidsIn(BaseModel):
     kids: list[int]
 
 
+@app.post("/api/yt_redo")
+def yt_redo(months: int = 13):
+    """모든 키워드의 최근 N개월 유튜브를 예전과 같은 깊이로 다시 받음(보름씩 나눠 받는 방식 적용)."""
+    ms = worker.all_months()[-months:]
+    n = 0
+    for r in q("SELECT keyword_id, start, end, capped FROM yt_windows WHERE status!='split'"):
+        if r["start"][:7] in ms:
+            gp = {1: "deep", 2: "deep", 3: "deep2"}.get(r["capped"])
+            worker._add(r["keyword_id"], "yt", 6, month=r["start"][:7], start=r["start"], end=r["end"], **({"gprop": gp} if gp else {}))
+            n += 1
+    return {"ok": True, "jobs": n}
+
+
 @app.post("/api/yt_deep")
 def yt_deep(body: KidsIn):
     """기세 상위 키워드: 유튜브 검색 한도에 걸린 달을 25페이지까지 다시 받음(8페이지 작업은 취소)."""
