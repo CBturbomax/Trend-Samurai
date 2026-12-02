@@ -259,7 +259,6 @@ def create_keyword(body: KeywordIn):
         x("DELETE FROM yt_windows WHERE keyword_id=?", (kid,))
         x("DELETE FROM yt_videos WHERE keyword_id=?", (kid,))
         x("DELETE FROM jobs WHERE keyword_id=? AND kind IN ('yt','trends') AND status!='done'", (kid,))
-        x("DELETE FROM trends_w WHERE keyword_id=? AND gprop IN ('web','youtube','froogle')", (kid,))
     x("DELETE FROM variants WHERE keyword_id=?", (kid,))
     for t in terms:
         x("INSERT OR IGNORE INTO variants VALUES(?,?)", (kid, t))
