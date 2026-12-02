@@ -305,8 +305,7 @@ def refresh_current():
              "WHERE ((substr(w.start,1,7)=? AND w.updated_at<?) OR (substr(w.start,1,7)=? AND w.status='open')) "
              "AND w.term NOT LIKE 'c:%' "
              "AND lower(w.sub) NOT IN (SELECT substr(key,6) FROM meta WHERE key LIKE 'bulk:%')", (cur, old, prev))   # 지난달이 아직 '진행 중'으로 남은 것도 마저 셈
-    for r in rows:
-        x("DELETE FROM mention_windows WHERE sub=? AND term=? AND substr(start,1,7)=?", (r["sub"], r["term"], r["m"]))
+    for r in rows:   # 예전 숫자는 지우지 않고 둔 채 다시 셈(새로 세는 데 실패해도 차트에 빈칸이 안 생기게 — 성공하면 같은 창을 덮어씀)
         ma, mb = (a, b) if r["m"] == cur else (pa, pb)
         _add(r["keyword_id"], "mention", 3, sub=r["sub"], term=r["term"], month=r["m"], start=ma, end=mb)
     # 이번 달 창이 아예 없는 (sub, 검색어)도 채움
