@@ -1,4 +1,5 @@
 import base64
+from fastapi.middleware.gzip import GZipMiddleware
 import calendar
 import datetime as dt
 from datetime import datetime, timezone
@@ -173,6 +174,8 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+# JSON 응답 압축(보통 1/5~1/10). Railway 나가는 전송량(egress) 비용을 줄인다.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 # 공개 주소에 올릴 때: 환경변수 KT_PASSWORD 를 넣으면 비밀번호를 물어봄(아이디는 아무거나)
