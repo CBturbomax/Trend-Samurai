@@ -466,6 +466,15 @@ def full_history(kid: int):
     return {"ok": True}
 
 
+@app.post("/api/keywords/{kid}/yt_reset")
+def yt_reset(kid: int):
+    """유튜브를 처음부터 다시 받음(검색 방식이 바뀌었을 때)."""
+    x("DELETE FROM yt_windows WHERE keyword_id=?", (kid,))
+    x("DELETE FROM jobs WHERE keyword_id=? AND kind='yt' AND status!='done'", (kid,))
+    worker.enqueue_keyword(kid)
+    return {"ok": True}
+
+
 @app.post("/api/keywords/{kid}/refresh")
 def refresh(kid: int):
     worker.enqueue_keyword(kid, refresh=True)
