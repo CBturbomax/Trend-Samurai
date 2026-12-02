@@ -254,6 +254,12 @@ def create_keyword(body: KeywordIn):
         raise HTTPException(400, "키워드와 변형을 하나 이상 고르세요")
     x("INSERT OR IGNORE INTO keywords(name,created_at) VALUES(?,?)", (name, worker.now_iso()))
     kid = q("SELECT id FROM keywords WHERE name=?", (name,))[0]["id"]
+    old = {r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=?", (kid,))}
+    if old and old != set(terms):   # 표기가 바뀌면 유튜브는 처음부터 다시(검색어가 달라 예전 창은 틀린 값), 구글 트렌드도 곧바로 다시
+        x("DELETE FROM yt_windows WHERE keyword_id=?", (kid,))
+        x("DELETE FROM yt_videos WHERE keyword_id=?", (kid,))
+        x("DELETE FROM jobs WHERE keyword_id=? AND kind IN ('yt','trends') AND status!='done'", (kid,))
+        x("DELETE FROM trends_w WHERE keyword_id=? AND gprop IN ('web','youtube','froogle')", (kid,))
     x("DELETE FROM variants WHERE keyword_id=?", (kid,))
     for t in terms:
         x("INSERT OR IGNORE INTO variants VALUES(?,?)", (kid, t))
