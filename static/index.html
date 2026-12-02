@@ -306,6 +306,10 @@ function visMonths(ms){const n=S.range==='1y'?13:S.range==='3y'?37:ms.length;ret
    series: [{name,color,pts:{'2024-01':값|null}}]  o:{title,desc,source,foot,months,cur} */
 function uptoL(){const d=S.data||Object.values(S.cmpData||{})[0];return d&&d.cur_month&&d.days_elapsed?`${+d.cur_month.slice(5)}/${d.days_elapsed}까지`:'이번 달'}
 function curF(){return null}   // 진행 중인 달은 추정 없이 오늘까지의 실제 값만
+function wkRange(m){   // 주 시작일 → '11/22~28' (다음 달로 넘어가면 '11/29~12/5')
+  const a=new Date(m+'T00:00:00Z'),b=new Date(a.getTime()+6*864e5);
+  const am=a.getUTCMonth()+1,bm=b.getUTCMonth()+1;return `${am}/${a.getUTCDate()}~${bm===am?'':bm+'/'}${b.getUTCDate()}`}
+function isWeekly(ms){return ms&&ms.length>1&&/^\d{4}-\d\d-\d\d$/.test(ms[0])&&Math.round((new Date(ms[ms.length-1])-new Date(ms[ms.length-2]))/864e5)===7}
 function chart(id,o){
   const pl=PLAT[S.tab];
   if(pl)o.series.forEach(x=>{if(x.bold||x.isTotal||o.series.length===1)x.color=pl.c});
@@ -333,7 +337,7 @@ function chart(id,o){
   if(main&&!empty){const done=months.filter(m=>m!==o.cur&&main.pts[m]!=null),lm=done[done.length-1];
     if(lm){const v=main.pts[lm],back=o.daily?52:12,pm=done[done.length-1-back],pv=pm!=null?main.pts[pm]:null,ch=pv>0?(v-pv)/pv*100:null;
       const cv=o.cur&&!o.daily?main.pts[o.cur]:null,dd=(S.data||{}).days_elapsed;   // 이번 달: 오늘까지 실제 값
-      head=`<div class="chd"><span class="chd-v">${fmtS(v)}</span><span class="chd-m">${lm}</span>${ch==null?'':`<span class="chd-c ${ch>=0?'up':'down'}">${ch>=0?'▲':'▼'} ${Math.abs(ch).toFixed(Math.abs(ch)<10?1:0)}% <small>YoY</small></span>`}${cv!=null?`<span class="chd-v" style="margin-left:28px;font-size:.62em;opacity:.9">${fmtS(cv)}</span><span class="chd-m">${uptoL()}</span>`:''}</div>`}}
+      head=`<div class="chd"><span class="chd-v">${fmtS(v)}</span><span class="chd-m">${isWeekly(months)?wkRange(lm):lm}</span>${ch==null?'':`<span class="chd-c ${ch>=0?'up':'down'}">${ch>=0?'▲':'▼'} ${Math.abs(ch).toFixed(Math.abs(ch)<10?1:0)}% <small>YoY</small></span>`}${cv!=null?`<span class="chd-v" style="margin-left:28px;font-size:.62em;opacity:.9">${fmtS(cv)}</span><span class="chd-m">${uptoL()}</span>`:''}</div>`}}
   return `<section class="panel chart-panel"${pl?` style="--acc:${pl.c}"`:''}><div class="panel-head"><h2>${pl?pl.i:''}${esc(o.title)}</h2><span class="unit">${o.desc||''}</span></div>${head}${lg}
    ${empty?'<div class="box dim">수집 중</div>':`<div class="chart-box pcwrap">${lineSvg(id,months,series,o)}<div class="tip"></div></div>`}
 </section>`;
@@ -388,7 +392,7 @@ function hover(e){const svg=e.target.closest&&e.target.closest('.pcwrap svg');if
   svg.querySelector('.hov').innerHTML=r.series.filter(s=>s.pts[m]!=null).map(s=>`<circle cx="${x}" cy="${Yv(s.pts[m])}" r="4.5" fill="${s.color}" stroke="#fff" stroke-width="1.5"/>`).join('');
   const tip=svg.parentNode.querySelector('.tip');
   const F=m===r.o.cur&&!r.o.index&&!r.o.daily?curF():null;
-  tip.innerHTML=`<div class="tip-h">${m}${m===r.o.cur?' · '+uptoL():''}</div>`+r.series.filter(s=>s.pts[m]!=null).sort((a,b)=>b.pts[m]-a.pts[m]).map(s=>`<div class="tip-r"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${fmt(s.pts[m])}${F?` → ${fmt(Math.round(s.pts[m]*F))}`:''}</b></div>`).join('');
+  tip.innerHTML=`<div class="tip-h">${isWeekly(r.months)?wkRange(m):m}${m===r.o.cur?' · '+uptoL():''}</div>`+r.series.filter(s=>s.pts[m]!=null).sort((a,b)=>b.pts[m]-a.pts[m]).map(s=>`<div class="tip-r"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${fmt(s.pts[m])}${F?` → ${fmt(Math.round(s.pts[m]*F))}`:''}</b></div>`).join('');
   tip.style.display='block';const px=x/W*b.width;tip.style.left=Math.max(0,px>b.width/2?px-tip.offsetWidth-14:px+14)+'px'}
 function unhover(svg){svg.querySelector('.guide').style.display='none';svg.querySelector('.hov').innerHTML='';svg.parentNode.querySelector('.tip').style.display='none'}
 document.addEventListener('mousemove',hover);document.addEventListener('touchmove',hover,{passive:true});document.addEventListener('touchstart',hover,{passive:true});
@@ -756,7 +760,7 @@ function savedHtml(){
 function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최신 순
   const L=S.highLog||[];if(!L.length)return '';
   const MON=['레딧 글 수','틱톡 조회수','아마존 검색'];
-  const per=(a,m)=>{const mo=+a.slice(5,7);return a.length===7||(MON.includes(m)&&a.endsWith('-01'))?`${mo}월`:`${mo}/${+a.slice(8,10)} 주`};
+  const per=(a,m)=>{const mo=+a.slice(5,7);return a.length===7||(MON.includes(m)&&a.endsWith('-01'))?`${mo}월`:wkRange(a)};
   const day=r=>{if(r.est)return per(r.at,r.metric);const d=new Date(r.seen_at);return `${d.getMonth()+1}/${d.getDate()}`};
   let last='',out='';
   L.forEach(r=>{const dd=day(r);if(dd!==last){last=dd;out+=`<div class="lg-day">${dd}</div>`}
