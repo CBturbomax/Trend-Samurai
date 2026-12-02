@@ -1207,7 +1207,7 @@ def do_amz(job):
                 cands.append(c)
     # 표기마다 검색어를 모아 합침(같은 검색어는 한 번만) — 샤크닌자처럼 제품군(닌자 에어프라이어·샤크 청소기)으로 찾는 브랜드도 다 잡히게
     terms, used = {}, []
-    for c in cands[:8]:
+    for c in cands[:30]:   # 제품군이 많은 브랜드(샤크닌자 등)도 다 합치게
         time.sleep(4)
         try:
             got = momentum.monthly(c)
