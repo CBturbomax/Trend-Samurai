@@ -637,6 +637,8 @@ def do_mention(job):
             return _split(job, f"{e} → 기간 축소(댓글)")
         if job["term"].startswith(CPFX) and tries >= 6:   # 댓글은 오래 붙잡지 말고 보류 → 다른 달 먼저
             return _set(job, "hold", f"{e} · {tries}회 실패, 나중에 재시도", time.time() + 3600, tries)
+        if days <= 40 and days > C.MIN_WINDOW_DAYS and tries >= 6:   # 한 달짜리가 여섯 번 시간 초과 → 반으로(25번 기다리면 반나절 빈칸)
+            return _split(job, f"{e} → 기간 축소")
         if tries < C.TRIES_BEFORE_SHRINK:   # 바로 다시 하면 같은 무거운 작업이 줄 맨 앞을 계속 차지 → 실패할수록 조금씩 뒤로
             return _set(job, "queued", f"{e} · 재시도 {tries}회", time.time() + min(1800, 60 * 2 ** tries), tries)
         if days > 300:   # 해 단위가 계속 실패 → 달 단위로
