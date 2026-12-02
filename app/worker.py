@@ -1205,20 +1205,27 @@ def do_amz(job):
             c = c.strip().lower()
             if len(c) >= 3 and c not in cands:
                 cands.append(c)
-    data = {}
-    for c in cands[:4]:
+    # 표기마다 검색어를 모아 합침(같은 검색어는 한 번만) — 샤크닌자처럼 제품군(닌자 에어프라이어·샤크 청소기)으로 찾는 브랜드도 다 잡히게
+    terms, used = {}, []
+    for c in cands[:8]:
         time.sleep(4)
         try:
-            data = momentum.monthly(c)
+            got = momentum.monthly(c)
         except Exception as e:
             return _set(job, "queued", f"아마존 검색량 오류: {type(e).__name__}", time.time() + 3600, job["tries"] + 1)
-        if data:
-            break
+        if got:
+            used.append(c)
+            for t, ms in (getattr(momentum.monthly, "terms", {}) or {}).items():
+                terms.setdefault(t, ms)
+    data = {}
+    for ms in terms.values():
+        for m, v in ms.items():
+            data[m] = data.get(m, 0) + v
+    c = ", ".join(used)
     if not data:
         x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amz_none:{kid}", "none", time.time()))
         return _set(job, "done", "아마존 검색어 없음")
     import json as _j
-    terms = getattr(momentum.monthly, "terms", {}) or {}
     last = max(data)
     top = sorted(terms, key=lambda t: -sum(v for m, v in terms[t].items() if m >= str(int(last[:4]) - 1) + last[4:]))[:12]   # 최근 1년 많이 검색된 순 12개
     x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amzterms:{kid}", _j.dumps({t: terms[t] for t in top}), time.time()))
