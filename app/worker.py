@@ -298,13 +298,17 @@ def refresh_current():
     cur = all_months()[-1]
     a, b = month_bounds(cur)
     old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)).isoformat(timespec="seconds")
-    rows = q("SELECT DISTINCT w.sub, w.term, s.keyword_id FROM mention_windows w JOIN subreddits s "
+    prev = all_months()[-2]
+    pa, pb = month_bounds(prev)
+    rows = q("SELECT DISTINCT w.sub, w.term, s.keyword_id, substr(w.start,1,7) m FROM mention_windows w JOIN subreddits s "
              "ON lower(s.name)=lower(w.sub) AND s.kind='mention' "
-             "WHERE substr(w.start,1,7)=? AND w.updated_at<? AND w.term NOT LIKE 'c:%' "
-             "AND lower(w.sub) NOT IN (SELECT substr(key,6) FROM meta WHERE key LIKE 'bulk:%')", (cur, old))
+             "WHERE ((substr(w.start,1,7)=? AND w.updated_at<?) OR (substr(w.start,1,7)=? AND w.status='open')) "
+             "AND w.term NOT LIKE 'c:%' "
+             "AND lower(w.sub) NOT IN (SELECT substr(key,6) FROM meta WHERE key LIKE 'bulk:%')", (cur, old, prev))   # 지난달이 아직 '진행 중'으로 남은 것도 마저 셈
     for r in rows:
-        x("DELETE FROM mention_windows WHERE sub=? AND term=? AND substr(start,1,7)=?", (r["sub"], r["term"], cur))
-        _add(r["keyword_id"], "mention", 3, sub=r["sub"], term=r["term"], month=cur, start=a, end=b)
+        x("DELETE FROM mention_windows WHERE sub=? AND term=? AND substr(start,1,7)=?", (r["sub"], r["term"], r["m"]))
+        ma, mb = (a, b) if r["m"] == cur else (pa, pb)
+        _add(r["keyword_id"], "mention", 3, sub=r["sub"], term=r["term"], month=r["m"], start=ma, end=mb)
     # 이번 달 창이 아예 없는 (sub, 검색어)도 채움
     for s_ in q("SELECT keyword_id, name FROM subreddits WHERE kind='mention'"):
         if _bulk(s_["name"]):
