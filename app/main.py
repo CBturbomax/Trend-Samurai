@@ -877,7 +877,14 @@ def build(kid: int):
             yt["capped"] += r["capped"]
             if r["capped"]:
                 capm |= ms
+    # 달마다 '마지막으로 받았을 때 본 영상'만 셈(예전에 본 것까지 쌓으면 자주 다시 받은 달만 2배로 튀었음)
     agg = {r["m"]: r for r in q(
+        "SELECT substr(v.published,1,7) m, COUNT(*) n, SUM(v.views) v, SUM(v.comments) c, SUM(v.likes) l, "
+        "SUM(v.comments_at IS NOT NULL) cn "
+        "FROM yt_videos v JOIN yt_windows w ON w.keyword_id=v.keyword_id AND substr(w.start,1,7)=substr(v.published,1,7) "
+        "AND w.status!='split' "
+        "WHERE v.keyword_id=? AND v.updated_at >= strftime('%Y-%m-%dT%H:%M:%S', w.updated_at, '-3 hours') GROUP BY 1"
+        if not worker.yt_key() else
         "SELECT substr(published,1,7) m, COUNT(*) n, SUM(views) v, SUM(comments) c, SUM(likes) l, "
         "SUM(comments_at IS NOT NULL) cn "
         "FROM yt_videos WHERE keyword_id=? GROUP BY 1", (kid,))}

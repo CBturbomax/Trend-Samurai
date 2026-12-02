@@ -202,13 +202,17 @@ def _enqueue_keyword(kid, refresh=False):
         else:          # 키 없는 방식: 전부 월 단위, 최신 달부터
             wins = [month_bounds(m) for m in reversed(all_months()) if m >= yt_from]
         if refresh:  # 덜 끝난 기간(이번 달 등)은 다시 받음
-            x("DELETE FROM yt_windows WHERE keyword_id=? AND status='open'", (kid,))
-            if not yt_key():  # 조회수는 계속 늘므로 최근 3개월 + 가장 오래전에 받은 6개 달을 매일 다시 받음
-                recent = all_months()[-3:]
+            if yt_key():
+                x("DELETE FROM yt_windows WHERE keyword_id=? AND status='open'", (kid,))
+            else:  # 조회수는 계속 늘므로 최근 3개월 + 가장 오래전에 받은 6개 달을 매일 다시 받음
+                recent = all_months()[-3:] + [r["start"][:7] for r in q("SELECT start FROM yt_windows WHERE keyword_id=? AND status='open'", (kid,))]
                 old = [r["start"][:7] for r in q(
                     "SELECT start FROM yt_windows WHERE keyword_id=? ORDER BY updated_at LIMIT 6", (kid,))]
-                for m in set(recent + old):
-                    x("DELETE FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
+                for m in set(recent + old):   # 지우지 않고 예전과 같은 깊이로 다시 받음(얕게 받아 숫자가 들쭉날쭉하던 것)
+                    w = q("SELECT start, end, capped FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
+                    if w:
+                        gp = {1: "deep", 2: "deep", 3: "deep2"}.get(w[0]["capped"])
+                        _add(kid, "yt", 4, month=m, start=w[0]["start"], end=w[0]["end"], **({"gprop": gp} if gp else {}))
         have = {(r["start"], r["end"]) for r in q("SELECT start, end FROM yt_windows WHERE keyword_id=?", (kid,))}
         for a, b in wins:
             if (a, b) not in have:
@@ -316,7 +320,16 @@ def refresh_current():
         for t in reddit_terms(s_["keyword_id"]):
             if not q("SELECT 1 FROM mention_windows WHERE lower(sub)=lower(?) AND term=? AND substr(start,1,7)=? LIMIT 1", (s_["name"], t, cur)):
                 _add(s_["keyword_id"], "mention", 3, sub=s_["name"], term=t, month=cur, start=a, end=b)
-    x("INSERT OR REPLACE INTO meta VALUES('refresh_current',?,?)", (f"{len(rows)} 창 다시", time.time()))
+    # 유튜브 이번 달도 6시간마다(하루 한 번이면 월초에 0으로 오래 남음)
+    old6 = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=6)).isoformat(timespec="seconds")
+    ny = 0
+    if not yt_key():
+        for k in q("SELECT id FROM keywords"):
+            w = q("SELECT updated_at FROM yt_windows WHERE keyword_id=? AND start=?", (k["id"], a))
+            if not w or (w[0]["updated_at"] or "") < old6:
+                _add(k["id"], "yt", 3, month=cur, start=a, end=b)
+                ny += 1
+    x("INSERT OR REPLACE INTO meta VALUES('refresh_current',?,?)", (f"{len(rows)} 창 다시 · 유튜브 {ny}", time.time()))
 
 
 def daily_refresh():
@@ -961,6 +974,7 @@ def do_yt_web(job):
     terms = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=?", (kid,))]
     b = dt.date.fromisoformat(job["end"])
     found, capped = {}, 0
+    t0 = now_iso()   # 받기 시작한 시각: 이번에 본 영상만 세려고(예전에 본 영상까지 합치면 자주 다시 받은 달만 부풀었음)
     try:
         groups = [terms[0]] if len(terms) == 1 else [terms] if len(terms) <= 4 else [terms[i:i + 4] for i in range(0, min(len(terms), 16), 4)]
         for t in groups:   # 표기가 여럿이면 한 번의 검색으로(요청 수 감소) — 너무 많으면(샤크닌자 29개) 유튜브가 검색을 망가뜨려 4개씩 나눠 검색
@@ -1000,7 +1014,7 @@ def do_yt_web(job):
           "views=excluded.views, title=excluded.title, channel=excluded.channel, updated_at=excluded.updated_at",
           (kid, v["id"], job["start"], v["title"], v["channel"], v["views"], now_iso()))
     x("INSERT OR REPLACE INTO yt_windows VALUES(?,?,?,?,?,?,?)",
-      (kid, job["start"], job["end"], "done" if today() >= b else "open", len(found), capped, now_iso()))
+      (kid, job["start"], job["end"], "done" if today() >= b else "open", len(found), capped, t0))
     x("COMMIT")
     _set(job, "done")
 
