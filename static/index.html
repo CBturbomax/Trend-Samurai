@@ -757,9 +757,9 @@ function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최�
   const L=S.highLog||[];if(!L.length)return '';
   const MON=['레딧 글 수','틱톡 조회수','아마존 검색'];
   const per=(a,m)=>{const mo=+a.slice(5,7);return a.length===7||(MON.includes(m)&&a.endsWith('-01'))?`${mo}월`:`${mo}/${+a.slice(8,10)} 주`};
-  const day=r=>{if(r.est)return 'est';const d=new Date(r.seen_at);return `${d.getMonth()+1}/${d.getDate()}`};
+  const day=r=>{if(r.est)return per(r.at,r.metric);const d=new Date(r.seen_at);return `${d.getMonth()+1}/${d.getDate()}`};
   let last='',out='';
-  L.forEach(r=>{const dd=day(r);if(dd!==last){last=dd;out+=`<div class="lg-day">${r.est?'이 기록 시작 전에 잡힌 것':dd}</div>`}
+  L.forEach(r=>{const dd=day(r);if(dd!==last){last=dd;out+=`<div class="lg-day">${dd}</div>`}
     const c=MC[r.metric]||{c:'#888',i:'',t:''};
     out+=`<div class="lg-i" data-id="${r.keyword_id}" data-t="${MT[r.metric]||'google'}" title="${esc(r.metric)} · ${esc(r.at)}"><span class="lg-k">${esc(r.keyword)}</span><span class="lg-m" title="${esc(r.metric)}">${c.i}</span><span class="lg-p">${per(r.at,r.metric)}</span></div>`});
   return `<aside class="al-log"><h4>신고가 기록 · 최신 순</h4>${out}</aside>`;
