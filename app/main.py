@@ -715,6 +715,14 @@ def windows(sub: str, term: str):
             "scans": [dict(r) for r in q("SELECT id,month,status,priority,msg,next_at FROM jobs WHERE kind='scan' AND lower(sub)=lower(?) ORDER BY id DESC LIMIT 6", (sub,))]}
 
 
+@app.get("/api/debug/trends")
+def debug_trends(kid: int):
+    """점검용: 구글 트렌드에 보내는 표기 순서와 최근 작업."""
+    return {"terms": [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))][:5],
+            "jobs": [dict(r) for r in q("SELECT id,gprop,geo,month,status,priority,tries,msg FROM jobs WHERE keyword_id=? AND kind='trends' ORDER BY id DESC LIMIT 12", (kid,))],
+            "rows": [dict(r) for r in q("SELECT gprop,geo,MAX(week) w,COUNT(*) n,MAX(updated_at) u FROM trends_w WHERE keyword_id=? GROUP BY gprop,geo", (kid,))]}
+
+
 @app.get("/api/stacks")
 def stacks():
     """점검용: 워커 스레드가 지금 어디서 멈춰 있는지."""
