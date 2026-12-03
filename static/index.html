@@ -666,15 +666,16 @@ function viewCompare(){
   return '<div class="box dim">요약표는 키워드 하나씩</div>';
 }
 const ICO={
+ other:'<svg class="ico" viewBox="0 0 20 20"><rect width="20" height="20" rx="4" fill="#FFCB05"/><rect x="4" y="10" width="3" height="6" fill="#111"/><rect x="8.5" y="7" width="3" height="9" fill="#111"/><rect x="13" y="4" width="3" height="12" fill="#111"/></svg>',
  amz:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#FF9900"/><path d="M5 12.5c3 2 7 2 10 0" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round"/><path d="M13.6 11.6l1.6.8-.6 1.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round"/></svg>',
  reddit:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#FF4500"/><ellipse cx="10" cy="11.5" rx="6" ry="4.2" fill="#fff"/><circle cx="7.7" cy="11" r="1" fill="#FF4500"/><circle cx="12.3" cy="11" r="1" fill="#FF4500"/><circle cx="13.6" cy="4.6" r="1.3" fill="#fff"/><path d="M10 7.3 11 4.2 13.6 4.6" stroke="#fff" stroke-width=".9" fill="none"/></svg>',
  yt:'<svg class="ico" viewBox="0 0 20 20"><rect x="0" y="3.5" width="20" height="13" rx="4" fill="#FF0000"/><path d="M8 7v6l5.2-3z" fill="#fff"/></svg>',
  google:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#fff"/><path d="M10 4.2a5.8 5.8 0 1 0 5.6 7.1H10V8.9h8" fill="none" stroke="#4285F4" stroke-width="2.6"/><path d="M4.6 7.6A5.8 5.8 0 0 1 14 5.6" fill="none" stroke="#EA4335" stroke-width="2.6"/><path d="M4.4 12.3a5.8 5.8 0 0 0 1.6 2.3" fill="none" stroke="#FBBC05" stroke-width="2.6"/><path d="M6 14.6a5.8 5.8 0 0 0 8 .6" fill="none" stroke="#34A853" stroke-width="2.6"/></svg>',
  pin:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#E60023"/><path d="M10.4 3.6c-3.7 0-5.6 2.6-5.6 4.8 0 1.3.5 2.5 1.6 2.9.2.1.3 0 .4-.2l.2-.7c0-.2 0-.3-.1-.4-.3-.4-.5-.9-.5-1.6 0-2.1 1.6-3.9 4.1-3.9 2.2 0 3.5 1.4 3.5 3.2 0 2.4-1.1 4.4-2.6 4.4-.9 0-1.5-.7-1.3-1.6.2-1 .7-2.2.7-2.9 0-.7-.4-1.2-1.1-1.2-.9 0-1.6.9-1.6 2.2 0 .8.3 1.3.3 1.3l-1.1 4.6c-.3 1.4 0 3 0 3.2 0 .1.1.1.2 0 .1-.1 1-1.3 1.4-2.6l.5-2.1c.3.5 1 .9 1.8.9 2.4 0 4-2.2 4-5.1 0-2.2-1.9-4.3-4.7-4.3z" fill="#fff"/></svg>',
  tiktok:'<svg class="ico" viewBox="0 0 20 20"><rect width="20" height="20" rx="5" fill="#000"/><text x="10.8" y="15.2" font-size="13" font-weight="900" text-anchor="middle" fill="#FE2C55">♪</text><text x="9.4" y="14.2" font-size="13" font-weight="900" text-anchor="middle" fill="#25F4EE">♪</text><text x="10" y="14.7" font-size="13" font-weight="900" text-anchor="middle" fill="#fff">♪</text></svg>'};
-const PLAT={reddit:{c:'#FF4500',i:ICO.reddit},yt:{c:'#FF0000',i:ICO.yt},google:{c:'#4285F4',i:ICO.google},tiktok:{c:'#25F4EE',i:ICO.tiktok},pin:{c:'#E60023',i:ICO.pin},amz:{c:'#FF9900',i:ICO.amz}};
+const PLAT={other:{c:'#FFCB05',i:ICO.other},reddit:{c:'#FF4500',i:ICO.reddit},yt:{c:'#FF0000',i:ICO.yt},google:{c:'#4285F4',i:ICO.google},tiktok:{c:'#25F4EE',i:ICO.tiktok},pin:{c:'#E60023',i:ICO.pin},amz:{c:'#FF9900',i:ICO.amz}};
 const TABS=[['reddit',ICO.reddit+'레딧'],['yt',ICO.yt+'유튜브'],['tiktok',ICO.tiktok+'틱톡'],['google',ICO.google+'구글'],['pin',ICO.pin+'핀터레스트'],['amz',ICO.amz+'아마존']];
-const VIEW={reddit:viewReddit,yt:viewYT,tiktok:viewTiktok,google:viewGoogle,pin:viewPin,amz:viewAmz,year:yearTable};
+const VIEW={other:d=>otherBody(d.other),reddit:viewReddit,yt:viewYT,tiktok:viewTiktok,google:viewGoogle,pin:viewPin,amz:viewAmz,year:yearTable};
 function kpis(d){
   const lm=d.months[d.months.length-2],sum=l=>{const v=l.map(s=>s.pts[lm]).filter(v=>v!=null);return v.length?v.reduce((a,b)=>a+b,0):null};
   const k=(cls,label,v)=>`<div class="kpi ${cls}"><span class="kpi-label">${label}</span><strong class="kpi-num">${v}</strong></div>`;
@@ -684,8 +685,8 @@ function kpis(d){
 ;
 }
 function render(){
-  if(S.other){renderOther();return}
   const d=S.data;
+  if(d&&S.tab==='other'&&(!d.other||S.sel.length>1))S.tab='reddit';
   if(!d){   // 키워드를 고르기 전: 탭과 빈 차트 틀을 보여 줌
     const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도',amz:'아마존 · 검색량 (미국)'};
     const pl=PLAT[S.tab]||PLAT.reddit,Z=SZ(),{W,H,L,R,T:Tp,B,f}=Z;
@@ -707,14 +708,13 @@ function render(){
   $('#result').innerHTML=`<section class="panel"><div class="panel-head">${S.sel.length?`<button class="btn" id="btnSelClear" style="border:2px solid ${Y};color:${Y};font-weight:700;padding:8px 16px;margin-right:12px">✕ 선택 초기화 (${S.sel.length})</button>`:''}<h2>${esc(d.keyword)}</h2><span class="count">변형: ${d.variants.map(esc).join(', ')} · 기준일 ${d.today} (UTC)</span>
    <span class="count">분류 <select class="gsel" id="gCat"><option value="">미분류</option>${CATS.map(c=>`<option ${d.category===c?'selected':''}>${c}</option>`).join('')}</select>
    <select class="gsel" id="gCtr"><option value="">미분류</option>${CTRS.map(c=>`<option ${d.country===c?'selected':''}>${c}</option>`).join('')}</select></span></div>
-   <div class="filters">${tg(TABS,'tab',S.tab,'tab')}</div>
+   <div class="filters">${tg(d.other?[...TABS,['other',ICO.other+'기타 지표']]:TABS,'tab',S.tab,'tab')}</div>
    <div class="filters">${tg([['all','전체'],['3y','3년'],['1y','1년']],'rng',S.range,'r')}
    ${['yt','google','year'].includes(S.tab)?tg([['WW','전세계'],['US','미국'],...(['yt','google'].includes(S.tab)&&d.ja?[['JP','일본']]:[])],'geo',(S.geo==='JP'&&!(['yt','google'].includes(S.tab)&&d.ja))?'WW':S.geo,'g'):''}
    <div class="actions"><button class="btn" id="btnRefresh">갱신</button>${d.full?'':'<button class="btn" id="btnFull">과거 데이터 받기</button>'}<button class="btn" id="btnCsv">CSV</button><button class="btn" id="btnHtml">리포트</button><button class="btn warn" id="btnDel">삭제</button></div></div></section>`+VIEW[S.tab](d);
 }
 
 /* ───── 기타 지표: 키워드가 아닌 월별 통계(지금은 스팀 게임 공급) ───── */
-const OTHER=[{id:'steam',name:'Steam',sub:'신작 수 · AI 비중'}];
 const OT={};   // 묶음별 툴팁 내용: OT[g](달)
 const om=m=>m.slice(2,4)+'.'+m.slice(5);   // '2026-11' → '26.11'
 const onum=v=>v==null?'–':Math.abs(v)>=10?Math.round(v).toLocaleString():(Math.round(v*10)/10).toString();
@@ -760,12 +760,11 @@ function oline(g,ms,vals,o){
     s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${m}"/>`});
   return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
 function oPanel(title,unit,body,src){return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${title}</h2><span class="unit">${unit}</span></div>${body}${src?`<p class="desc" style="text-align:right;margin-top:6px">${src}</p>`:''}</section>`}
-async function loadOther(id,force){S.other=id;S.otherData=S.otherData||{};
-  if(force||!S.otherData[id]){if(!S.otherData[id])$('#result').innerHTML='<section class="panel"><div class="box dim">불러오는 중…</div></section>';
-    try{S.otherData[id]=await api('/api/other/'+id,{method:'GET'})}catch(e){$('#result').innerHTML=`<section class="panel"><p class="warn">${esc(e.message)}</p></section>`;return}}
-  render()}
-function renderOther(){
-  $('#kpis').innerHTML='';const d=(S.otherData||{})[S.other];if(!d){$('#result').innerHTML='<section class="panel"><div class="box dim">불러오는 중…</div></section>';return}
+async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading===id&&!force)return;S.otherLoading=id;
+  try{S.otherData[id]=await api('/api/other/'+id)}catch(e){S.otherErr=e.message}S.otherLoading=null;
+  if(S.tab==='other')render()}
+function otherBody(id){
+  const d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}
   const all=d.months.filter(m=>m>='2023-01'),ms=visMonths(all),R=d.releases,yoy={};
   all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(R[p])yoy[m]=(R[m]/R[p]-1)*100});
   const ams=visMonths(all.filter(m=>d.ai_count[m]!=null)),lm=all[all.length-1];
@@ -774,9 +773,8 @@ function renderOther(){
   const yv=ms.map(m=>yoy[m]).filter(v=>v!=null),yhi=Math.max(80,Math.ceil(Math.max(...yv)/20)*20+20);
   const tg=(items,cls,cur,attr)=>`<div class="toggle-group">${items.map(([k,n])=>`<button class="toggle ${cls} ${cur===k?'on':''}" data-${attr}="${k}">${n}</button>`).join('')}</div>`;
   const upd=d.updated?`자동 갱신 ${d.updated.slice(0,10)}`:'자동 갱신 대기 중';
-  $('#result').innerHTML=`<section class="panel"><div class="panel-head"><h2>Steam · 게임 공급 지표</h2><span class="count">출처: 스팀DB(게임스차트 정리) · ${upd}${d.error&&d.error.split('|')[1]?` · <span class="warn">최근 갱신 실패</span>`:''}</span></div>
-     <div class="okpi"><div><span>${om(lm)} 신작</span><strong class="y">${onum(R[lm])}개</strong></div><div><span>전년비</span><strong>${yoy[lm]!=null?opct(yoy[lm]):'–'}</strong></div><div><span>AI 사용 표시 비중</span><strong>${d.ai_share[lm]!=null?onum(d.ai_share[lm])+'%':'–'}</strong></div></div>
-     <div class="filters">${tg([['all','전체'],['3y','3년'],['1y','1년']],'rng',S.range,'r')}<div class="actions"><button class="btn" id="btnOtherRefresh">지금 갱신</button></div></div></section>`
+  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}스팀 게임 공급</h2><span class="unit">출처: 스팀DB(게임스차트 정리) · ${upd}${d.error&&d.error.split('|')[1]?` · <span class="warn">최근 갱신 실패</span>`:''}</span></div>
+     <div class="okpi"><div><span>${om(lm)} 신작</span><strong class="y">${onum(R[lm])}개</strong></div><div><span>전년비</span><strong>${yoy[lm]!=null?opct(yoy[lm]):'–'}</strong></div><div><span>AI 사용 표시 비중</span><strong>${d.ai_share[lm]!=null?onum(d.ai_share[lm])+'%':'–'}</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div></section>`
    +oPanel('월별 신작 수','(단위: 개) · 2023년은 추정치',obars('rel',ms,R,{est:d.est}))
    +oPanel('전년비','(단위: %) · 2023~24년은 추정치 기준 · 자체 계산(공식 수치 아님)',oline('rel',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,yhi,20],unit:'%',f:opct,h:460,mh:360}))
    +oPanel('AI 사용 표시 게임 수','(단위: 개)',obars('ai',ams,d.ai_count,{}))
@@ -827,7 +825,7 @@ function savedHtml(){
   const all=[...S.ks].sort((a,b)=>(b.mom??-1)-(a.mom??-1)||b.score-a.score);
   const groups={};all.forEach(k=>{const g=k[key]||'미분류';(groups[g]||(groups[g]=[])).push(k)});
   const names=[...order.filter(g=>groups[g]),...Object.keys(groups).filter(g=>!order.includes(g))];
-  if(!S.cat||(S.cat!=='전체'&&S.cat!=='__other'&&!groups[S.cat]))S.cat='전체';
+  if(!S.cat||(S.cat!=='전체'&&!groups[S.cat]))S.cat='전체';
   const seg=(items,cls,cur,attr)=>`<div class="toggle-group">${items.map(([k,n])=>`<button class="toggle ${cls} ${cur===k?'on':''}" data-${attr}="${k}">${n}</button>`).join('')}</div>`;
   const list=f?all.filter(k=>k.name.includes(f)):S.cat==='전체'?all:groups[S.cat]||[];
   const selIn=g=>groups[g].filter(k=>S.sel.includes(k.id)).length;
@@ -843,8 +841,8 @@ function savedHtml(){
      const first=MET.find(m=>by[m]&&by[m].kind==='high')||MET.find(m=>by[m]);
      return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}</tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
   return abox+`<div class="filters"><label class="search-box kw-search"><input type="text" id="kwFilter" placeholder="찾기" value="${esc(S.kwq)}"></label></div>
-   ${f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${selIn(g)?'<b>•</b>':''}</button>`).join('')}<button class="kcat ${S.cat==='__other'?'on':''}" data-cat="__other">기타 지표<span>${OTHER.length}</span>${S.other?'<b>•</b>':''}</button></div>`}
-   <div class="kgrid">${!f&&S.cat==='__other'?OTHER.map((o,i)=>`<button class="kcell obtn ${S.other===o.id?'on':''}" data-o="${o.id}" ${S.other===o.id?`style="color:${Y};border-color:${Y}"`:''}><em>${i+1}</em><div class="kc-m"><span class="kc-n">${esc(o.name)}</span><span class="kc-s">${esc(o.sub)}</span></div></button>`).join(''):list.map((k,i)=>{const on=S.sel.includes(k.id),c=on?kcol(k.id):'';
+   ${f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${selIn(g)?'<b>•</b>':''}</button>`).join('')}</div>`}
+   <div class="kgrid">${list.map((k,i)=>{const on=S.sel.includes(k.id),c=on?kcol(k.id):'';
      const sc=k.mom??0,tier=sc>=80?'t1':sc>=60?'t2':sc>=40?'t3':'t4';
      return `<button class="kcell kwbtn ${on?'on':''}" data-id="${k.id}" ${on?`style="color:${c};border-color:${c}"`:''}><em>${i+1}</em><div class="kc-m"><span class="kc-n">${esc(k.name)}${(S.alertIds||{})[k.id]?'<i class="hi">▲</i>':''}</span><span class="kc-s">${k.near==null?'수집 중':`최고 대비 ${k.near}%`}</span></div><b class="kc-sc ${tier}">${k.mom??'–'}</b><i class="kc-bar ${tier}" style="width:${sc}%"></i></button>`}).join('')||'<span class="dim">없음</span>'}</div>`;
 }
@@ -868,7 +866,6 @@ async function loadSaved(){
 }
 let selTok=0;
 async function select(id){   // 누를 때마다 선택에 넣고/빼기. 2개 이상이면 겹쳐서 비교
-  S.other=null;
   if(S.sel.includes(id))S.sel=S.sel.filter(x=>x!==id);else S.sel.push(id);
   renderSaved();   // 누른 즉시 선택 표시
   if(!S.sel.length){S.kid=null;S.data=null;$('#progress').style.display='none';render();return}
@@ -908,8 +905,7 @@ document.addEventListener('click',async e=>{
   else if(t.closest('.amzlg')){const k=t.closest('.amzlg').dataset.k,h=S.amzHide||(S.amzHide=new Set());h.has(k)?h.delete(k):h.add(k);render()}
   else if(t.closest('.kcat')){S.cat=t.closest('.kcat').dataset.cat;renderSaved()}
   else if(t.classList.contains('sortby')){S.sortBy=t.dataset.o;ls('kt_sort',S.sortBy);renderSaved()}
-  else if(t.classList.contains('obtn')){S.sel=[];S.kid=null;S.data=null;$('#progress').style.display='none';S.other=t.dataset.o;renderSaved();loadOther(t.dataset.o)}
-  else if(t.id==='btnOtherRefresh'){t.textContent='받는 중…';try{const r=await api('/api/other/'+S.other+'/refresh',{});if(!r.ok)alert('갱신 실패: '+r.error)}catch(err){alert(err.message)}loadOther(S.other,true)}
+  else if(t.id==='btnOtherRefresh'){const o=t.dataset.o;t.textContent='받는 중…';try{const r=await api('/api/other/'+o+'/refresh',{});if(!r.ok)alert('갱신 실패: '+r.error)}catch(err){alert(err.message)}loadOther(o,true)}
   else if(t.classList.contains('kwbtn'))select(+t.dataset.id);
   else if(t.classList.contains('grpby')){S.groupBy=t.dataset.g;ls('kt_group',S.groupBy);renderSaved()}
   else if(t.classList.contains('tab')){S.tab=t.dataset.tab;render()}
@@ -929,7 +925,7 @@ document.addEventListener('click',async e=>{
   else if(t.id==='btnRefresh'){await api(`/api/keywords/${S.kid}/refresh`,{});lastDone=-1}
   else if(t.id==='btnDel'){if(confirm(`'${S.data.keyword}' 키워드와 수집 대기열을 삭제할까요?`)){await api('/api/keywords/'+S.kid,{method:'DELETE'});S.sel=S.sel.filter(x=>x!==S.kid);S.kid=S.sel[0]||null;S.data=null;$('#progress').style.display='none';render();loadSaved()}}
   else if(t.id==='btnHtml')exportHtml();
-  else if(t.id==='btnSelClear'){S.other=null;S.sel=[];S.kid=null;S.data=null;$('#progress').style.display='none';renderSaved();render()}
+  else if(t.id==='btnSelClear'){S.sel=[];S.kid=null;S.data=null;$('#progress').style.display='none';renderSaved();render()}
 });
 document.addEventListener('input',e=>{if(e.target.id==='kwFilter'){S.kwq=e.target.value;renderSaved()}});
 document.addEventListener('change',async e=>{if(e.target.classList.contains('gsel')){const c=$('#gCat').value,n=$('#gCtr').value;await api(`/api/keywords/${S.kid}/group`,{body:{category:c,country:n}});S.ks=await api('/api/keywords');renderSaved();return}

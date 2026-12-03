@@ -64,6 +64,7 @@ one piece card game   # 반다이남코 7832
 pokemon cards         # 닌텐도 7974 (포켓몬컴퍼니 지분)
 nintendo switch       # 닌텐도 7974
 playstation           # 소니 6758
+steam                 # 밸브(비상장) — 키워드 화면 '기타 지표' 탭에 스팀 신작 수·AI 비중
 capcom                # 캡콤 9697
 square enix           # 스퀘어에닉스 9684
 sega                  # 세가사미 6460
