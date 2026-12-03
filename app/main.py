@@ -332,6 +332,13 @@ def yt_equalize_all():
     return {"ok": True, "jobs": sum(worker.yt_equalize(r["id"]) for r in q("SELECT id FROM keywords"))}
 
 
+@app.post("/api/yt_now")
+def yt_now(kid: int):
+    """그 키워드의 대기 중인 유튜브 작업을 맨 앞으로."""
+    x("UPDATE jobs SET priority=-5 WHERE keyword_id=? AND kind='yt' AND status='queued'", (kid,))
+    return {"ok": True, "jobs": q("SELECT COUNT(*) n FROM jobs WHERE keyword_id=? AND kind='yt' AND status='queued'", (kid,))[0]["n"]}
+
+
 @app.post("/api/yt_old_redo")
 def yt_old_redo(before: str = "2026-12-02T12:40:00"):
     """보름씩 나눠 받기 전(한 달 통째 검색)에 받은 달은 유튜브가 결과를 들쭉날쭉 끊어 3~4달마다 2배로 튐(카시오 210↔460)
