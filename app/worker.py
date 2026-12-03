@@ -589,7 +589,7 @@ def do_ipscan(job):
 def ip_enqueue():
     """IP 사전이 있는 전용 커뮤니티: 안 센 달 + 이번 달·지난 달(다시 셈)."""
     from . import ipmap
-    ms = [m for m in all_months() if m >= "2024-01"]
+    ms = [m for m in all_months() if m >= C.MENTION_POST_START]   # 다른 레딧 차트와 같은 기간(커뮤니티 생기기 전 달은 0개로 끝남)
     for sub in ipmap.IPMAP:
         have = {r["month"] for r in q("SELECT DISTINCT month FROM ip_counts WHERE sub=?", (sub,))}
         kid = (q("SELECT keyword_id FROM subreddits WHERE lower(name)=? LIMIT 1", (sub,)) or [{"keyword_id": 0}])[0]["keyword_id"]
