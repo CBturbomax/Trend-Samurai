@@ -332,6 +332,18 @@ def yt_equalize_all():
     return {"ok": True, "jobs": sum(worker.yt_equalize(r["id"]) for r in q("SELECT id FROM keywords"))}
 
 
+@app.post("/api/yt_old_redo")
+def yt_old_redo(before: str = "2026-12-02T12:40:00"):
+    """보름씩 나눠 받기 전(한 달 통째 검색)에 받은 달은 유튜브가 결과를 들쭉날쭉 끊어 3~4달마다 2배로 튐(카시오 210↔460)
+    → 그 달들을 '얕게 받음'(2)으로 표시하고 8페이지·보름씩으로 다시 받음(최근 달 맞추기보다 뒤)."""
+    n = 0
+    for r in q("SELECT keyword_id, start, end FROM yt_windows WHERE status!='split' AND capped=0 AND updated_at < ?", (before,)):
+        x("UPDATE yt_windows SET capped=2 WHERE keyword_id=? AND start=?", (r["keyword_id"], r["start"]))
+        worker._add(r["keyword_id"], "yt", 7, month=r["start"][:7], start=r["start"], end=r["end"], gprop="deep")
+        n += 1
+    return {"ok": True, "jobs": n}
+
+
 @app.post("/api/yt_deep")
 def yt_deep(body: KidsIn):
     """기세 상위 키워드: 유튜브 검색 한도에 걸린 달을 25페이지까지 다시 받음(8페이지 작업은 취소)."""
