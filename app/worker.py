@@ -205,9 +205,9 @@ def _enqueue_keyword(kid, refresh=False):
             if yt_key():
                 x("DELETE FROM yt_windows WHERE keyword_id=? AND status='open'", (kid,))
             else:  # 조회수는 계속 늘므로 최근 3개월 + 가장 오래전에 받은 6개 달을 매일 다시 받음
-                recent = all_months()[-3:] + [r["start"][:7] for r in q("SELECT start FROM yt_windows WHERE keyword_id=? AND status='open'", (kid,))]
-                old = [r["start"][:7] for r in q(
-                    "SELECT start FROM yt_windows WHERE keyword_id=? ORDER BY updated_at LIMIT 6", (kid,))]
+                recent = all_months()[-2:] + [r["start"][:7] for r in q("SELECT start FROM yt_windows WHERE keyword_id=? AND status='open'", (kid,))]
+                old = [r["start"][:7] for r in q(   # 예전엔 매일 키워드마다 9개 달(하루 1,500건)을 다시 받아 깊게 받기가 계속 밀렸음
+                    "SELECT start FROM yt_windows WHERE keyword_id=? ORDER BY updated_at LIMIT 1", (kid,))]
                 for m in set(recent + old):   # 지우지 않고 예전과 같은 깊이로 다시 받음(얕게 받아 숫자가 들쭉날쭉하던 것)
                     w = q("SELECT start, end, capped FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
                     if w:
@@ -217,9 +217,7 @@ def _enqueue_keyword(kid, refresh=False):
         for a, b in wins:
             if (a, b) not in have:
                 _add(kid, "yt", 2, month=a[:7], start=a, end=b)
-        # 1차(얕게)에서 한도에 걸린 달은 전부 채운 뒤 깊게 다시(우선순위 맨 뒤)
-        for r in q("SELECT start, end FROM yt_windows WHERE keyword_id=? AND capped=2", (kid,)):
-            _add(kid, "yt", 9, month=r["start"][:7], start=r["start"], end=r["end"], gprop="deep")
+        yt_equalize(kid)
         pass   # 유튜브 댓글 수는 수집하지 않음(정확도 낮음)
     cur = all_months()[-1]
     for s in subs:
@@ -979,6 +977,35 @@ def _ytw(fn, *a):
         state["ytw_next"] = time.time() + C.YT_WEB_GAP
 
 
+YT_RANK = {2: 1, 1: 2, 3: 3}   # 한도에 걸린 깊이: 2=3페이지, 1=8페이지, 3=25페이지 (0=끝까지 다 받음)
+
+
+def yt_top(top, month, recent):
+    """25페이지(가장 깊게)는 최근 13개월만 — 3년 치를 다 하면 며칠 걸림. 그 전 달은 8페이지까지로 맞춤."""
+    return top if month in recent else min(top, 2)
+
+
+def yt_equalize(kid, priority=3):
+    """한 키워드 안에서 달마다 받은 깊이가 다르면(어떤 달은 3페이지·어떤 달은 25페이지) 월별 영상 수가 들쭉날쭉해짐
+    → 한도에 걸린 달을 그 키워드에서 가장 깊게 받은 깊이까지 맞춰 다시 받음. 3페이지에 걸린 달은 최소 8페이지로."""
+    ws = q("SELECT start, end, capped FROM yt_windows WHERE keyword_id=? AND status!='split'", (kid,))
+    top0 = max([YT_RANK.get(w["capped"], 0) for w in ws] or [0])
+    recent = set(all_months()[-13:])
+    n = 0
+    for w in ws:
+        r = YT_RANK.get(w["capped"], 0)
+        top = yt_top(top0, w["start"][:7], recent)
+        gp = "deep2" if top == 3 else "deep"
+        if r and (r < top or r == 1):
+            if gp == "deep2":   # 8페이지 작업이 대기 중이면 25페이지로 바꿈(두 번 받지 않게)
+                x("DELETE FROM jobs WHERE keyword_id=? AND kind='yt' AND month=? AND gprop='deep' AND status IN ('queued','hold')", (kid, w["start"][:7]))
+            _add(kid, "yt", priority, month=w["start"][:7], start=w["start"], end=w["end"], gprop=gp)
+            x("UPDATE jobs SET priority=? WHERE keyword_id=? AND kind='yt' AND month=? AND gprop=? AND status='queued' AND priority>?",
+              (priority, kid, w["start"][:7], gp, priority))   # 예전에 맨 뒤(9)로 넣어둔 건 앞으로
+            n += 1
+    return n
+
+
 def do_yt_web(job):
     """키 없는 방식: 한 달 기간으로 검색해 영상 목록·조회수를 받음."""
     kid = job["keyword_id"]
@@ -1032,6 +1059,8 @@ def do_yt_web(job):
       (kid, job["start"], job["end"], "done" if today() >= b else "open", len(found), capped, t0))
     x("COMMIT")
     _set(job, "done")
+    if capped:   # 이번 달이 한도에 걸렸으면 같은 키워드의 다른 달도 같은 깊이로 맞춤
+        yt_equalize(kid)
 
 
 def do_ytc(job):

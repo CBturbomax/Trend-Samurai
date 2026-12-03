@@ -326,6 +326,12 @@ def yt_redo(months: int = 13):
     return {"ok": True, "jobs": n}
 
 
+@app.post("/api/yt_equalize")
+def yt_equalize_all():
+    """모든 키워드: 달마다 받은 깊이를 맞춤(들쭉날쭉한 월별 영상 수 고치기)."""
+    return {"ok": True, "jobs": sum(worker.yt_equalize(r["id"]) for r in q("SELECT id FROM keywords"))}
+
+
 @app.post("/api/yt_deep")
 def yt_deep(body: KidsIn):
     """기세 상위 키워드: 유튜브 검색 한도에 걸린 달을 25페이지까지 다시 받음(8페이지 작업은 취소)."""
@@ -888,13 +894,16 @@ def build(kid: int):
     n_c = q("SELECT COUNT(*) n, SUM(comments_at IS NOT NULL) c FROM yt_videos WHERE keyword_id=?", (kid,))[0]
     yt = {"enabled": True, "official": bool(worker.yt_key()), "with_comments": n_c["c"] or 0, "months": {}, "top": [], "snapshots": [], "total": 0, "capped": 0}
     covered, capm = set(), set()
-    for r in q("SELECT start, end, status, capped FROM yt_windows WHERE keyword_id=?", (kid,)):
-        if r["status"] != "split":
-            ms = {m for m in months if r["start"][:7] <= m < r["end"][:7] or m == r["start"][:7]}
-            covered |= ms
-            if r["capped"] == 2:   # 2 = 얕게만 받고 한도에 걸린 달(깊게 다시 받을 예정) — 최대 깊이(1·3)는 정상으로 봄
-                yt["capped"] += 1
-                capm |= ms
+    wins = [r for r in q("SELECT start, end, status, capped FROM yt_windows WHERE keyword_id=?", (kid,)) if r["status"] != "split"]
+    top = max([worker.YT_RANK.get(r["capped"], 0) for r in wins] or [0])
+    recent13 = set(worker.all_months()[-13:])
+    for r in wins:
+        ms = {m for m in months if r["start"][:7] <= m < r["end"][:7] or m == r["start"][:7]}
+        covered |= ms
+        rk = worker.YT_RANK.get(r["capped"], 0)
+        if rk and (rk < worker.yt_top(top, r["start"][:7], recent13) or rk == 1):   # 같은 키워드의 다른 달보다 얕게 받은 달(맞춰 다시 받는 중) → 점선
+            yt["capped"] += 1
+            capm |= ms
     # 달마다 '마지막으로 받았을 때 본 영상'만 셈(예전에 본 것까지 쌓으면 자주 다시 받은 달만 2배로 튀었음)
     agg = {r["m"]: r for r in q(
         "SELECT substr(v.published,1,7) m, COUNT(*) n, SUM(v.views) v, SUM(v.comments) c, SUM(v.likes) l, "
