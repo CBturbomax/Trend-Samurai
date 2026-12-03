@@ -769,7 +769,7 @@ function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최�
   return `<aside class="al-log"><h4>신고가 기록 · 최신 순</h4>${out}</aside>`;
 }
 function renderSaved(){const a=document.activeElement,typing=a&&a.id==='kwFilter',pos=typing?a.selectionStart:0;$('#savedBox').innerHTML=S.ks.length?savedHtml():'';if(typing){const i=$('#kwFilter');i.focus();i.setSelectionRange(pos,pos)}}
-async function loadAlerts(){try{api('/api/high_log').then(r=>{S.highLog=r;renderSaved()}).catch(()=>{});S.alerts=await api('/api/alerts');S.alertIds={};S.alerts.forEach(r=>{if(r.highs)S.alertIds[r.id]=1});renderSaved()}catch(e){}}
+async function loadAlerts(){try{api('/api/high_log').then(r=>{S.highLog=r;renderSaved()}).catch(()=>{});S.alerts=await api('/api/alerts');S.alertIds={};S.alerts.forEach(r=>{if(r.highs)S.alertIds[r.id]=1});renderSaved()}catch(e){setTimeout(loadAlerts,15000)}}   // 서버 재시작 중이면 실패 → 15초 뒤 다시(전엔 새로고침 전까지 신고가 모니터가 안 보였음)
 setInterval(loadAlerts,600000);
 async function loadSaved(){
   S.ks=await api('/api/keywords');renderSaved();if(!S.alerts)loadAlerts();if(!S.data)render();
