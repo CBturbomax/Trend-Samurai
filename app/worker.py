@@ -209,9 +209,9 @@ def _enqueue_keyword(kid, refresh=False):
                 old = [r["start"][:7] for r in q(   # 예전엔 매일 키워드마다 9개 달(하루 1,500건)을 다시 받아 깊게 받기가 계속 밀렸음
                     "SELECT start FROM yt_windows WHERE keyword_id=? ORDER BY updated_at LIMIT 1", (kid,))]
                 for m in set(recent + old):   # 지우지 않고 예전과 같은 깊이로 다시 받음(얕게 받아 숫자가 들쭉날쭉하던 것)
-                    w = q("SELECT start, end, capped FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
+                    w = q("SELECT start, end, capped, n FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
                     if w:
-                        gp = {1: "deep", 2: "deep", 3: "deep2"}.get(w[0]["capped"])
+                        gp = {1: "sample", 2: "deep", 3: "sample", 4: "sample"}.get(w[0]["capped"]) or ("sample" if (w[0]["n"] or 0) >= 200 else None)
                         _add(kid, "yt", 4, month=m, start=w[0]["start"], end=w[0]["end"], **({"gprop": gp} if gp else {}))
         have = {(r["start"], r["end"]) for r in q("SELECT start, end FROM yt_windows WHERE keyword_id=?", (kid,))}
         for a, b in wins:
@@ -977,33 +977,38 @@ def _ytw(fn, *a):
         state["ytw_next"] = time.time() + C.YT_WEB_GAP
 
 
-YT_RANK = {2: 1, 1: 2, 3: 3}   # 한도에 걸린 깊이: 2=3페이지, 1=8페이지, 3=25페이지 (0=끝까지 다 받음)
+def _yt_sample_days(a0, b):
+    """표본으로 셀 날: 3·11·19·27일(요일이 하루씩 밀려 4개 요일이 섞임). 이번 달이면 지난 날만."""
+    t = today()
+    days = [a0 + dt.timedelta(d) for d in (2, 10, 18, 26) if a0 + dt.timedelta(d) < min(b, t)]
+    if not days:   # 월초: 지난 날 전부
+        days = [a0 + dt.timedelta(d) for d in range((min(b, t) - a0).days)]
+    return days
 
 
-def yt_top(top, month, recent):
-    """25페이지(가장 깊게)는 최근 13개월만 — 3년 치를 다 하면 며칠 걸림. 그 전 달은 8페이지까지로 맞춤."""
-    return top if month in recent else min(top, 2)
+def yt_is_big(ws):
+    """유튜브가 한 번 검색에 주는 한도(수백 개)에 걸리는 키워드: 한 달이라도 8페이지 이상에서 한도 or 200개 이상."""
+    return any(w["capped"] in (1, 3, 4) or (w["n"] or 0) >= 200 for w in ws)
 
 
 def yt_equalize(kid, priority=3):
-    """한 키워드 안에서 달마다 받은 깊이가 다르면(어떤 달은 3페이지·어떤 달은 25페이지) 월별 영상 수가 들쭉날쭉해짐
-    → 한도에 걸린 달을 그 키워드에서 가장 깊게 받은 깊이까지 맞춰 다시 받음. 3페이지에 걸린 달은 최소 8페이지로."""
-    ws = q("SELECT start, end, capped FROM yt_windows WHERE keyword_id=? AND status!='split'", (kid,))
-    top0 = max([YT_RANK.get(w["capped"], 0) for w in ws] or [0])
+    """유튜브는 한 번 검색에 수백 개까지만 줌 → 큰 키워드는 한 달 숫자가 실제보다 훨씬 적고 들쭉날쭉(카시오: 실제 하루 ~150개인데 한 달 300).
+    큰 키워드는 모든 달을 하루 단위 표본(4일)으로 추정. 작은 키워드는 3페이지 한도 달만 8페이지로."""
+    ws = q("SELECT start, end, capped, n FROM yt_windows WHERE keyword_id=? AND status!='split'", (kid,))
+    big = yt_is_big(ws)
     recent = set(all_months()[-13:])
     n = 0
     for w in ws:
-        r = YT_RANK.get(w["capped"], 0)
-        top = yt_top(top0, w["start"][:7], recent)
-        gp = "deep2" if top == 3 else "deep"
-        pr = priority if w["start"][:7] in recent else max(priority, 7)   # 최근 13개월 먼저
-        if r and (r < top or r == 1):
-            if gp == "deep2":   # 8페이지 작업이 대기 중이면 25페이지로 바꿈(두 번 받지 않게)
-                x("DELETE FROM jobs WHERE keyword_id=? AND kind='yt' AND month=? AND gprop='deep' AND status IN ('queued','hold')", (kid, w["start"][:7]))
-            _add(kid, "yt", pr, month=w["start"][:7], start=w["start"], end=w["end"], gprop=gp)
-            x("UPDATE jobs SET priority=? WHERE keyword_id=? AND kind='yt' AND month=? AND gprop=? AND status='queued' AND priority>?",
-              (pr, kid, w["start"][:7], gp, pr))   # 예전에 맨 뒤(9)로 넣어둔 건 앞으로
-            n += 1
+        m = w["start"][:7]
+        if w["capped"] == 4 or (not big and w["capped"] != 2):
+            continue
+        gp = "sample" if big else "deep"
+        pr = priority if m in recent else max(priority, 7)   # 최근 13개월 먼저
+        x("DELETE FROM jobs WHERE keyword_id=? AND kind='yt' AND month=? AND IFNULL(gprop,'')!=? AND status IN ('queued','hold')", (kid, m, gp))
+        _add(kid, "yt", pr, month=m, start=w["start"], end=w["end"], gprop=gp)
+        x("UPDATE jobs SET priority=? WHERE keyword_id=? AND kind='yt' AND month=? AND gprop=? AND status='queued' AND priority>?",
+          (pr, kid, m, gp, pr))
+        n += 1
     return n
 
 
@@ -1019,6 +1024,9 @@ def do_yt_web(job):
         a0 = dt.date.fromisoformat(job["start"])
         mid = (a0 + (b - a0) / 2).isoformat()
         subs = [(job["start"], mid), (mid, job["end"])] if (b - a0).days > 20 else [(job["start"], job["end"])]
+        sample = job.get("gprop") == "sample" and _yt_sample_days(a0, b)
+        if sample:   # 큰 키워드: 하루 단위로 4일만 끝까지 세고 한 달로 늘려 추정(한 번 검색에 유튜브가 수백 개까지만 줘서 한 달을 다 셀 수 없음)
+            subs = [(d.isoformat(), (d + dt.timedelta(1)).isoformat()) for d in sample]
         # 유튜브 검색은 한 달을 통째로 물으면 결과를 들쭉날쭉 일찍 끊음(같은 달 178↔262개) → 보름씩 두 번 물으면 훨씬 고르게 나옴
         for t, (sa, sb) in [(t, w) for t in groups for w in subs]:   # 표기가 여럿이면 한 번의 검색으로(요청 수 감소) — 너무 많으면(샤크닌자 29개) 유튜브가 검색을 망가뜨려 4개씩 나눠 검색
             token, pages, dry = None, 0, 0
@@ -1045,7 +1053,9 @@ def do_yt_web(job):
                 if not token or not vids or dry >= 2:   # 두 페이지 연속 관련 영상이 없으면 끝(뒤는 상관없는 영상뿐)
                     break
                 gp = job.get("gprop")
-                if pages >= {"deep": C.YT_WEB_MAX_PAGES, "deep2": C.YT_WEB_TOP_PAGES}.get(gp, C.YT_WEB_FIRST_PAGES):
+                if pages >= {"deep": C.YT_WEB_MAX_PAGES, "deep2": C.YT_WEB_TOP_PAGES, "sample": 40}.get(gp, C.YT_WEB_FIRST_PAGES):
+                    if gp == "sample":
+                        break
                     capped = {"deep": 1, "deep2": 3}.get(gp, 2)   # 2 = 1차(얕게)에서 한도 → 나중에 깊게 다시, 3 = 상위 키워드 최대치에서도 한도
                     break
     except youtube.YTError as e:
@@ -1056,11 +1066,14 @@ def do_yt_web(job):
           "VALUES(?,?,?,?,?,?,0,0,?) ON CONFLICT(keyword_id,video_id) DO UPDATE SET "
           "views=excluded.views, title=excluded.title, channel=excluded.channel, updated_at=excluded.updated_at",
           (kid, v["id"], job["start"], v["title"], v["channel"], v["views"], now_iso()))
+    n = len(found)
+    if sample:   # 표본 4일 평균 × 그 달 날수(이번 달이면 지난 날수)
+        n, capped = round(len(found) / len(sample) * (min(today(), b) - a0).days), 4
     x("INSERT OR REPLACE INTO yt_windows VALUES(?,?,?,?,?,?,?)",
-      (kid, job["start"], job["end"], "done" if today() >= b else "open", len(found), capped, t0))
+      (kid, job["start"], job["end"], "done" if today() >= b else "open", n, capped, t0))
     x("COMMIT")
     _set(job, "done")
-    if capped:   # 이번 달이 한도에 걸렸으면 같은 키워드의 다른 달도 같은 깊이로 맞춤
+    if capped and capped != 4:   # 한도에 걸렸으면 같은 키워드의 다른 달도 표본 방식으로
         yt_equalize(kid)
 
 

@@ -320,7 +320,7 @@ def yt_redo(months: int = 13):
     n = 0
     for r in q("SELECT keyword_id, start, end, capped FROM yt_windows WHERE status!='split'"):
         if r["start"][:7] in ms:
-            gp = {1: "deep", 2: "deep", 3: "deep2"}.get(r["capped"])
+            gp = {1: "sample", 2: "deep", 3: "sample", 4: "sample"}.get(r["capped"])
             worker._add(r["keyword_id"], "yt", 6, month=r["start"][:7], start=r["start"], end=r["end"], **({"gprop": gp} if gp else {}))
             n += 1
     return {"ok": True, "jobs": n}
@@ -913,19 +913,18 @@ def build(kid: int):
     n_c = q("SELECT COUNT(*) n, SUM(comments_at IS NOT NULL) c FROM yt_videos WHERE keyword_id=?", (kid,))[0]
     yt = {"enabled": True, "official": bool(worker.yt_key()), "with_comments": n_c["c"] or 0, "months": {}, "top": [], "snapshots": [], "total": 0, "capped": 0}
     covered, capm = set(), set()
-    wins = [r for r in q("SELECT start, end, status, capped FROM yt_windows WHERE keyword_id=?", (kid,)) if r["status"] != "split"]
-    top = max([worker.YT_RANK.get(r["capped"], 0) for r in wins] or [0])
-    recent13 = set(worker.all_months()[-13:])
+    wins = [r for r in q("SELECT start, end, status, capped, n FROM yt_windows WHERE keyword_id=?", (kid,)) if r["status"] != "split"]
+    big = worker.yt_is_big(wins)
     for r in wins:
         ms = {m for m in months if r["start"][:7] <= m < r["end"][:7] or m == r["start"][:7]}
         covered |= ms
-        rk = worker.YT_RANK.get(r["capped"], 0)
-        if rk and (rk < worker.yt_top(top, r["start"][:7], recent13) or rk == 1):   # 같은 키워드의 다른 달보다 얕게 받은 달(맞춰 다시 받는 중) → 점선
+        if r["capped"] != 4 and (r["capped"] in (1, 2, 3) or big):   # 아직 표본 추정(큰 키워드)·깊게 받기 전인 달 → 점선
             yt["capped"] += 1
             capm |= ms
     # 달마다 '마지막으로 받았을 때 본 영상'만 셈(예전에 본 것까지 쌓으면 자주 다시 받은 달만 2배로 튀었음)
     agg = {r["m"]: r for r in q(
-        "SELECT substr(v.published,1,7) m, COUNT(*) n, SUM(v.views) v, SUM(v.comments) c, SUM(v.likes) l, "
+        "SELECT substr(v.published,1,7) m, CASE WHEN MAX(w.capped)=4 THEN MAX(w.n) ELSE COUNT(*) END n, "
+        "CASE WHEN MAX(w.capped)=4 THEN SUM(v.views) * MAX(w.n) / COUNT(*) ELSE SUM(v.views) END v, SUM(v.comments) c, SUM(v.likes) l, "
         "SUM(v.comments_at IS NOT NULL) cn "
         "FROM yt_videos v JOIN yt_windows w ON w.keyword_id=v.keyword_id AND substr(w.start,1,7)=substr(v.published,1,7) "
         "AND w.status!='split' "
