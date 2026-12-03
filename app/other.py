@@ -15,6 +15,14 @@ import requests
 from . import config as C
 from .db import q, x
 
+# 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
+OTHER_BY_KW = {"steam": "steam"}
+
+
+def for_keyword(name):
+    return OTHER_BY_KW.get((name or "").strip().lower())
+
+
 STEAM_URL = "https://gameschart.com/data/steam-ai-disclosure-count/"
 SEED_FILE = C.ROOT / "seed" / "other" / "steam.csv"
 EVERY = 12 * 3600

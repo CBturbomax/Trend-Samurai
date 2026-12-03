@@ -985,7 +985,7 @@ def build(kid: int):
         "mentions_c": mentions_c,
         "youtube": yt,
         "global": glob,
-        "id": kid, "keyword": k[0]["name"], "category": k[0]["category"], "country": k[0]["country"], "variants": terms, "months": months,
+        "id": kid, "keyword": k[0]["name"], "other": other.for_keyword(k[0]["name"]), "category": k[0]["category"], "country": k[0]["country"], "variants": terms, "months": months,
         "cur_month": months[-1], "days_elapsed": t.day, "today": t.isoformat(),
         "own": own, "mentions": mentions, "trends": trends,
         "ja": json.loads((q("SELECT value FROM meta WHERE key=?", (f"ja:{kid}",)) or [{"value": "null"}])[0]["value"]),
