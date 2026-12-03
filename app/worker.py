@@ -996,12 +996,13 @@ def yt_equalize(kid, priority=3):
         r = YT_RANK.get(w["capped"], 0)
         top = yt_top(top0, w["start"][:7], recent)
         gp = "deep2" if top == 3 else "deep"
+        pr = priority if w["start"][:7] in recent else max(priority, 7)   # 최근 13개월 먼저
         if r and (r < top or r == 1):
             if gp == "deep2":   # 8페이지 작업이 대기 중이면 25페이지로 바꿈(두 번 받지 않게)
                 x("DELETE FROM jobs WHERE keyword_id=? AND kind='yt' AND month=? AND gprop='deep' AND status IN ('queued','hold')", (kid, w["start"][:7]))
-            _add(kid, "yt", priority, month=w["start"][:7], start=w["start"], end=w["end"], gprop=gp)
+            _add(kid, "yt", pr, month=w["start"][:7], start=w["start"], end=w["end"], gprop=gp)
             x("UPDATE jobs SET priority=? WHERE keyword_id=? AND kind='yt' AND month=? AND gprop=? AND status='queued' AND priority>?",
-              (priority, kid, w["start"][:7], gp, priority))   # 예전에 맨 뒤(9)로 넣어둔 건 앞으로
+              (pr, kid, w["start"][:7], gp, pr))   # 예전에 맨 뒤(9)로 넣어둔 건 앞으로
             n += 1
     return n
 
