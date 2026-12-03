@@ -1113,11 +1113,18 @@ def alerts():
     """지표별 신고가(최근 완료 기간이 역대 최고 초과) 또는 근접(최고의 95% 이상) 키워드. 10분 캐시."""
     if _ALERT["v"] is not None and time.time() - _ALERT["t"] < 600:
         return _ALERT["v"]
-    res = []
+    prev = _ALERT["v"]
+    if prev is None:   # 서버가 막 켜졌으면 마지막으로 저장해 둔 결과
+        r = q("SELECT value FROM meta WHERE key='alerts_cache'")
+        prev = json.loads(r[0]["value"]) if r else []
+    res, fails, old = [], 0, {r["id"]: r for r in prev}
     for k in q("SELECT id FROM keywords"):
         try:
             d = build(k["id"])
-        except Exception:
+        except Exception:   # 서버가 막 켜졌거나 DB가 바쁠 때 실패 → 그 키워드는 예전 결과를 그대로(전엔 빠져서 신고가가 사라져 보였음)
+            fails += 1
+            if k["id"] in old:
+                res.append(old[k["id"]])
             continue
         _MOM[d["id"]] = momentum(d)
         a = keyword_alerts(d)
@@ -1125,7 +1132,11 @@ def alerts():
             res.append({"id": d["id"], "keyword": d["keyword"], "category": d["category"], "alerts": a,
                         "highs": sum(x["kind"] == "high" for x in a)})
     res.sort(key=lambda r: (-r["highs"], -len(r["alerts"]), r["keyword"]))
-    _ALERT.update(t=time.time(), v=res)
+    _ALERT.update(t=time.time() - (540 if fails else 0), v=res)   # 실패가 있었으면 1분 뒤 다시 계산
+    if fails:
+        print(f"alerts: {fails} keywords failed to build", flush=True)
+    else:
+        x("INSERT OR REPLACE INTO meta VALUES('alerts_cache',?,?)", (json.dumps(res, ensure_ascii=False), time.time()))
     return res
 
 
