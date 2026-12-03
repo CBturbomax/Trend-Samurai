@@ -205,9 +205,8 @@ def _enqueue_keyword(kid, refresh=False):
             if yt_key():
                 x("DELETE FROM yt_windows WHERE keyword_id=? AND status='open'", (kid,))
             else:  # 조회수는 계속 늘므로 최근 3개월 + 가장 오래전에 받은 6개 달을 매일 다시 받음
-                recent = all_months()[-2:] + [r["start"][:7] for r in q("SELECT start FROM yt_windows WHERE keyword_id=? AND status='open'", (kid,))]
-                old = [r["start"][:7] for r in q(   # 예전엔 매일 키워드마다 9개 달(하루 1,500건)을 다시 받아 깊게 받기가 계속 밀렸음
-                    "SELECT start FROM yt_windows WHERE keyword_id=? ORDER BY updated_at LIMIT 1", (kid,))]
+                recent = all_months()[-2:]   # 오래된 달은 유튜브가 영상을 숨겨 다시 받아도 줄기만 함 → 지난 달·이번 달만(그 뒤엔 그 값으로 고정)
+                old = []
                 for m in set(recent + old):   # 지우지 않고 예전과 같은 깊이로 다시 받음(얕게 받아 숫자가 들쭉날쭉하던 것)
                     w = q("SELECT start, end, capped, n FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
                     if w:
@@ -996,14 +995,14 @@ def yt_equalize(kid, priority=3):
     큰 키워드는 모든 달을 하루 단위 표본(4일)으로 추정. 작은 키워드는 3페이지 한도 달만 8페이지로."""
     ws = q("SELECT start, end, capped, n FROM yt_windows WHERE keyword_id=? AND status!='split'", (kid,))
     big = yt_is_big(ws)
-    recent = set(all_months()[-13:])
+    recent = set(all_months()[-2:])   # 유튜브 검색은 두세 달 지난 영상을 대부분 숨김(카시오 하루: 11/25 265개, 10/5 115개, 8/12 5개) → 지난 달·이번 달만 다시 받을 가치 있음
     n = 0
     for w in ws:
         m = w["start"][:7]
-        if w["capped"] == 4 or (not big and w["capped"] != 2):
+        if m not in recent or w["capped"] == 4 or (not big and w["capped"] != 2):
             continue
         gp = "sample" if big else "deep"
-        pr = priority if m in recent else max(priority, 7)   # 최근 13개월 먼저
+        pr = priority
         x("DELETE FROM jobs WHERE keyword_id=? AND kind='yt' AND month=? AND IFNULL(gprop,'')!=? AND status IN ('queued','hold')", (kid, m, gp))
         _add(kid, "yt", pr, month=m, start=w["start"], end=w["end"], gprop=gp)
         x("UPDATE jobs SET priority=? WHERE keyword_id=? AND kind='yt' AND month=? AND gprop=? AND status='queued' AND priority>?",

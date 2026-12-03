@@ -332,6 +332,15 @@ def yt_equalize_all():
     return {"ok": True, "jobs": sum(worker.yt_equalize(r["id"]) for r in q("SELECT id FROM keywords"))}
 
 
+@app.post("/api/yt_drop_old")
+def yt_drop_old():
+    """지난 달 이전 달의 대기 중인 유튜브 다시 받기 취소(오래된 달은 유튜브가 영상을 숨겨 다시 받아도 의미 없음)."""
+    keep = worker.all_months()[-2]
+    n = q("SELECT COUNT(*) n FROM jobs WHERE kind='yt' AND status IN ('queued','hold') AND month < ? AND gprop IN ('deep','deep2','sample')", (keep,))[0]["n"]
+    x("DELETE FROM jobs WHERE kind='yt' AND status IN ('queued','hold') AND month < ? AND gprop IN ('deep','deep2','sample')", (keep,))
+    return {"ok": True, "dropped": n}
+
+
 @app.post("/api/yt_now")
 def yt_now(kid: int):
     """그 키워드의 대기 중인 유튜브 작업을 맨 앞으로."""
@@ -913,12 +922,12 @@ def build(kid: int):
     n_c = q("SELECT COUNT(*) n, SUM(comments_at IS NOT NULL) c FROM yt_videos WHERE keyword_id=?", (kid,))[0]
     yt = {"enabled": True, "official": bool(worker.yt_key()), "with_comments": n_c["c"] or 0, "months": {}, "top": [], "snapshots": [], "total": 0, "capped": 0}
     covered, capm = set(), set()
-    wins = [r for r in q("SELECT start, end, status, capped, n FROM yt_windows WHERE keyword_id=?", (kid,)) if r["status"] != "split"]
-    big = worker.yt_is_big(wins)
+    wins = [r for r in q("SELECT start, end, status, capped, n, updated_at FROM yt_windows WHERE keyword_id=?", (kid,)) if r["status"] != "split"]
     for r in wins:
         ms = {m for m in months if r["start"][:7] <= m < r["end"][:7] or m == r["start"][:7]}
         covered |= ms
-        if r["capped"] != 4 and (r["capped"] in (1, 2, 3) or big):   # 아직 표본 추정(큰 키워드)·깊게 받기 전인 달 → 점선
+        # 그 달이 끝나고 35일 넘게 지나서 받은 값: 유튜브가 오래된 영상을 대부분 숨겨 실제보다 훨씬 적음 → 점선(비교 불가)
+        if (r["updated_at"] or "")[:10] > (dt.date.fromisoformat(r["end"][:10]) + dt.timedelta(days=35)).isoformat():
             yt["capped"] += 1
             capm |= ms
     # 달마다 '마지막으로 받았을 때 본 영상'만 셈(예전에 본 것까지 쌓으면 자주 다시 받은 달만 2배로 튀었음)

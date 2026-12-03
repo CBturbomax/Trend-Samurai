@@ -335,7 +335,7 @@ function chart(id,o){
   const main=series.find(s=>s.isTotal||s.bold)||(series.length===1?series[0]:null);
   let head='';
   if(main&&!empty){const done=months.filter(m=>m!==o.cur&&main.pts[m]!=null),lm=done[done.length-1];
-    if(lm){const v=main.pts[lm],back=o.daily?52:12,pm=done[done.length-1-back],pv=pm!=null?main.pts[pm]:null,ch=pv>0?(v-pv)/pv*100:null;
+    if(lm){const v=main.pts[lm],back=o.daily?52:12,pm=done[done.length-1-back],pv=pm!=null&&!(main.dim||{})[pm]?main.pts[pm]:null,ch=pv>0?(v-pv)/pv*100:null;
       const cv=o.cur&&!o.daily?main.pts[o.cur]:null,dd=(S.data||{}).days_elapsed;   // 이번 달: 오늘까지 실제 값
       head=`<div class="chd"><span class="chd-v">${fmtS(v)}</span><span class="chd-m">${isWeekly(months)?wkRange(lm):lm}</span>${ch==null?'':`<span class="chd-c ${ch>=0?'up':'down'}">${ch>=0?'▲':'▼'} ${Math.abs(ch).toFixed(Math.abs(ch)<10?1:0)}% <small>YoY</small></span>`}${cv!=null?`<span class="chd-v" style="margin-left:28px;font-size:.62em;opacity:.9">${fmtS(cv)}</span><span class="chd-m">${uptoL()}</span>`:''}</div>`}}
   return `<section class="panel chart-panel"${pl?` style="--acc:${pl.c}"`:''}><div class="panel-head"><h2>${pl?pl.i:''}${esc(o.title)}</h2><span class="unit">${o.desc||''}</span></div>${head}${lg}
@@ -497,7 +497,7 @@ function viewYoutube(d){
   const base='제목·설명·채널명에 키워드가 든 영상만 셈.';
   const snaps=y.snapshots||[],top=y.top||[],ch=y.channels||[];
   const link=v=>`<a href="https://www.youtube.com/watch?v=${esc(v.video_id)}" target="_blank" rel="noopener">${esc(v.title.length>58?v.title.slice(0,57)+'…':v.title)}</a>`;
-  return chart('yt-n',{...o,title:'유튜브 · 월별 업로드 영상 수',desc:'개/월',foot:''+(y.capped?' 점선·빈 점 = 다시 받는 중인 달. 영상이 많은 키워드는 유튜브가 검색 한 번에 수백 개까지만 줘서, 달마다 4일을 하루씩 끝까지 세어 한 달로 늘린 추정치.':''),series:[ytSeries(d,0,'업로드 영상 수',PAL[0])]})
+  return chart('yt-n',{...o,title:'유튜브 · 월별 업로드 영상 수',desc:'개/월',foot:''+(y.capped?' 점선·빈 점 = 그 달이 지나고 한참 뒤에 받은 값: 유튜브 검색은 두세 달 지난 영상을 대부분 숨겨서 실제보다 훨씬 적게 나옴(최근 달과 비교하면 안 됨). 실선 달만 믿을 수 있고, 앞으로는 달마다 끝난 직후 값으로 고정해 쌓음. 영상이 많은 키워드는 4일을 하루씩 끝까지 세어 한 달로 늘린 추정치.':''),series:[ytSeries(d,0,'업로드 영상 수',PAL[0])]})
    + chart('yt-v',{...o,title:'유튜브 · 조회수 합 (올라온 달 기준)',desc:'회 · 그 달에 올라온 영상의 현재 누적 조회수',foot:'',series:[ytSeries(d,1,'조회수 합',PAL[1])]})
    + `<section class="panel"><div class="panel-head"><h2>유튜브 · 조회수 상위 영상</h2><span class="count">상위 ${top.length}개</span></div>
      ${top.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>영상</th><th>채널</th><th>게시일</th><th>조회수</th></tr></thead><tbody>${top.map(v=>`<tr><td style="white-space:normal;min-width:220px">${link(v)}</td><td>${esc(v.channel.slice(0,22))}</td><td>${v.published}</td><td>${v.views.toLocaleString()}</td></tr>`).join('')}</tbody></table></div>`:'<div class="box dim">수집 중</div>'}</section>`
