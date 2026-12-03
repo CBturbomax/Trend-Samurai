@@ -752,7 +752,7 @@ def debug_trends(kid: int):
     return {"terms": [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))][:5],
             "jobs": [dict(r) for r in q("SELECT id,gprop,geo,month,status,priority,tries,msg FROM jobs WHERE keyword_id=? AND kind='trends' ORDER BY id DESC LIMIT 12", (kid,))],
             "rows": [dict(r) for r in q("SELECT gprop,geo,MAX(week) w,COUNT(*) n,MAX(updated_at) u FROM trends_w WHERE keyword_id=? GROUP BY gprop,geo", (kid,))],
-            "yt": [dict(r) for r in q("SELECT start,status,n,capped,updated_at FROM yt_windows WHERE keyword_id=? ORDER BY start DESC LIMIT 16", (kid,))],
+            "yt": [dict(r) for r in q("SELECT start,status,n,capped,updated_at FROM yt_windows WHERE keyword_id=? ORDER BY start DESC LIMIT 48", (kid,))],
             "ytjobs": [dict(r) for r in q("SELECT id,month,gprop,status,priority,tries,msg FROM jobs WHERE keyword_id=? AND kind='yt' ORDER BY id DESC LIMIT 12", (kid,))]}
 
 
