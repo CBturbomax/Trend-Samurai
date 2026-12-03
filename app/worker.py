@@ -210,7 +210,7 @@ def _enqueue_keyword(kid, refresh=False):
                 for m in set(recent + old):   # 지우지 않고 예전과 같은 깊이로 다시 받음(얕게 받아 숫자가 들쭉날쭉하던 것)
                     w = q("SELECT start, end, capped, n FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
                     if w:
-                        gp = {1: "sample", 2: "deep", 3: "sample", 4: "sample"}.get(w[0]["capped"]) or ("sample" if (w[0]["n"] or 0) >= 200 else None)
+                        gp = None   # 얕게만(영상 목록·조회수용)
                         _add(kid, "yt", 4, month=m, start=w[0]["start"], end=w[0]["end"], **({"gprop": gp} if gp else {}))
         have = {(r["start"], r["end"]) for r in q("SELECT start, end FROM yt_windows WHERE keyword_id=?", (kid,))}
         for a, b in wins:
@@ -1042,6 +1042,66 @@ def _yt_sample_days(a0, b):
     return days
 
 
+YT_DAY_AGE = 2   # 이틀 전 하루치를 셈(어제 것은 유튜브에 덜 올라와 있음). 늘 같은 나이에 세야 달마다 비교됨
+
+
+def do_ytday(job):
+    """그 날짜 하루만 검색해 결과가 끝날 때까지 다 받아 셈. 하루는 유튜브 검색 한도(수백 개)에 거의 안 걸리고,
+    늘 이틀 지난 시점에 세므로 '오래된 영상을 숨기는' 문제도 없음 → 날마다 쌓으면 정확한 월별·주별 업로드 수."""
+    kid, day = job["keyword_id"], job["start"]
+    terms = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=?", (kid,))]
+    if not terms:
+        return _set(job, "done", "표기 없음")
+    d0 = dt.date.fromisoformat(day)
+    d1 = (d0 + dt.timedelta(1)).isoformat()
+    groups = [terms[0]] if len(terms) == 1 else [terms] if len(terms) <= 4 else [terms[i:i + 4] for i in range(0, min(len(terms), 16), 4)]
+    found, pages_all = {}, 0
+    try:
+        for t in groups:
+            token, pages, dry = None, 0, 0
+            while True:
+                for i in range(4):
+                    try:
+                        vids, token = _ytw(youtube_web.search_page, t, day, d1, token)
+                        break
+                    except youtube.YTError:
+                        if i == 3:
+                            raise
+                        time.sleep((5, 20, 60)[i])
+                pages += 1
+                hit = 0
+                for v in vids:
+                    if any(k in v["text"] or k.replace(" ", "") in v["text"] for k in terms):
+                        hit += v["id"] not in found
+                        found[v["id"]] = v
+                dry = dry + 1 if hit == 0 else 0
+                if not token or not vids or dry >= 2 or pages >= 40:
+                    break
+            pages_all += pages
+    except youtube.YTError as e:
+        return _yt_fail(job, e)
+    age = (today() - d0).days
+    x("INSERT OR REPLACE INTO yt_daily VALUES(?,?,?,?,?,?)", (kid, day, len(found), pages_all, age, now_iso()))
+    for v in found.values():   # 조회수 상위 영상 목록용으로 영상도 저장(게시일은 그 날짜)
+        x("INSERT INTO yt_videos(keyword_id,video_id,published,title,channel,views,likes,comments,updated_at) "
+          "VALUES(?,?,?,?,?,?,0,0,?) ON CONFLICT(keyword_id,video_id) DO UPDATE SET "
+          "views=excluded.views, title=excluded.title, channel=excluded.channel, updated_at=excluded.updated_at",
+          (kid, v["id"], day, v["title"], v["channel"], v["views"], now_iso()))
+    _set(job, "done", f"{day} 영상 {len(found)}개 ({pages_all}페이지)")
+
+
+def ytday_enqueue(backfill=0):
+    """키워드마다 이틀 전 하루치(맨 앞). backfill>0이면 그 전 날들 중 안 센 날도(뒤로)."""
+    t = today()
+    target = t - dt.timedelta(YT_DAY_AGE)
+    for k in q("SELECT id FROM keywords"):
+        have = {r["day"] for r in q("SELECT day FROM yt_daily WHERE keyword_id=? AND day>=?", (k["id"], (target - dt.timedelta(backfill)).isoformat()))}
+        for i in range(0, backfill + 1):
+            d = (target - dt.timedelta(i)).isoformat()
+            if d not in have:
+                _add(k["id"], "ytday", 1 if i == 0 else 6, start=d, month=d[:7])
+
+
 def yt_is_big(ws):
     """유튜브가 한 번 검색에 주는 한도(수백 개)에 걸리는 키워드: 한 달이라도 8페이지 이상에서 한도 or 200개 이상."""
     return any(w["capped"] in (1, 3, 4) or (w["n"] or 0) >= 200 for w in ws)
@@ -1050,6 +1110,7 @@ def yt_is_big(ws):
 def yt_equalize(kid, priority=3):
     """유튜브는 한 번 검색에 수백 개까지만 줌 → 큰 키워드는 한 달 숫자가 실제보다 훨씬 적고 들쭉날쭉(카시오: 실제 하루 ~150개인데 한 달 300).
     큰 키워드는 모든 달을 하루 단위 표본(4일)으로 추정. 작은 키워드는 3페이지 한도 달만 8페이지로."""
+    return 0   # 더는 안 씀: 업로드 수는 하루 단위(ytday)로 셈. 달 단위 검색은 조회수 상위 영상 목록용으로 얕게만
     ws = q("SELECT start, end, capped, n FROM yt_windows WHERE keyword_id=? AND status!='split'", (kid,))
     big = yt_is_big(ws)
     recent = set(all_months()[-2:])   # 유튜브 검색은 두세 달 지난 영상을 대부분 숨김(카시오 하루: 11/25 265개, 10/5 115개, 8/12 5개) → 지난 달·이번 달만 다시 받을 가치 있음
@@ -1323,6 +1384,7 @@ def do_pin(job):
 HANDLERS["pin"] = do_pin
 HANDLERS["scan"] = do_scan
 HANDLERS["ipscan"] = do_ipscan
+HANDLERS["ytday"] = do_ytday
 
 
 def do_amz(job):
@@ -1375,7 +1437,7 @@ GROUPS = {
     "reddits": ("scan",),
     "redditip": ("ipscan",),   # IP별 세기는 따로(통째 받기 줄이 길면 몇 시간 밀렸음)   # 통째 받기(무거움)는 따로 — 검색·총계 작업이 안 밀리게
     "redditc": ("mention",),   # 레딧 댓글 언급만(느림) — 글 수집과 따로 돌림
-    "youtube": ("yt", "ytc", "ytstats"),
+    "youtube": ("ytday", "yt", "ytc", "ytstats"),
     "etc": ("trends", "tiktok", "global"),
     "pin": ("pin", "amz"),
 }
@@ -1439,6 +1501,8 @@ def _next(kinds=None, group=None):
 def describe(j):
     if j["kind"] == "amz":
         return "아마존 검색량(Momentum)"
+    if j["kind"] == "ytday":
+        return f"유튜브 {j['start']} 하루 업로드 세는 중"
     if j["kind"] == "ipscan":
         return f"r/{j['sub']} {j['month']} 글을 IP별로 세는 중"
     if j["kind"] == "scan":

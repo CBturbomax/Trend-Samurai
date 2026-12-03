@@ -509,11 +509,24 @@ function viewYoutube(d){
   const base='제목·설명·채널명에 키워드가 든 영상만 셈.';
   const snaps=y.snapshots||[],top=y.top||[],ch=y.channels||[];
   const link=v=>`<a href="https://www.youtube.com/watch?v=${esc(v.video_id)}" target="_blank" rel="noopener">${esc(v.title.length>58?v.title.slice(0,57)+'…':v.title)}</a>`;
-  return chart('yt-n',{...o,title:'유튜브 · 월별 업로드 영상 수',desc:'개/월',foot:''+(y.capped?' 점선·빈 점 = 그 달이 지나고 한참 뒤에 받은 값: 유튜브 검색은 두세 달 지난 영상을 대부분 숨겨서 실제보다 훨씬 적게 나옴(최근 달과 비교하면 안 됨). 실선 달만 믿을 수 있고, 앞으로는 달마다 끝난 직후 값으로 고정해 쌓음. 영상이 많은 키워드는 4일을 하루씩 끝까지 세어 한 달로 늘린 추정치.':''),series:[ytSeries(d,0,'업로드 영상 수',PAL[0])]})
-   + chart('yt-v',{...o,title:'유튜브 · 조회수 합 (올라온 달 기준)',desc:'회 · 그 달에 올라온 영상의 현재 누적 조회수',foot:'',series:[ytSeries(d,1,'조회수 합',PAL[1])]})
+  // 업로드 수: 날마다 '이틀 전 하루치'를 끝까지 세서 쌓은 값(yt_daily). 예전 방식(한 달 통째 검색)은 유튜브가 오래된 영상을 숨기고 검색 한도에 걸려 틀려서 안 씀
+  const dy=y.daily||{},days=Object.keys(dy).sort();
+  if(!days.length)return '<div class="box dim">유튜브 업로드 수 · 하루 단위로 세는 중(키워드마다 하루 몇 분)</div>'+ytTables();
+  const wk=dd=>{const t=new Date(dd+'T00:00:00Z'),w=(t.getUTCDay()+6)%7;return new Date(t-w*864e5).toISOString().slice(0,10)};
+  const W={},Wn={},M={},Mn={};days.forEach(dd=>{const k=wk(dd),m=dd.slice(0,7);W[k]=(W[k]||0)+dy[dd][0];Wn[k]=(Wn[k]||0)+1;M[m]=(M[m]||0)+dy[dd][0];Mn[m]=(Mn[m]||0)+1});
+  const last=days[days.length-1],wks=Object.keys(W).sort(),lastWk=wk(last);
+  const wpts={};wks.forEach(k=>{if(Wn[k]===7||k===lastWk)wpts[k]=W[k]});
+  const dim=(m)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).getUTCDate();
+  const ms=Object.keys(M).sort(),mpts={};ms.forEach(m=>{if(Mn[m]>=dim(m)||m===last.slice(0,7))mpts[m]=M[m]});
+  const back=days.filter(dd=>dy[dd][1]>3).length;
+  const note=`날마다 '이틀 전 하루'를 따로 검색해 결과가 끝날 때까지 다 세서 쌓음(하루치는 검색 한도에 거의 안 걸리고, 늘 같은 나이에 세서 달끼리 비교 가능). ${days[0]}부터 셈.${back?` 처음 ${back}일은 한꺼번에 나중에 센 값.`:''} ${base}`;
+  return chart('yt-w',{daily:true,months:Object.keys(wpts),cur:lastWk,source:SRC,title:'유튜브 · 주간 업로드 영상 수',desc:`개/주 · 마지막 주는 ${last.slice(5).replace('-','/')}까지`,foot:note,series:[{name:'업로드 영상 수',color:PAL[0],pts:wpts}]})
+   + (Object.keys(mpts).length>1?chart('yt-n',{daily:true,months:Object.keys(mpts),cur:last.slice(0,7),source:SRC,title:'유튜브 · 월별 업로드 영상 수',desc:`개/월 · 이번 달은 ${last.slice(5).replace('-','/')}까지`,foot:'다 센 달만 표시.',series:[{name:'업로드 영상 수',color:PAL[0],pts:mpts}]}):'')
+   + ytTables();
+  function ytTables(){return ''
    + `<section class="panel"><div class="panel-head"><h2>유튜브 · 조회수 상위 영상</h2><span class="count">상위 ${top.length}개</span></div>
      ${top.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>영상</th><th>채널</th><th>게시일</th><th>조회수</th></tr></thead><tbody>${top.map(v=>`<tr><td style="white-space:normal;min-width:220px">${link(v)}</td><td>${esc(v.channel.slice(0,22))}</td><td>${v.published}</td><td>${v.views.toLocaleString()}</td></tr>`).join('')}</tbody></table></div>`:'<div class="box dim">수집 중</div>'}</section>`
-   + (ch.length?`<section class="panel"><div class="panel-head"><h2>유튜브 · 조회수 상위 채널</h2></div><div class="table-wrap"><table class="data-table"><thead><tr><th>채널</th><th>영상 수</th><th>조회수 합</th></tr></thead><tbody>${ch.map(c=>`<tr><td>${esc(c.channel)}</td><td>${c.n.toLocaleString()}</td><td>${c.views.toLocaleString()}</td></tr>`).join('')}</tbody></table></div></section>`:'');
+   + (ch.length?`<section class="panel"><div class="panel-head"><h2>유튜브 · 조회수 상위 채널</h2></div><div class="table-wrap"><table class="data-table"><thead><tr><th>채널</th><th>영상 수</th><th>조회수 합</th></tr></thead><tbody>${ch.map(c=>`<tr><td>${esc(c.channel)}</td><td>${c.n.toLocaleString()}</td><td>${c.views.toLocaleString()}</td></tr>`).join('')}</tbody></table></div></section>`:'');}
 }
 function viewOwn(d){
   if(!Object.keys(d.own).length)return '';

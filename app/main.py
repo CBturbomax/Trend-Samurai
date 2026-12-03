@@ -167,6 +167,8 @@ async def lifespan(app):
     sched.add_job(refresh_rank, "interval", hours=1)
     sched.add_job(tg_job, "interval", minutes=10)   # 신고가는 잡히자마자 기록·알림
     sched.add_job(worker.refresh_current, "cron", hour="0,6,12,18", minute=40)
+    sched.add_job(worker.ytday_enqueue, "cron", hour="0,12", minute=15)   # 유튜브 하루 업로드 수(이틀 전 하루치)
+    threading.Thread(target=worker.ytday_enqueue, kwargs={"backfill": 30}, daemon=True).start()
     sched.add_job(worker.ip_enqueue, "cron", hour="3,15", minute=25)   # 전용 커뮤니티 IP별 글 수(이번 달·지난 달 다시)
     threading.Thread(target=worker.ip_enqueue, daemon=True).start()
     threading.Thread(target=refresh_rank, daemon=True).start()
@@ -339,7 +341,7 @@ def yt_equalize_all():
 @app.post("/api/yt_drop_old")
 def yt_drop_old():
     """지난 달 이전 달의 대기 중인 유튜브 다시 받기 취소(오래된 달은 유튜브가 영상을 숨겨 다시 받아도 의미 없음)."""
-    keep = worker.all_months()[-2]
+    keep = "9999"   # 업로드 수는 하루 단위(ytday)로 바뀜 → 달 단위 깊게·표본 받기는 전부 취소
     n = q("SELECT COUNT(*) n FROM jobs WHERE kind='yt' AND status IN ('queued','hold') AND month < ? AND gprop IN ('deep','deep2','sample')", (keep,))[0]["n"]
     x("DELETE FROM jobs WHERE kind='yt' AND status IN ('queued','hold') AND month < ? AND gprop IN ('deep','deep2','sample')", (keep,))
     return {"ok": True, "dropped": n}
@@ -969,6 +971,7 @@ def build(kid: int):
     yt["snapshots"] = [dict(r) for r in q(
         "SELECT day, videos, views, comments FROM yt_snapshots WHERE keyword_id=? ORDER BY day DESC LIMIT 60", (kid,))]
     yt["total"] = q("SELECT COUNT(*) n FROM yt_videos WHERE keyword_id=?", (kid,))[0]["n"]
+    yt["daily"] = {r["day"]: [r["n"], r["age"]] for r in q("SELECT day, n, age FROM yt_daily WHERE keyword_id=? ORDER BY day", (kid,))}
 
     tt_hist = [{"week": r["week"], "value": r["value"]} for r in q(
         "SELECT week, value FROM tt_history WHERE keyword_id=? ORDER BY week", (kid,))]
