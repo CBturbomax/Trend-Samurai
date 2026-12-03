@@ -1372,7 +1372,8 @@ HANDLERS["amz"] = do_amz
 GROUPS = {
     "reddit": ("mention", "discover"),
     "reddtot": ("totals",),   # 전용 커뮤니티 총계(작은 곳은 직접 세서 오래 걸림) — 따로 돌려 언급 작업에 안 밀리게
-    "reddits": ("scan", "ipscan"),   # 통째 받기(무거움)는 따로 — 검색·총계 작업이 안 밀리게
+    "reddits": ("scan",),
+    "redditip": ("ipscan",),   # IP별 세기는 따로(통째 받기 줄이 길면 몇 시간 밀렸음)   # 통째 받기(무거움)는 따로 — 검색·총계 작업이 안 밀리게
     "redditc": ("mention",),   # 레딧 댓글 언급만(느림) — 글 수집과 따로 돌림
     "youtube": ("yt", "ytc", "ytstats"),
     "etc": ("trends", "tiktok", "global"),
