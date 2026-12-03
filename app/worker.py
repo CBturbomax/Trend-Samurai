@@ -779,6 +779,17 @@ def do_trends(job):
                 a = tot.setdefault(w, [0.0, 0])
                 a[0] += v
                 a[1] = max(a[1], int(partial))
+        # 구글이 막기 직전엔 '대부분 0 + 가끔 튀는 값' 같은 엉터리 표본을 줌(샤크닌자 유튜브 94%가 0) → 저장 안 하고 나중에 다시
+        def zf(vals):
+            vals = vals[-104:]
+            return sum(1 for v in vals if v == 0) / len(vals) if vals else 0
+        new_z = zf([tot[w][0] for w in sorted(tot)])
+        old_v = [r["value"] for r in q("SELECT value FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? ORDER BY week", (kid, job["gprop"], job["geo"]))]
+        if tot and new_z >= 0.5 and len(old_v) > 100 and zf(old_v) < 0.2:
+            t = job["tries"] + 1
+            if t < 4:
+                return _set(job, "queued", f"구글이 엉터리 표본(0이 {new_z:.0%})을 줌 · 예전 값 유지, 6시간 뒤 다시", time.time() + 6 * 3600, t)
+            return _set(job, "done", f"구글이 계속 엉터리 표본(0이 {new_z:.0%}) · 예전 값 유지")
         x("BEGIN")
         x("DELETE FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", (kid, job["gprop"], job["geo"]))
         for w, (v, p_) in tot.items():

@@ -892,8 +892,8 @@ def build(kid: int):
         if r["status"] != "split":
             ms = {m for m in months if r["start"][:7] <= m < r["end"][:7] or m == r["start"][:7]}
             covered |= ms
-            yt["capped"] += r["capped"]
-            if r["capped"]:
+            if r["capped"] == 2:   # 2 = 얕게만 받고 한도에 걸린 달(깊게 다시 받을 예정) — 최대 깊이(1·3)는 정상으로 봄
+                yt["capped"] += 1
                 capm |= ms
     # 달마다 '마지막으로 받았을 때 본 영상'만 셈(예전에 본 것까지 쌓으면 자주 다시 받은 달만 2배로 튀었음)
     agg = {r["m"]: r for r in q(
@@ -909,7 +909,7 @@ def build(kid: int):
     for m in sorted(covered):
         r = agg.get(m)
         # 댓글 수는 그 달 영상의 95% 이상을 받았을 때만 보여 줌(덜 받은 달은 '없음')
-        yt["months"][m] = ([r["n"], r["v"], r["c"] if (r["cn"] or 0) >= 0.95 * r["n"] else None] if r else [0, 0, 0]) + [int(m in capm)]   # 4번째: 검색 한도에 걸린 달(실제보다 적음)
+        yt["months"][m] = ([r["n"], r["v"], r["c"] if (r["cn"] or 0) >= 0.95 * r["n"] else None] if r else [0, 0, 0]) + [int(m in capm)]   # 4번째: 얕게만 받은 달(곧 깊게 다시 받음)
     yt["top"] = [dict(r) for r in q(
         "SELECT video_id, title, channel, published, views, comments, likes FROM yt_videos "
         "WHERE keyword_id=? ORDER BY views DESC LIMIT 20", (kid,))]
