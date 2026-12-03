@@ -894,7 +894,7 @@ def build(kid: int):
                     cnt[(r["term"], m)] = cnt.get((r["term"], m), 0) + (r["count"] or 0)
             cov = worker.covered(q(f"SELECT term,start,end,status FROM mention_windows WHERE sub=? AND term IN ({ph})", (s, *tms)))
             out[s] = {m: {tm.removeprefix("c:"): cnt.get((tm, m), 0) for tm in tms} for m in months
-                      if all((tm, m) in roots and (tm, m) in cov for tm in tms) and ((s, m) not in pending or m == months[-1])}   # 달 전체를 다 센 것만(빈 조각이 0으로 보이지 않게). 이번 달은 다시 세는 중에도 지난번 값을 보여 줌(전엔 6시간마다 사라졌음)
+                      if all((tm, m) in roots and (tm, m) in cov for tm in tms)}   # 달 전체를 다 센 것만(빈 조각이 0으로 보이지 않게). 다시 세는 중에도 지난번 값을 보여 줌(전엔 다시 셀 때마다 사라졌음)
         return out
 
     rterms = worker.reddit_terms(kid)
