@@ -261,6 +261,17 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .kc-bar.t1{background:#2ea043}.kc-bar.t2{background:#d29922}.kc-bar.t3{background:#6e7681}.kc-bar.t4{background:#3a4550}
 .kcell small{display:none}
 @media(max-width:640px){.kc-n{font-size:15px}.kc-s{font-size:10.5px}.kc-sc{font-size:17px}.kcell{padding:10px 10px 12px;gap:8px}}
+/* 기타 지표(스팀 등): 월별 막대 + 꺾은선, 같은 달 연동 하이라이트 */
+.owrap{position:relative}.owrap svg{width:100%;height:auto;display:block}
+svg .obar{fill:#5B9BD5}svg .obar.est{fill:#3a5a78}svg .obar.last{fill:#FFCB05}svg .obar.ohl{fill:#FFCB05}
+svg .opt{fill:#5B9BD5;stroke:#11171d;stroke-width:2}svg .opt.last{fill:#FFCB05}svg .opt.ohl{fill:#FFCB05;r:8}
+svg .olab.hide{display:none}svg .olab.hide.ohl{display:inline;fill:#FFCB05}
+svg .ohit{fill:transparent;cursor:pointer}
+#otip{position:fixed;pointer-events:none;background:#0b0f13;border:1px solid var(--yellow);color:#fff;padding:8px 12px;font-size:14px;line-height:1.5;display:none;z-index:50;white-space:nowrap}
+#otip b{color:var(--yellow)}
+.okpi{display:flex;flex-wrap:wrap;gap:28px;margin:6px 0 2px}.okpi div{display:flex;flex-direction:column}
+.okpi span{font-size:13px;color:#7d8996;font-weight:600}.okpi strong{font-size:30px;font-weight:800;color:#fff}.okpi strong.y{color:var(--yellow)}
+@media(max-width:640px){.okpi{gap:16px}.okpi strong{font-size:22px}}
 </style>
 </head>
 <body>
@@ -284,6 +295,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 <section id="result"></section>
 
 </main>
+<div id="otip"></div>
 
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -672,6 +684,7 @@ function kpis(d){
 ;
 }
 function render(){
+  if(S.other){renderOther();return}
   const d=S.data;
   if(!d){   // 키워드를 고르기 전: 탭과 빈 차트 틀을 보여 줌
     const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도',amz:'아마존 · 검색량 (미국)'};
@@ -699,6 +712,84 @@ function render(){
    ${['yt','google','year'].includes(S.tab)?tg([['WW','전세계'],['US','미국'],...(['yt','google'].includes(S.tab)&&d.ja?[['JP','일본']]:[])],'geo',(S.geo==='JP'&&!(['yt','google'].includes(S.tab)&&d.ja))?'WW':S.geo,'g'):''}
    <div class="actions"><button class="btn" id="btnRefresh">갱신</button>${d.full?'':'<button class="btn" id="btnFull">과거 데이터 받기</button>'}<button class="btn" id="btnCsv">CSV</button><button class="btn" id="btnHtml">리포트</button><button class="btn warn" id="btnDel">삭제</button></div></div></section>`+VIEW[S.tab](d);
 }
+
+/* ───── 기타 지표: 키워드가 아닌 월별 통계(지금은 스팀 게임 공급) ───── */
+const OTHER=[{id:'steam',name:'Steam',sub:'신작 수 · AI 비중'}];
+const OT={};   // 묶음별 툴팁 내용: OT[g](달)
+const om=m=>m.slice(2,4)+'.'+m.slice(5);   // '2026-11' → '26.11'
+const onum=v=>v==null?'–':Math.abs(v)>=10?Math.round(v).toLocaleString():(Math.round(v*10)/10).toString();
+const opct=v=>(v>0?'+':'')+onum(v)+'%';
+function oNice(max){const [ym,st]=nice(max);return[ym,st]}
+function oMobile(){return innerWidth<640}
+function obars(g,ms,vals,o){
+  const est=o.est||{},n=ms.length;
+  if(oMobile()){   // 폰: 세로로 긴 가로 막대(달마다 한 줄, 글씨 크게)
+    const W=360,rh=20,T=6,L=48,R=56,H=T+n*rh+8,pw=W-L-R,mx=Math.max(...ms.map(m=>vals[m]||0));let s='';
+    ms.forEach((m,i)=>{const y=T+i*rh,v=vals[m],w=pw*v/mx,last=i===n-1;
+      if(i&&m.slice(0,4)!==ms[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${y-1}" y2="${y-1}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
+      s+=`<text x="${L-6}" y="${y+rh*.7}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${om(m)}</text>`
+       +`<rect x="${L}" y="${y+2}" width="${Math.max(w,1)}" height="${rh-4}" class="obar${est[m]?' est':''}${last?' last':''}" data-og="${g}" data-om="${m}"/>`
+       +`<text x="${L+w+4}" y="${y+rh*.7}" fill="#fff" font-size="12.5" font-weight="800">${onum(v)}</text>`
+       +`<rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${m}"/>`});
+    return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
+  const W=1100,H=o.h||460,L=64,R=14,T=34,B=84,pw=W-L-R,ph=H-T-B,[ym,st]=oNice(Math.max(...ms.map(m=>vals[m]||0))),sl=pw/n,bw=sl*.76,vert=sl<44;let s='';
+  for(let v=0;v<=ym+1e-9;v+=st){const y=T+ph-ph*v/ym;s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.06:.18}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#7d8996" font-size="14">${tick(v)}</text>`}
+  ms.forEach((m,i)=>{const v=vals[m],x=L+i*sl+(sl-bw)/2,h=ph*v/ym,y=T+ph-h,cx=x+bw/2,last=i===n-1;
+    if(i===0||m.slice(0,4)!==ms[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-10}" y2="${H-B+70}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
+      s+=`<text x="${L+i*sl+6}" y="${T-14}" fill="#9aa7b4" font-size="14" font-weight="700">${m.slice(0,4)}${est[m]?' (추정)':''}</text>`}
+    s+=`<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" class="obar${est[m]?' est':''}${last?' last':''}" data-og="${g}" data-om="${m}"/>`;
+    if(vert){const inside=h>62,ty=inside?y+7:y-5;s+=`<text x="${cx+5}" y="${ty}" transform="rotate(-90 ${cx+5} ${ty})" text-anchor="${inside?'end':'start'}" fill="${last&&inside?'#0f1419':'#fff'}" font-size="14.5" font-weight="800">${onum(v)}</text>`}
+    else s+=`<text x="${cx}" y="${y-8}" text-anchor="middle" fill="#fff" font-size="17" font-weight="800">${onum(v)}</text>`;
+    const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${om(m)}</text>`
+     +`<rect x="${L+i*sl}" y="${T}" width="${sl}" height="${ph}" class="ohit" data-og="${g}" data-om="${m}"/>`});
+  return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
+function oline(g,ms,vals,o){
+  const mob=oMobile(),n=ms.length,W=mob?360:1100,H=mob?(o.mh||300):(o.h||400),L=mob?40:64,R=mob?20:30,T=mob?28:36,B=mob?40:84,pw=W-L-R,ph=H-T-B;
+  const [lo,hi,step]=o.range,Y=v=>T+ph-ph*(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo),sl=pw/n,X=i=>L+sl*(i+.5);let s='';
+  for(let v=lo;v<=hi+1e-9;v+=step){const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v===0?.22:.06}"/><text x="${L-6}" y="${y+4}" text-anchor="end" fill="#7d8996" font-size="${mob?11:14}">${v}${o.unit||''}</text>`}
+  ms.forEach((m,i)=>{if(i===0||m.slice(0,4)!==ms[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-8}" y2="${H-B+(mob?30:70)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
+    s+=`<text x="${L+i*sl+(mob?3:6)}" y="${T-(mob?12:16)}" fill="#9aa7b4" font-size="${mob?11:14}" font-weight="700">${mob?m.slice(2,4)+'년':m.slice(0,4)}</text>`}});
+  const pts=ms.map((m,i)=>vals[m]==null?null:[X(i),Y(vals[m])]);
+  s+=`<polyline points="${pts.filter(Boolean).map(p=>p.join(',')).join(' ')}" fill="none" stroke="#5B9BD5" stroke-width="${mob?2.2:3}" stroke-linejoin="round"/>`;
+  const q=m=>/-(03|06|09|12)$/.test(m),pick=mob?(m,i,l)=>l||/-(06|12)$/.test(m):(m,i,l)=>l||(i>0&&q(m));
+  ms.forEach((m,i)=>{const v=vals[m];if(v==null)return;const last=i===n-1,x=X(i),y=Y(v),show=pick(m,i,last),clip=v>hi||v<lo,edge=x>W-R-(mob?30:50);
+    s+=`<circle cx="${x}" cy="${y}" r="${(mob?3.5:5)+(show?(mob?1:2):0)}" class="opt${last?' last':''}" data-og="${g}" data-om="${m}"/>`
+     +`<text x="${edge?x+6:x}" y="${y-(mob?11:14)}" text-anchor="${edge?'end':'middle'}" font-size="${mob?12:19}" font-weight="800" fill="${last?'#FFCB05':'#fff'}" class="olab${show?'':' hide'}" data-og="${g}" data-om="${m}">${clip?(v>hi?'▲':'▼'):''}${o.f(v)}</text>`;
+    if(!mob){const lx=x+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${om(m)}</text>`}
+    else if(/-(06|12)$/.test(m))s+=`<text x="${x}" y="${H-B+16}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${+m.slice(5)}월</text>`;
+    s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${m}"/>`});
+  return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
+function oPanel(title,unit,body,src){return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${title}</h2><span class="unit">${unit}</span></div>${body}${src?`<p class="desc" style="text-align:right;margin-top:6px">${src}</p>`:''}</section>`}
+async function loadOther(id,force){S.other=id;S.otherData=S.otherData||{};
+  if(force||!S.otherData[id]){if(!S.otherData[id])$('#result').innerHTML='<section class="panel"><div class="box dim">불러오는 중…</div></section>';
+    try{S.otherData[id]=await api('/api/other/'+id,{method:'GET'})}catch(e){$('#result').innerHTML=`<section class="panel"><p class="warn">${esc(e.message)}</p></section>`;return}}
+  render()}
+function renderOther(){
+  $('#kpis').innerHTML='';const d=(S.otherData||{})[S.other];if(!d){$('#result').innerHTML='<section class="panel"><div class="box dim">불러오는 중…</div></section>';return}
+  const all=d.months.filter(m=>m>='2023-01'),ms=visMonths(all),R=d.releases,yoy={};
+  all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(R[p])yoy[m]=(R[m]/R[p]-1)*100});
+  const ams=visMonths(all.filter(m=>d.ai_count[m]!=null)),lm=all[all.length-1];
+  OT.rel=m=>`<b>${om(m)}</b>${d.est[m]?' (추정)':''}<br>신작 ${onum(R[m])}개`+(yoy[m]!=null?`<br>전년비 <b>${opct(yoy[m])}</b>`:'');
+  OT.ai=m=>`<b>${om(m)}</b><br>AI 표시 게임 ${onum(d.ai_count[m])}개<br>비중 <b>${onum(d.ai_share[m])}%</b>`;
+  const yv=ms.map(m=>yoy[m]).filter(v=>v!=null),yhi=Math.max(80,Math.ceil(Math.max(...yv)/20)*20+20);
+  const tg=(items,cls,cur,attr)=>`<div class="toggle-group">${items.map(([k,n])=>`<button class="toggle ${cls} ${cur===k?'on':''}" data-${attr}="${k}">${n}</button>`).join('')}</div>`;
+  const upd=d.updated?`자동 갱신 ${d.updated.slice(0,10)}`:'자동 갱신 대기 중';
+  $('#result').innerHTML=`<section class="panel"><div class="panel-head"><h2>Steam · 게임 공급 지표</h2><span class="count">출처: 스팀DB(게임스차트 정리) · ${upd}${d.error&&d.error.split('|')[1]?` · <span class="warn">최근 갱신 실패</span>`:''}</span></div>
+     <div class="okpi"><div><span>${om(lm)} 신작</span><strong class="y">${onum(R[lm])}개</strong></div><div><span>전년비</span><strong>${yoy[lm]!=null?opct(yoy[lm]):'–'}</strong></div><div><span>AI 사용 표시 비중</span><strong>${d.ai_share[lm]!=null?onum(d.ai_share[lm])+'%':'–'}</strong></div></div>
+     <div class="filters">${tg([['all','전체'],['3y','3년'],['1y','1년']],'rng',S.range,'r')}<div class="actions"><button class="btn" id="btnOtherRefresh">지금 갱신</button></div></div></section>`
+   +oPanel('월별 신작 수','(단위: 개) · 2023년은 추정치',obars('rel',ms,R,{est:d.est}))
+   +oPanel('전년비','(단위: %) · 2023~24년은 추정치 기준 · 자체 계산(공식 수치 아님)',oline('rel',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,yhi,20],unit:'%',f:opct,h:460,mh:360}))
+   +oPanel('AI 사용 표시 게임 수','(단위: 개)',obars('ai',ams,d.ai_count,{}))
+   +oPanel('AI 사용 표시 비중','(단위: %) · 스팀은 2024년 1월부터 AI 사용 표시 의무화',oline('ai',ams,d.ai_share,{range:[0,Math.max(60,Math.ceil(Math.max(...ams.map(m=>d.ai_share[m]))/10)*10+10),10],unit:'%',f:v=>onum(v)+'%'}));
+}
+function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)return;const g=h.dataset.og,m=h.dataset.om,tip=$('#otip');
+  document.querySelectorAll('.ohl').forEach(n=>n.classList.remove('ohl'));
+  if(!on){tip.style.display='none';return}
+  document.querySelectorAll(`[data-og="${g}"][data-om="${m}"]`).forEach(n=>n.classList.add('ohl'));
+  const p=e.touches?e.touches[0]:e;tip.innerHTML=OT[g]?OT[g](m):m;tip.style.display='block';
+  tip.style.left=Math.max(4,Math.min(p.clientX+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(4,p.clientY-tip.offsetHeight-12)+'px'}
+document.addEventListener('mouseover',e=>ohover(e,true));document.addEventListener('mouseout',e=>ohover(e,false));
+document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.ohit'))ohover(e,true);else{const t=$('#otip');if(t)t.style.display='none'}},{passive:true});
 
 /* ───── 진행 패널 ───── */
 let lastDone=-1,lastLoad=0;
@@ -736,7 +827,7 @@ function savedHtml(){
   const all=[...S.ks].sort((a,b)=>(b.mom??-1)-(a.mom??-1)||b.score-a.score);
   const groups={};all.forEach(k=>{const g=k[key]||'미분류';(groups[g]||(groups[g]=[])).push(k)});
   const names=[...order.filter(g=>groups[g]),...Object.keys(groups).filter(g=>!order.includes(g))];
-  if(!S.cat||(S.cat!=='전체'&&!groups[S.cat]))S.cat='전체';
+  if(!S.cat||(S.cat!=='전체'&&S.cat!=='__other'&&!groups[S.cat]))S.cat='전체';
   const seg=(items,cls,cur,attr)=>`<div class="toggle-group">${items.map(([k,n])=>`<button class="toggle ${cls} ${cur===k?'on':''}" data-${attr}="${k}">${n}</button>`).join('')}</div>`;
   const list=f?all.filter(k=>k.name.includes(f)):S.cat==='전체'?all:groups[S.cat]||[];
   const selIn=g=>groups[g].filter(k=>S.sel.includes(k.id)).length;
@@ -752,8 +843,8 @@ function savedHtml(){
      const first=MET.find(m=>by[m]&&by[m].kind==='high')||MET.find(m=>by[m]);
      return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}</tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
   return abox+`<div class="filters"><label class="search-box kw-search"><input type="text" id="kwFilter" placeholder="찾기" value="${esc(S.kwq)}"></label></div>
-   ${f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${selIn(g)?'<b>•</b>':''}</button>`).join('')}</div>`}
-   <div class="kgrid">${list.map((k,i)=>{const on=S.sel.includes(k.id),c=on?kcol(k.id):'';
+   ${f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${selIn(g)?'<b>•</b>':''}</button>`).join('')}<button class="kcat ${S.cat==='__other'?'on':''}" data-cat="__other">기타 지표<span>${OTHER.length}</span>${S.other?'<b>•</b>':''}</button></div>`}
+   <div class="kgrid">${!f&&S.cat==='__other'?OTHER.map((o,i)=>`<button class="kcell obtn ${S.other===o.id?'on':''}" data-o="${o.id}" ${S.other===o.id?`style="color:${Y};border-color:${Y}"`:''}><em>${i+1}</em><div class="kc-m"><span class="kc-n">${esc(o.name)}</span><span class="kc-s">${esc(o.sub)}</span></div></button>`).join(''):list.map((k,i)=>{const on=S.sel.includes(k.id),c=on?kcol(k.id):'';
      const sc=k.mom??0,tier=sc>=80?'t1':sc>=60?'t2':sc>=40?'t3':'t4';
      return `<button class="kcell kwbtn ${on?'on':''}" data-id="${k.id}" ${on?`style="color:${c};border-color:${c}"`:''}><em>${i+1}</em><div class="kc-m"><span class="kc-n">${esc(k.name)}${(S.alertIds||{})[k.id]?'<i class="hi">▲</i>':''}</span><span class="kc-s">${k.near==null?'수집 중':`최고 대비 ${k.near}%`}</span></div><b class="kc-sc ${tier}">${k.mom??'–'}</b><i class="kc-bar ${tier}" style="width:${sc}%"></i></button>`}).join('')||'<span class="dim">없음</span>'}</div>`;
 }
@@ -777,6 +868,7 @@ async function loadSaved(){
 }
 let selTok=0;
 async function select(id){   // 누를 때마다 선택에 넣고/빼기. 2개 이상이면 겹쳐서 비교
+  S.other=null;
   if(S.sel.includes(id))S.sel=S.sel.filter(x=>x!==id);else S.sel.push(id);
   renderSaved();   // 누른 즉시 선택 표시
   if(!S.sel.length){S.kid=null;S.data=null;$('#progress').style.display='none';render();return}
@@ -816,6 +908,8 @@ document.addEventListener('click',async e=>{
   else if(t.closest('.amzlg')){const k=t.closest('.amzlg').dataset.k,h=S.amzHide||(S.amzHide=new Set());h.has(k)?h.delete(k):h.add(k);render()}
   else if(t.closest('.kcat')){S.cat=t.closest('.kcat').dataset.cat;renderSaved()}
   else if(t.classList.contains('sortby')){S.sortBy=t.dataset.o;ls('kt_sort',S.sortBy);renderSaved()}
+  else if(t.classList.contains('obtn')){S.sel=[];S.kid=null;S.data=null;$('#progress').style.display='none';S.other=t.dataset.o;renderSaved();loadOther(t.dataset.o)}
+  else if(t.id==='btnOtherRefresh'){t.textContent='받는 중…';try{const r=await api('/api/other/'+S.other+'/refresh',{});if(!r.ok)alert('갱신 실패: '+r.error)}catch(err){alert(err.message)}loadOther(S.other,true)}
   else if(t.classList.contains('kwbtn'))select(+t.dataset.id);
   else if(t.classList.contains('grpby')){S.groupBy=t.dataset.g;ls('kt_group',S.groupBy);renderSaved()}
   else if(t.classList.contains('tab')){S.tab=t.dataset.tab;render()}
@@ -835,7 +929,7 @@ document.addEventListener('click',async e=>{
   else if(t.id==='btnRefresh'){await api(`/api/keywords/${S.kid}/refresh`,{});lastDone=-1}
   else if(t.id==='btnDel'){if(confirm(`'${S.data.keyword}' 키워드와 수집 대기열을 삭제할까요?`)){await api('/api/keywords/'+S.kid,{method:'DELETE'});S.sel=S.sel.filter(x=>x!==S.kid);S.kid=S.sel[0]||null;S.data=null;$('#progress').style.display='none';render();loadSaved()}}
   else if(t.id==='btnHtml')exportHtml();
-  else if(t.id==='btnSelClear'){S.sel=[];S.kid=null;S.data=null;$('#progress').style.display='none';renderSaved();render()}
+  else if(t.id==='btnSelClear'){S.other=null;S.sel=[];S.kid=null;S.data=null;$('#progress').style.display='none';renderSaved();render()}
 });
 document.addEventListener('input',e=>{if(e.target.id==='kwFilter'){S.kwq=e.target.value;renderSaved()}});
 document.addEventListener('change',async e=>{if(e.target.classList.contains('gsel')){const c=$('#gCat').value,n=$('#gCtr').value;await api(`/api/keywords/${S.kid}/group`,{body:{category:c,country:n}});S.ks=await api('/api/keywords');renderSaved();return}

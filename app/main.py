@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config as C
-from . import autotune, db, seed, tg, variants, worker
+from . import autotune, db, other, seed, tg, variants, worker
 from .db import q, x
 from .sources import arctic, youtube
 
@@ -29,6 +29,8 @@ from .sources import arctic, youtube
 async def lifespan(app):
     db.init()
     seed.load()   # seed/ 폴더의 키워드·틱톡 과거 추이를 채움
+    other.init()   # 기타 지표(스팀 신작·AI 비중): seed 로 첫 값, 이후 12시간마다 자동 갱신
+    other.start()
     if not C.PULLPUSH_ENABLED:
         x("DELETE FROM jobs WHERE kind='global' AND status!='done'")
     # 범위 축소: 유튜브는 YT_WEB_START부터, 레딧 댓글 언급은 최근 COMMENT_MONTHS개월만 — 범위 밖 대기 작업 정리
@@ -529,6 +531,16 @@ def yt_reset(kid: int):
 def refresh(kid: int):
     worker.enqueue_keyword(kid, refresh=True)
     return {"ok": True}
+
+
+@app.get("/api/other/steam")
+def other_steam():
+    return other.steam_data()
+
+
+@app.post("/api/other/steam/refresh")
+def other_steam_refresh():
+    return other.refresh_steam()
 
 
 @app.get("/api/keywords")
