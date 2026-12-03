@@ -551,9 +551,30 @@ function redditTotal(d){
     return chart(id,{...o,title:i?'레딧 · 전용 커뮤니티 댓글 수':`레딧 · 주요 커뮤니티 ${l.length}곳 ${what} 수`,desc:'개/월',series:totalOf('레딧 합계',l)})};
   return mk('rt-p',0,'mentions','글')+mk('rt-c',1,'mentions_c','댓글');
 }
+/* 전용 커뮤니티 글의 IP(작품)별 구성 — 쌓은 막대(비중 100% / 글 수) */
+const IPC={'트랜스포머':'#3b7ddd','마블':'#e5484d','Wheels':'#f5c542','스타워즈':'#30a46c','DC':'#f76b15','에반게리온':'#8e4ec6','울트라맨':'#5ec4e6','하츠네 미쿠':'#e93d82','그 외 IP':'#c8a96a'};
+function ipStack(id,ms,data,pct,cur){
+  const ips=Object.keys(IPC),W=1000,H=300,L=46,R=10,T=10,B=34,bw=(W-L-R)/ms.length;
+  const tot=m=>ips.reduce((a,k)=>a+((data[m]||{})[k]||0),0);
+  const ymax=pct?100:nice(Math.max(1,...ms.map(tot)))[0],step=pct?25:nice(Math.max(1,...ms.map(tot)))[1];
+  let s='';for(let v=0;v<=ymax+1e-9;v+=step){const y=T+(H-T-B)*(1-v/ymax);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#26303a"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="#8b949e">${pct?v+'%':tick(v)}</text>`}
+  ms.forEach((m,i)=>{const t=tot(m);let acc=0;const x=L+i*bw+bw*.12,w=bw*.76;
+    ips.forEach(k=>{const v=(data[m]||{})[k]||0;if(!v||!t)return;const val=pct?v/t*100:v,y0=acc;acc+=val;
+      const y1=T+(H-T-B)*(1-acc/ymax),h=(H-T-B)*(val/ymax);
+      s+=`<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(h,.5)}" fill="${IPC[k]}" opacity="${m===cur?.55:1}"><title>${m} · ${k}: ${v.toLocaleString()}개 (${(v/t*100).toFixed(1)}%)</title></rect>`});
+    if(i%3===0||i===ms.length-1)s+=`<text x="${L+i*bw+bw/2}" y="${H-B+16}" text-anchor="middle" font-size="10" fill="#8b949e">${m.slice(2).replace('-','.')}</text>`});
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${s}</svg>`}
+function ipCharts(d){
+  const ip=d.ip||{};return Object.entries(ip).map(([sub,data])=>{
+    const ms=Object.keys(data).sort(),cur=d.cur_month,lg=`<div class="legend">${Object.entries(IPC).map(([k,c])=>`<span class="lg"><i style="background:${c}"></i>${k}</span>`).join('')}</div>`;
+    const last=ms.filter(m=>m!==cur).pop(),lt=last?data[last]:{},tagged=Object.keys(IPC).reduce((a,k)=>a+(lt[k]||0),0);
+    const top=last?Object.keys(IPC).filter(k=>lt[k]).sort((a,b)=>lt[b]-lt[a]).slice(0,3).map(k=>`${k} ${(lt[k]/tagged*100).toFixed(0)}%`).join(' · '):'';
+    const panel=(t,sub2,body)=>`<section class="panel"><div class="panel-head"><h2>${t}</h2><span class="count">${sub2}</span></div>${lg}${body}<p class="desc small dim">글 제목·본문에 나온 작품(캐릭터 이름 포함)으로 분류 · 한 글에 여러 IP면 각각 셈 · IP가 안 나온 글(${last&&lt._total?((lt._none||0)/lt._total*100).toFixed(0):'–'}%)은 뺌 · 흐린 막대 = 진행 중인 달</p></section>`;
+    return panel(`r/${esc(sub)} · IP별 비중 (월별, 100%)`,last?`${last}: ${top}`:'수집 중',ipStack('ipp-'+sub,ms,data,true,cur))
+      +panel(`r/${esc(sub)} · IP별 글 수 (월별)`,last?`${last}: IP 집계 ${tagged.toLocaleString()}건 / 전체 글 ${(lt._total||0).toLocaleString()}개`:'수집 중',ipStack('ipn-'+sub,ms,data,false,cur))}).join('')}
 function viewReddit(d){   // 전용 커뮤니티가 있으면 '합산' 하나로(범례에서 전용·언급을 골라 볼 수 있음), 없으면 언급 합계만
   const own=Object.keys(d.own).length,ment=Object.keys(d.mentions||{}).length;
-  return (d.global&&d.global.enabled?viewGlobal(d):'')+(own&&ment?redditTotal(d):own?viewOwn(d):mentionCharts(d))}
+  return (d.global&&d.global.enabled?viewGlobal(d):'')+(own&&ment?redditTotal(d):own?viewOwn(d):mentionCharts(d))+ipCharts(d)}
 function viewYT(d){return trendChart(d,'youtube')+viewYoutube(d)}
 function viewTiktok(d){
   const hist=d.tiktok_history||[],src=d.tiktok_src||{},isV=src.unit==='views',co=(src.label||'').replace(/\s*\(.*$/,'');

@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS jobs(
   priority INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS trends_w(keyword_id INTEGER, gprop TEXT, geo TEXT, week TEXT, value REAL, partial INTEGER, updated_at TEXT, PRIMARY KEY(keyword_id,gprop,geo,week));   -- 구글 트렌드 주간(최근 5년, 표기 합)
 CREATE TABLE IF NOT EXISTS krank(keyword_id INTEGER PRIMARY KEY, rank INTEGER);   -- 수집 순서용 키워드 순위(인기·신고가)
+CREATE TABLE IF NOT EXISTS ip_counts(sub TEXT, month TEXT, ip TEXT, n INTEGER, updated_at TEXT, PRIMARY KEY(sub,month,ip));   -- 전용 커뮤니티 글을 IP(작품)별로 센 것(_total=전체 글, _none=IP 없음)
 CREATE INDEX IF NOT EXISTS jobs_pick ON jobs(status, priority, month);
 """
 

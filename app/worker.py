@@ -541,6 +541,63 @@ def do_scan(job):
     _set(job, "done", f"글 {p['n']}개 받아 {len(terms)}개 검색어 셈")
 
 
+def do_ipscan(job):
+    """전용 커뮤니티 한 달 글을 통째로 받아 IP(작품)별로 셈(제목+본문, 한 글에 여러 IP면 각각)."""
+    import json
+    from . import ipmap
+    sub, m = job["sub"], job["month"]
+    a, b = month_bounds(m)
+    ta = int(dt.datetime.fromisoformat(a).replace(tzinfo=dt.timezone.utc).timestamp())
+    tb = int(dt.datetime.fromisoformat(b).replace(tzinfo=dt.timezone.utc).timestamp())
+    key = f"ipscan:{sub.lower()}:{m}"
+    r = q("SELECT value FROM meta WHERE key=?", (key,))
+    p = json.loads(r[0]["value"]) if r else {"after": ta, "ids": [], "cnt": {}, "n": 0}
+    cnt = p["cnt"]
+    while True:
+        try:
+            page = None
+            for i in range(6):
+                try:
+                    page = call(arctic.list_posts, sub, p["after"], tb)
+                    break
+                except arctic.SlowDown:
+                    if i == 5:
+                        raise
+        except arctic.SlowDown as e:
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(p), time.time()))
+            return _set(job, "queued", f"{e} · {p['n']}개 받음, 이어서", time.time() + 300, job["tries"] + 1)
+        seen = set(p["ids"])
+        new = [d for d in page if d["id"] not in seen]
+        for d in new:
+            ips = ipmap.classify(sub, (d.get("title") or "") + "\n" + (d.get("selftext") or ""))
+            for ip in ips or ["_none"]:
+                cnt[ip] = cnt.get(ip, 0) + 1
+        p["n"] += len(new)
+        if len(page) < 100 or not new:
+            break
+        last = page[-1]["created_utc"]
+        p["ids"] = [d["id"] for d in page if d["created_utc"] == last]
+        p["after"] = last
+    cnt["_total"] = p["n"]
+    x("DELETE FROM ip_counts WHERE lower(sub)=lower(?) AND month=?", (sub, m))
+    for ip, n in cnt.items():
+        x("INSERT INTO ip_counts VALUES(?,?,?,?,?)", (sub.lower(), m, ip, n, now_iso()))
+    x("DELETE FROM meta WHERE key=?", (key,))
+    _set(job, "done", f"글 {p['n']}개 IP별로 셈")
+
+
+def ip_enqueue():
+    """IP 사전이 있는 전용 커뮤니티: 안 센 달 + 이번 달·지난 달(다시 셈)."""
+    from . import ipmap
+    ms = [m for m in all_months() if m >= "2024-01"]
+    for sub in ipmap.IPMAP:
+        have = {r["month"] for r in q("SELECT DISTINCT month FROM ip_counts WHERE sub=?", (sub,))}
+        kid = (q("SELECT keyword_id FROM subreddits WHERE lower(name)=? LIMIT 1", (sub,)) or [{"keyword_id": 0}])[0]["keyword_id"]
+        for m in ms:
+            if m not in have or m in ms[-2:]:
+                _add(kid, "ipscan", 1 if m in ms[-2:] else 4, sub=sub, month=m)
+
+
 def _real(ts):
     return sum(1 for t in ts if not isinstance(t, float))   # 봇 댓글(float) 제외
 
@@ -1265,6 +1322,7 @@ def do_pin(job):
 
 HANDLERS["pin"] = do_pin
 HANDLERS["scan"] = do_scan
+HANDLERS["ipscan"] = do_ipscan
 
 
 def do_amz(job):
@@ -1314,7 +1372,7 @@ HANDLERS["amz"] = do_amz
 GROUPS = {
     "reddit": ("mention", "discover"),
     "reddtot": ("totals",),   # 전용 커뮤니티 총계(작은 곳은 직접 세서 오래 걸림) — 따로 돌려 언급 작업에 안 밀리게
-    "reddits": ("scan",),   # 통째 받기(무거움)는 따로 — 검색·총계 작업이 안 밀리게
+    "reddits": ("scan", "ipscan"),   # 통째 받기(무거움)는 따로 — 검색·총계 작업이 안 밀리게
     "redditc": ("mention",),   # 레딧 댓글 언급만(느림) — 글 수집과 따로 돌림
     "youtube": ("yt", "ytc", "ytstats"),
     "etc": ("trends", "tiktok", "global"),
@@ -1380,6 +1438,8 @@ def _next(kinds=None, group=None):
 def describe(j):
     if j["kind"] == "amz":
         return "아마존 검색량(Momentum)"
+    if j["kind"] == "ipscan":
+        return f"r/{j['sub']} {j['month']} 글을 IP별로 세는 중"
     if j["kind"] == "scan":
         return f"r/{j['sub']} {j['month']} 글 통째로 받아 세는 중" + (f" (재시도 {j['tries']}회)" if j["tries"] else "")
     if j["kind"] == "mention":

@@ -167,6 +167,8 @@ async def lifespan(app):
     sched.add_job(refresh_rank, "interval", hours=1)
     sched.add_job(tg_job, "interval", minutes=10)   # 신고가는 잡히자마자 기록·알림
     sched.add_job(worker.refresh_current, "cron", hour="0,6,12,18", minute=40)
+    sched.add_job(worker.ip_enqueue, "cron", hour="3,15", minute=25)   # 전용 커뮤니티 IP별 글 수(이번 달·지난 달 다시)
+    threading.Thread(target=worker.ip_enqueue, daemon=True).start()
     threading.Thread(target=refresh_rank, daemon=True).start()
     threading.Thread(target=tg_job, daemon=True).start()
     threading.Thread(target=worker.refresh_current, daemon=True).start()   # 재시작해도 이번 달 숫자가 오래 묵지 않게
@@ -974,7 +976,12 @@ def build(kid: int):
     for r in q("SELECT tag, day, videos, views FROM tt_snapshots WHERE keyword_id=? ORDER BY day DESC", (kid,)):
         tt.setdefault(r["tag"], []).append({"day": r["day"], "videos": r["videos"], "views": r["views"]})
 
+    ipd = {}
+    for sb in {x_["name"].lower() for x_ in subs if x_["kind"] == "own"}:
+        for r in q("SELECT month, ip, n FROM ip_counts WHERE sub=? ORDER BY month", (sb,)):
+            ipd.setdefault(sb, {}).setdefault(r["month"], {})[r["ip"]] = r["n"]
     return {
+        "ip": ipd,
         "tiktok": [{"tag": t, "rows": rows[:90]} for t, rows in tt.items()],
         "tiktok_history": tt_hist,
         "amz_terms": json.loads((q("SELECT value FROM meta WHERE key=?", (f"amzterms:{kid}",)) or [{"value": "{}"}])[0]["value"]),
