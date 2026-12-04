@@ -641,7 +641,8 @@ function amzChart(d){   // 아마존 미국 검색량(월별 추정, Momentum Co
 // 같이 볼 키워드(구글 검색 관심도를 나란히): 인바디 ↔ GLP-1 비만약
 const PEER_GROUPS=[
   {title:'GLP-1 비만약',names:['inbody','wegovy','zepbound','ozempic','mounjaro','retatrutide']},
-  {title:'PDRN 스킨부스터',names:['rejuran','pdrn']},
+  {title:'PN',names:['rejuran','polynucleotide']},
+  {title:'PDRN',names:['medicube','pdrn']},
   {title:'K뷰티 브랜드',names:['medicube','anua','beauty of joseon','skin1004','cosrx','tirtir']},
   {title:'러닝화',names:['hoka','on running','saucony','brooks running','asics','salomon']},
   {title:'에너지·기능성 음료',names:['celsius','alani nu','monster energy','poppi']},
@@ -650,10 +651,12 @@ const PEER_GROUPS=[
   {title:'시계',names:['casio','seiko','citizen watch']},
   {title:'애슬레저',names:['lululemon','alo yoga','athleta','sweaty betty']},
 ];
-const PEERS={};PEER_GROUPS.forEach(g=>g.names.forEach(n=>{PEERS[n]={title:g.title+' 묶음',names:g.names.filter(x=>x!==n)}}));
+const PEERS={};   // 키워드 → 같이 볼 키워드들(여러 묶음이면 합침, 하위 라인 포함)
+PEER_GROUPS.forEach(g=>g.names.forEach(n=>g.names.forEach(x=>{if(x!==n)(PEERS[n]||(PEERS[n]=[])).includes(x)||PEERS[n].push(x)})));
 // 한 브랜드의 하위 라인(세이코5·프레사지 등)은 따로 두지 않고 부모 키워드 안에서 한 차트로
 const FAMILY={seiko:['seiko 5','seiko presage','grand seiko'],casio:['g-shock']};
 const SUB_OF={};Object.entries(FAMILY).forEach(([p,c])=>c.forEach(n=>SUB_OF[n]=p));
+Object.entries(FAMILY).forEach(([p,c])=>{PEERS[p]=[...c,...(PEERS[p]||[]).filter(x=>!c.includes(x))]});
 function kwDatas(d,names){   // 다른 키워드 자료를 받아 둠(없으면 받고 다시 그림)
   const ids=names.map(n=>((S.ks||[]).find(k=>k.name===n)||{}).id).filter(Boolean),miss=ids.filter(i=>!S.cmpData[i]);
   if(miss.length){const kid=S.kid,fl=S.fetching||(S.fetching=new Set());   // 같은 자료를 겹쳐 받지 않음(카시오 등은 10초+)
@@ -677,10 +680,8 @@ function multiChart(d,names,cid,title,kind){   // kind: gw(구글 주간, 지수
   const foot=kind==='gw'?'검색어마다 보이는 기간 최고 = 100 — 선끼리 높이 비교는 안 되고 흐름만 비교. 범례를 눌러 끄고 켬.':'범례를 눌러 끄고 켬.';
   const o=kind==='rm'||kind==='fm'?{months:ks,cur:null}:{daily:true,months:ks,cur:null};
   return chart(cid,{...o,title,desc:kind==='gw'?'':kind==='yw'?'개/주':'개/월',source:kind==='gw'?'Google Trends':kind==='yw'?'YouTube':kind==='fm'?'Filmot':'arctic-shift',foot,series:ser})}
-function peerChart(d){const p=PEERS[d.keyword];
-  return (FAMILY[d.keyword]?multiChart(d,FAMILY[d.keyword],'fam-gw-'+S.geo,`구글 · 검색 관심도 · ${d.keyword} 라인별 (${GEO[S.geo]}, 주간)`,'gw'):'')
-    +(p?multiChart(d,p.names,'peer-gw-'+S.geo,`구글 · 검색 관심도 · ${p.title} (${GEO[S.geo]}, 주간)`,'gw'):'')}
-function viewGoogle(d){return trendChart(d,'web')+peerChart(d)+(S.geo==='JP'?'':shopChart(d))}
+function peerChart(d){const p=PEERS[d.keyword];return p&&S.geo!=='JP'?multiChart(d,p,'peer-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`,'gw'):''}
+function viewGoogle(d){return (peerChart(d)||trendChart(d,'web'))+(S.geo==='JP'?'':shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},allN=Object.keys(t);if(!allN.length)return '';
   const hid=S.amzHide||(S.amzHide=new Set()),names=allN.filter(k=>!hid.has(k)),cIdx=Object.fromEntries(allN.map((k,j)=>[k,j]));
