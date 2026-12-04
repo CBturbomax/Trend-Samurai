@@ -656,7 +656,8 @@ const FAMILY={seiko:['seiko 5','seiko presage','grand seiko'],casio:['g-shock']}
 const SUB_OF={};Object.entries(FAMILY).forEach(([p,c])=>c.forEach(n=>SUB_OF[n]=p));
 function kwDatas(d,names){   // 다른 키워드 자료를 받아 둠(없으면 받고 다시 그림)
   const ids=names.map(n=>((S.ks||[]).find(k=>k.name===n)||{}).id).filter(Boolean),miss=ids.filter(i=>!S.cmpData[i]);
-  if(miss.length){Promise.all(miss.map(async i=>{S.cmpData[i]=await api('/api/keywords/'+i+'/data')})).then(()=>{if(S.data===d)render()}).catch(()=>{});return null}
+  if(miss.length){const kid=S.kid,fl=S.fetching||(S.fetching=new Set());   // 같은 자료를 겹쳐 받지 않음(카시오 등은 10초+)
+    miss.filter(i=>!fl.has(i)).forEach(i=>{fl.add(i);api('/api/keywords/'+i+'/data').then(r=>{S.cmpData[i]=r}).catch(()=>{}).finally(()=>{fl.delete(i);if(S.kid===kid&&!fl.size)render()})});return null}
   return [d,...ids.map(i=>S.cmpData[i])]}
 function ytWeekPts(x){const dy=(x.youtube||{}).daily||{},W={},Wn={};
   Object.keys(dy).forEach(dd=>{const t=new Date(dd+'T00:00:00Z'),k=new Date(t-((t.getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);W[k]=(W[k]||0)+dy[dd][0];Wn[k]=(Wn[k]||0)+1});
