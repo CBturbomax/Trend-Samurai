@@ -512,8 +512,8 @@ function viewYoutube(d){
   // 업로드 수: 날마다 '이틀 전 하루치'를 끝까지 세서 쌓은 값(yt_daily). 예전 방식(한 달 통째 검색)은 유튜브가 오래된 영상을 숨기고 검색 한도에 걸려 틀려서 안 씀
   const dy=y.daily||{},days=Object.keys(dy).sort(),fm=y.filmot||{},fms=Object.keys(fm).sort();
   const fmChart=fms.length?chart('yt-f',{daily:true,months:fms,cur:null,source:'Filmot (유튜브 영상 기록 보관 사이트)',title:'유튜브 · 월별 업로드 영상 수',desc:'개/월 · 제목에 키워드가 든 영상',
-    foot:`Filmot(유튜브 영상 기록 보관 사이트) 기준 · 제목에 키워드가 든 영상만 셈.${fms.some(m=>fm[m][1])?' 일부 달은 추정치.':''} ${fms.includes('2026-09')?' 점선 = 2026-09 (Filmot이 9/10~24에 영상을 거의 못 모아 실제보다 작음).':''} 최근 2~3주는 아래 주간 차트로 봄.`,
-    series:[{name:'업로드 영상 수',color:PAL[0],pts:Object.fromEntries(fms.map(m=>[m,fm[m][0]])),dim:{'2026-09':1}}]}):'';
+    foot:`Filmot(유튜브 영상 기록 보관 사이트) 기준 · 제목에 다음 검색어가 든 영상만 셈: ${d.keyword==='citizen watch'?'citizen + watch (두 단어 모두)':(d.variants||[]).join(', ')}. ${fms.includes('2026-09')?' 2026-09는 Filmot이 9/10~24 영상을 거의 못 모아서 8·10월 평균으로 채움.':''} 최근 2~3주는 아래 주간 차트로 봄.`,
+    series:[{name:'업로드 영상 수',color:PAL[0],pts:Object.fromEntries(fms.map(m=>[m,fm[m][0]]))}]}):'';
   if(!days.length)return fmChart+ '<div class="box dim">유튜브 업로드 수 · 하루 단위로 세는 중(키워드마다 하루 몇 분)</div>'+ytTables();
   const wk=dd=>{const t=new Date(dd+'T00:00:00Z'),w=(t.getUTCDay()+6)%7;return new Date(t-w*864e5).toISOString().slice(0,10)};
   const W={},Wn={},M={},Mn={};days.forEach(dd=>{const k=wk(dd),m=dd.slice(0,7);W[k]=(W[k]||0)+dy[dd][0];Wn[k]=(Wn[k]||0)+1;M[m]=(M[m]||0)+dy[dd][0];Mn[m]=(Mn[m]||0)+1});
