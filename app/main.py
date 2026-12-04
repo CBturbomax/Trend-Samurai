@@ -363,8 +363,8 @@ def yt_filmot(body: FilmotIn):
 @app.post("/api/yt_now")
 def yt_now(kid: int):
     """그 키워드의 대기 중인 유튜브 작업을 맨 앞으로."""
-    x("UPDATE jobs SET priority=-5 WHERE keyword_id=? AND kind='yt' AND status='queued'", (kid,))
-    return {"ok": True, "jobs": q("SELECT COUNT(*) n FROM jobs WHERE keyword_id=? AND kind='yt' AND status='queued'", (kid,))[0]["n"]}
+    x("UPDATE jobs SET priority=-5 WHERE keyword_id=? AND kind IN ('yt','ytday') AND status='queued'", (kid,))
+    return {"ok": True, "jobs": q("SELECT COUNT(*) n FROM jobs WHERE keyword_id=? AND kind IN ('yt','ytday') AND status='queued'", (kid,))[0]["n"]}
 
 
 @app.post("/api/yt_old_redo")
