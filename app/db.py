@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS trends_w(keyword_id INTEGER, gprop TEXT, geo TEXT, we
 CREATE TABLE IF NOT EXISTS krank(keyword_id INTEGER PRIMARY KEY, rank INTEGER);   -- 수집 순서용 키워드 순위(인기·신고가)
 CREATE TABLE IF NOT EXISTS ip_counts(sub TEXT, month TEXT, ip TEXT, n INTEGER, updated_at TEXT, PRIMARY KEY(sub,month,ip));   -- 전용 커뮤니티 글을 IP(작품)별로 센 것(_total=전체 글, _none=IP 없음)
 CREATE TABLE IF NOT EXISTS yt_daily(keyword_id INTEGER, day TEXT, n INTEGER, pages INTEGER, age INTEGER, updated_at TEXT, PRIMARY KEY(keyword_id,day));   -- 유튜브 하루 업로드 수(그 날짜 하루만 검색해 끝까지 셈, age=센 날까지 지난 일수)
+CREATE TABLE IF NOT EXISTS yt_filmot(keyword_id INTEGER, month TEXT, n INTEGER, est INTEGER, updated_at TEXT, PRIMARY KEY(keyword_id,month));   -- Filmot(유튜브 영상 기록 보관 사이트)에서 센 월별 업로드 수(제목 기준, est=1이면 표본 날짜로 추정)
 CREATE INDEX IF NOT EXISTS jobs_pick ON jobs(status, priority, month);
 """
 

@@ -347,6 +347,19 @@ def yt_drop_old():
     return {"ok": True, "dropped": n}
 
 
+class FilmotIn(BaseModel):
+    kid: int
+    data: dict   # {"2025-01": [n, est]}
+
+
+@app.post("/api/yt_filmot")
+def yt_filmot(body: FilmotIn):
+    """Filmot에서 센 과거 월별 업로드 수 넣기(유튜브 검색은 오래된 영상을 숨겨 과거 달을 못 셈)."""
+    for m, (n, est) in body.data.items():
+        x("INSERT OR REPLACE INTO yt_filmot VALUES(?,?,?,?,?)", (body.kid, m, int(n), int(est), worker.now_iso()))
+    return {"ok": True, "n": len(body.data)}
+
+
 @app.post("/api/yt_now")
 def yt_now(kid: int):
     """그 키워드의 대기 중인 유튜브 작업을 맨 앞으로."""
@@ -971,6 +984,7 @@ def build(kid: int):
     yt["snapshots"] = [dict(r) for r in q(
         "SELECT day, videos, views, comments FROM yt_snapshots WHERE keyword_id=? ORDER BY day DESC LIMIT 60", (kid,))]
     yt["total"] = q("SELECT COUNT(*) n FROM yt_videos WHERE keyword_id=?", (kid,))[0]["n"]
+    yt["filmot"] = {r["month"]: [r["n"], r["est"]] for r in q("SELECT month, n, est FROM yt_filmot WHERE keyword_id=? ORDER BY month", (kid,))}
     yt["daily"] = {r["day"]: [r["n"], r["age"]] for r in q("SELECT day, n, age FROM yt_daily WHERE keyword_id=? ORDER BY day", (kid,))}
 
     tt_hist = [{"week": r["week"], "value": r["value"]} for r in q(
