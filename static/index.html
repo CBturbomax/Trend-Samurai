@@ -745,14 +745,14 @@ function viewCompare(){
   const mk=f=>ds.map(d=>({name:d.keyword,color:kcol(d.id),pts:f(d)}));
   if(S.tab==='reddit')return chart('cmp-rp',{...o,title:'레딧 · 키워드 관련 글 수',desc:'개/월',source:'arctic-shift',series:mk(d=>redditPts(d,0))})
     +chart('cmp-rc',{...o,title:'레딧 · 키워드 관련 댓글 수',desc:'개/월',source:'arctic-shift',series:mk(d=>redditPts(d,1))});
-  if(S.tab==='yt')return chart('cmp-yn',{...o,title:'유튜브 · 월별 업로드 영상 수',desc:'개/월',source:'YouTube',series:mk(d=>ytSeries(d,0,'',PAL[0]).pts)})
+  if(S.tab==='yt')return chart('cmp-gy',{...o,index:true,title:`유튜브 검색 관심도 (${GEO[S.geo==='JP'?'WW':S.geo]})`,desc:'',source:'Google Trends',series:mk(d=>{const t=trendMain(d,'youtube',S.geo==='JP'?'WW':S.geo);return t?t.pts:{}})})
+    +chart('cmp-yn',{...o,title:'유튜브 · 월별 업로드 영상 수',desc:'개/월',source:'YouTube',series:mk(d=>ytSeries(d,0,'',PAL[0]).pts)})
     +chart('cmp-yv',{...o,title:'유튜브 · 조회수 합 (올라온 달 기준)',desc:'회',source:'YouTube',series:mk(d=>ytSeries(d,1,'',PAL[0]).pts)});
   if(S.tab==='google'&&S.geo==='JP'){const mkj=gp=>{const ser=ds.map(d=>{const w=jpW(d,gp);return w&&{name:`${d.keyword} · ${jaName(d)}`,color:kcol(d.id),pts:Object.fromEntries(Object.entries(w.points).map(([k,v])=>[k,v[0]]))}}).filter(Boolean);
       const weeks=[...new Set(ser.flatMap(x=>Object.keys(x.pts)))].sort();return ser.length?chart('cmp-jp-'+gp,{daily:true,months:weeks,cur:null,title:`${GP[gp]} · 검색 관심도 (일본, 주간)`,desc:'',source:'',foot:'',series:ser}):''};
     return (mkj('web')+mkj('youtube'))||'<div class="box dim">일본 검색 자료 없음</div>';}
   if(S.tab==='google'){const g=(gp)=>mk(d=>{const s=trendMain(d,gp,S.geo);return s?s.pts:{}});
-    return chart('cmp-gw',{...o,index:true,title:`구글 · 검색 관심도 (${GEO[S.geo]})`,desc:'',source:'Google Trends',series:g('web')})
-     +chart('cmp-gy',{...o,index:true,title:`유튜브 검색 관심도 (${GEO[S.geo]})`,desc:'',source:'Google Trends',series:g('youtube')});}
+    return chart('cmp-gw',{...o,index:true,title:`구글 · 검색 관심도 (${GEO[S.geo]})`,desc:'',source:'Google Trends',series:g('web')});}
   if(S.tab==='tiktok'){const weeks=[...new Set(ds.flatMap(d=>(d.tiktok_history||[]).map(r=>r.week)))].sort();
     const ser=ds.filter(d=>(d.tiktok_history||[]).length).map(d=>{const h=d.tiktok_history,mx=Math.max(...h.map(r=>r.value))||1;return{name:d.keyword,color:kcol(d.id),pts:Object.fromEntries(h.map(r=>[r.week,Math.round(r.value/mx*1000)/10]))}});
     return ser.length?chart('cmp-tt',{daily:true,months:weeks,cur:null,title:'틱톡 · 주간 추이',desc:'',source:'TickerTrends',foot:'',series:ser}):'<div class="box dim">틱톡 자료 없음</div>';}
