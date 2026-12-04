@@ -642,8 +642,13 @@ const PEERS={inbody:{title:'GLP-1 비만약과 비교',names:['wegovy','zepbound
 function peerChart(d){const p=PEERS[d.keyword];if(!p||S.geo==='JP')return '';
   const ids=p.names.map(n=>((S.ks||[]).find(k=>k.name===n)||{}).id).filter(Boolean),miss=ids.filter(i=>!S.cmpData[i]);
   if(miss.length){Promise.all(miss.map(async i=>{S.cmpData[i]=await api('/api/keywords/'+i+'/data')})).then(()=>{if(S.data===d)render()}).catch(()=>{});return '<div class="box dim">비교 키워드 불러오는 중</div>'}
-  const ds=[d,...ids.map(i=>S.cmpData[i])],ser=ds.map(x=>{const s=trendMain(x,'web',S.geo);return{name:x.keyword,color:kcol(x.id),pts:s?s.pts:{}}});
-  return chart('peer-gw',{months:d.months,cur:d.cur_month,index:true,title:`구글 · 검색 관심도 · ${p.title} (${GEO[S.geo]})`,desc:'',source:'Google Trends',foot:'키워드마다 최고점=100으로 맞춰 흐름만 비교.',series:ser})}
+  const ds=[d,...ids.map(i=>S.cmpData[i])],ws=ds.map(x=>((x.trends_w||[]).find(t=>t.gprop==='web'&&t.geo===S.geo)||{}).points||{});
+  let weeks=[...new Set(ws.flatMap(w=>Object.keys(w)))].sort();const n=S.range==='1y'?53:S.range==='3y'?157:weeks.length;weeks=weeks.slice(-n);
+  if(!weeks.length)return '';
+  const ser=ds.map((x,i)=>{const v=weeks.map(k=>ws[i][k]?ws[i][k][0]:null),mx=Math.max(1,...v.filter(y=>y!=null));   // 보이는 기간 안 최고 = 100
+    return{name:x.keyword,color:i?PAL[i%PAL.length]:PAL[0],bold:!i,pts:Object.fromEntries(weeks.map((k,j)=>[k,v[j]==null?null:Math.round(v[j]/mx*100)]).filter(e=>e[1]!=null))}});
+  return chart('peer-gw-'+S.geo,{daily:true,months:weeks,cur:null,title:`구글 · 검색 관심도 · ${p.title} (${GEO[S.geo]}, 주간)`,desc:'',source:'Google Trends',
+    foot:'검색어마다 보이는 기간 최고 = 100 — 선끼리 높이 비교는 안 되고 흐름만 비교. 범례를 눌러 끄고 켬.',series:ser})}
 function viewGoogle(d){return trendChart(d,'web')+peerChart(d)+(S.geo==='JP'?'':shopChart(d))}
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},allN=Object.keys(t);if(!allN.length)return '';
