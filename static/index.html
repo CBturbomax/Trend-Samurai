@@ -511,8 +511,8 @@ function viewYoutube(d){
   const link=v=>`<a href="https://www.youtube.com/watch?v=${esc(v.video_id)}" target="_blank" rel="noopener">${esc(v.title.length>58?v.title.slice(0,57)+'…':v.title)}</a>`;
   // 업로드 수: 날마다 '이틀 전 하루치'를 끝까지 세서 쌓은 값(yt_daily). 예전 방식(한 달 통째 검색)은 유튜브가 오래된 영상을 숨기고 검색 한도에 걸려 틀려서 안 씀
   const dy=y.daily||{},days=Object.keys(dy).sort(),fm=y.filmot||{},fms=Object.keys(fm).sort();
-  const fmChart=fms.length?chart('yt-f',{daily:true,months:fms,cur:null,source:'Filmot (유튜브 영상 기록 보관 사이트)',title:'유튜브 · 월별 업로드 영상 수 (과거 기록)',desc:'개/월 · 제목에 키워드가 든 영상',
-    foot:`유튜브 검색은 두세 달 지난 영상을 대부분 숨겨서, 과거 달은 2018년부터 영상 기록을 쌓아 온 Filmot에서 셈(작은 채널 일부는 빠질 수 있으나 달마다 같은 기준). 제목만 봐서 아래 '직접 센 값'(제목·설명·채널명)보다 조금 작음.${fms.some(m=>fm[m][1])?' 영상이 많은 키워드는 달마다 4일을 끝까지 세어 한 달로 늘린 추정치.':''} 최근 2~3주는 Filmot에 아직 안 들어와서 아래 직접 센 값으로 봄.`,
+  const fmChart=fms.length?chart('yt-f',{daily:true,months:fms,cur:null,source:'Filmot (유튜브 영상 기록 보관 사이트)',title:'유튜브 · 월별 업로드 영상 수',desc:'개/월 · 제목에 키워드가 든 영상',
+    foot:`Filmot(유튜브 영상 기록 보관 사이트) 기준 · 제목에 키워드가 든 영상만 셈.${fms.some(m=>fm[m][1])?' 일부 달은 추정치.':''} 최근 2~3주는 아래 주간 차트로 봄.`,
     series:[{name:'업로드 영상 수',color:PAL[0],pts:Object.fromEntries(fms.map(m=>[m,fm[m][0]]))}]}):'';
   if(!days.length)return fmChart+ '<div class="box dim">유튜브 업로드 수 · 하루 단위로 세는 중(키워드마다 하루 몇 분)</div>'+ytTables();
   const wk=dd=>{const t=new Date(dd+'T00:00:00Z'),w=(t.getUTCDay()+6)%7;return new Date(t-w*864e5).toISOString().slice(0,10)};
