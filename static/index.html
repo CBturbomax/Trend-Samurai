@@ -441,7 +441,7 @@ function trendChart(d,gprop){
     let weeks=Object.keys(w.points).sort();const n=S.range==='1y'?53:S.range==='3y'?157:weeks.length;weeks=weeks.slice(-n);
     const cur=weeks.find(k=>w.points[k][1])||null;
     return chart(`trendw-${gprop}-${S.geo}`,{daily:true,months:weeks,cur,title:S.geo==='JP'?`${GP[gprop]} · 검색 관심도 (일본 · 「${esc(jaName(d))}」, 주간)`:`${GP[gprop]} · 검색 관심도 (${GEO[S.geo]}, 주간)`,desc:'',
-      series:[{name:'검색 관심도',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:''});
+      series:[{name:'검색 관심도',color:PAL[0],pts:S.geo==='JP'?Object.fromEntries(weeks.map(k=>[k,w.points[k][0]])):spikeNorm(Object.fromEntries(weeks.map(k=>[k,w.points[k][0]])))}],source:'',foot:S.geo==='JP'?'':'2026년 3~6월 급등은 구글 쪽 일괄 현상이라 축 기준에서 빼고 100에서 자름.'});
   }
   return chart(`trend-${gprop}-${S.geo}`,{months:d.months,cur:d.cur_month,index:true,title:`${GP[gprop]} · 검색 관심도 (${GEO[S.geo]})`,
     desc:'',
@@ -665,6 +665,9 @@ function kwDatas(d,names){   // 다른 키워드 자료를 받아 둠(없으면 
 function ytWeekPts(x){const dy=(x.youtube||{}).daily||{},W={},Wn={};
   Object.keys(dy).forEach(dd=>{const t=new Date(dd+'T00:00:00Z'),k=new Date(t-((t.getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);W[k]=(W[k]||0)+dy[dd][0];Wn[k]=(Wn[k]||0)+1});
   return Object.fromEntries(Object.keys(W).filter(k=>Wn[k]===7).map(k=>[k,W[k]]))}
+const SPIKE=['2026-03-15','2026-06-21'];   // 2026년 3~6월: 상관없는 키워드 수십 개가 같이 2~9배 튐(구글 쪽 일괄 현상) → 축 기준에서 빼고 100에서 자름
+function spikeNorm(pts){const out=Object.entries(pts).filter(([k])=>k<SPIKE[0]||k>SPIKE[1]).map(([,v])=>v);const mx=Math.max(1,...(out.length?out:Object.values(pts)));
+  return Object.fromEntries(Object.entries(pts).map(([k,v])=>[k,Math.min(100,Math.round(v/mx*100))]))}
 function multiChart(d,names,cid,title,kind){   // kind: gw(구글 주간, 지수) · yw(유튜브 주간 업로드) · rm(레딧 월별 글)
   if(S.geo==='JP'&&kind==='gw')return '';
   const ds=kwDatas(d,names);if(!ds)return '<div class="box dim">같이 볼 키워드 불러오는 중</div>';
@@ -675,9 +678,9 @@ function multiChart(d,names,cid,title,kind){   // kind: gw(구글 주간, 지수
   else{const n=S.range==='1y'?53:S.range==='3y'?157:ks.length;ks=ks.slice(-n)}
   if(ks.length<2)return '';
   const ser=ds.map((x,i)=>{let pts=Object.fromEntries(ks.filter(k=>raw[i][k]!=null).map(k=>[k,raw[i][k]]));
-    if(kind==='gw'){const mx=Math.max(1,...Object.values(pts));pts=Object.fromEntries(Object.entries(pts).map(([k,v])=>[k,Math.round(v/mx*100)]))}   // 보이는 기간 최고 = 100
+    if(kind==='gw')pts=spikeNorm(pts);   // 보이는 기간 최고 = 100 (2026년 봄 일괄 급등 구간은 빼고)
     return{name:x.keyword,color:PAL[i%PAL.length],bold:!i,pts}});
-  const foot=kind==='gw'?'검색어마다 보이는 기간 최고 = 100 — 선끼리 높이 비교는 안 되고 흐름만 비교. 범례를 눌러 끄고 켬.':'범례를 눌러 끄고 켬.';
+  const foot=kind==='gw'?'검색어마다 보이는 기간 최고 = 100 (2026년 3~6월 급등은 구글 쪽 일괄 현상이라 빼고, 100에서 자름) — 선끼리 높이 비교는 안 되고 흐름만 비교. 범례를 눌러 끄고 켬.':'범례를 눌러 끄고 켬.';
   const o=kind==='rm'||kind==='fm'?{months:ks,cur:null}:{daily:true,months:ks,cur:null};
   return chart(cid,{...o,title,desc:kind==='gw'?'':kind==='yw'?'개/주':'개/월',source:kind==='gw'?'Google Trends':kind==='yw'?'YouTube':kind==='fm'?'Filmot':'arctic-shift',foot,series:ser})}
 function peerChart(d){const p=PEERS[d.keyword];return p&&S.geo!=='JP'?multiChart(d,p,'peer-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`,'gw'):''}
