@@ -665,7 +665,7 @@ function kwDatas(d,names){   // 다른 키워드 자료를 받아 둠(없으면 
 function ytWeekPts(x){const dy=(x.youtube||{}).daily||{},W={},Wn={};
   Object.keys(dy).forEach(dd=>{const t=new Date(dd+'T00:00:00Z'),k=new Date(t-((t.getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);W[k]=(W[k]||0)+dy[dd][0];Wn[k]=(Wn[k]||0)+1});
   return Object.fromEntries(Object.keys(W).filter(k=>Wn[k]===7).map(k=>[k,W[k]]))}
-const SPIKE=['2026-03-15','2026-06-21'];   // 2026년 3~6월: 상관없는 키워드 수십 개가 같이 2~9배 튐(구글 쪽 일괄 현상) → 축 기준에서 빼고 100에서 자름
+const SPIKE=['2026-03-15','2026-07-05'];   // 2026년 3~6월: 상관없는 키워드 수십 개가 같이 2~9배 튐(구글 쪽 일괄 현상) → 축 기준에서 빼고 100에서 자름
 function spikeNorm(pts){const out=Object.entries(pts).filter(([k])=>k<SPIKE[0]||k>SPIKE[1]).map(([,v])=>v);const mx=Math.max(1,...(out.length?out:Object.values(pts)));
   return Object.fromEntries(Object.entries(pts).map(([k,v])=>[k,Math.min(100,Math.round(v/mx*100))]))}
 function multiChart(d,names,cid,title,kind){   // kind: gw(구글 주간, 지수) · yw(유튜브 주간 업로드) · rm(레딧 월별 글)
