@@ -909,8 +909,10 @@ async function pollStatus(){
       <span class="pchip">${ICO.tiktok}틱톡 ${(d.tiktok_history||[]).length>1?(d.tiktok_src||{}).unit==='views'?st(true,'완료'):'<span class="pst none">참고만</span>':'<span class="pst none">자료 없음</span>'}</span></div>`;
     if(lastDone===-2)lastDone=done;   // 방금 불러왔으면 다시 받지 않음
     if(done!==lastDone&&Date.now()-lastLoad>60000){lastDone=done;lastLoad=Date.now();await loadData(false)}   // 수집 중엔 1분에 한 번만 새로 그림
+    S.busy=left>0;
   }catch(e){}}
-  setTimeout(pollStatus,3000);
+  // 창이 안 보이면 30초, 받을 게 없으면 15초, 수집 중일 때만 3초(12/05 — 열어 둔 탭이 3초마다 서버를 두드려 CPU 를 상시 썼다)
+  setTimeout(pollStatus,document.hidden?30000:S.busy===false?15000:3000);
 }
 async function loadData(force=true){
   if(!S.kid)return;S.data=await api('/api/keywords/'+S.kid+'/data');S.cmpData[S.kid]=S.data;
