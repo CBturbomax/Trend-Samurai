@@ -92,21 +92,9 @@ def _n(v):
 
 
 def caption(k, ms, hi, rest, head=""):
-    """글: 어느 키워드의 어느 채널이 언제, 얼마로 신고가인지 한눈에."""
+    """글은 짧게: 키워드 + 신고가 난 채널과 시점만(판단은 차트로)."""
     from . import tgchart
-    info = {h[0]: h for h in hi}
-    lines = [head] if head else []
-    lines.append(f"🔺 <b>{k}</b> — 신고가 {len(ms)}개 채널")
-    for m, a in ms:
-        h = info.get(m)
-        v = h[2].get(a) if h else None
-        pv = f" ← 전고점 {_n(h[3])}" if h and h[3] is not None else ""
-        tail = (f" {_n(v)}개{pv}" if m == "레딧 글 수" else f" {_n(v)}{pv}") if v is not None else ""
-        lines.append(f"• <b>{m}</b> — {tgchart.when(m, a)}{'' if len(a) == 7 or a.endswith('-01') and m in ('레딧 글 수', '틱톡 조회수', '아마존 검색') else ' 주'}, {WIN.get(m, '최고')} 경신\n   {UNIT.get(m, '값')}{tail}" if tail else f"• <b>{m}</b> — {tgchart.when(m, a)}, {WIN.get(m, '최고')} 경신")
-    if rest:
-        lines.append("")
-        lines.append("사진 1: 신고가 차트 · 사진 2: 나머지 채널(" + "·".join(m.split()[0] for m, _ in rest) + ") 추이")
-    return "\n".join(lines)
+    return "\n".join(([head] if head else []) + [f"🔺 <b>{k}</b>"] + [f"{m} · {tgchart.when(m, a)}" for m, a in ms])
 
 
 def send(items, charts_fn=None, head=""):
