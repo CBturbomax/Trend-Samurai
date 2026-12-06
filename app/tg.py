@@ -109,7 +109,7 @@ def _terms(kid, k):
 def caption(kid, k, ms, head=""):
     """<신고가 알림> / 키워드(표기들) / 채널 · 시점 — 판단은 차트로."""
     from . import tgchart
-    return "\n".join(([head] if head else []) + ["&lt;신고가 알림&gt;", "", f"🔑 키워드 : <b>{' / '.join(_terms(kid, k))}</b>"]
+    return "\n".join(([head] if head else []) + ["<b>&lt;신고가 알림&gt;</b>", "", f"🔑 <b><u>키워드 : {' / '.join(_terms(kid, k))}</u></b>", "", "신고가"]
                      + [f"{EMO.get(m, '🔺')} {m} / {tgchart.when(m, a)}" for m, a in ms])
 
 
