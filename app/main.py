@@ -388,7 +388,7 @@ def title_months(kid, daily, filmot):
             continue
         n = cnt.get(m, 0)
         v = n if have >= nd else n / have * nd
-        out[m] = [round(v * (ratio or 1)), int(have < nd), have, round(ratio, 2) if ratio else None]
+        out[m] = [round(v), int(have < nd), have, None]   # 보정 비율은 안 곱함: 지난 날을 뒤늦게 세면 유튜브가 옛 영상을 숨겨 비율이 2~50배로 부풀었음(12/06 실측)
     return out
 
 
