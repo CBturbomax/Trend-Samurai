@@ -36,9 +36,15 @@ def chats():
     ids |= {int(c) for c in env.split(",") if c.strip().lstrip("-").isdigit()}
     try:
         off = int(_meta("tg_off") or 0)
-        for it in _call("getUpdates", offset=off + 1, timeout=0).get("result", []):
+        for it in _call("getUpdates", offset=off + 1, timeout=0, allowed_updates=["message", "channel_post", "my_chat_member"]).get("result", []):
             off = max(off, it["update_id"])
-            c = ((it.get("message") or {}).get("chat") or {}).get("id")
+            mc = it.get("my_chat_member") or {}
+            if mc and (mc.get("new_chat_member") or {}).get("status") in ("left", "kicked"):   # 채널·그룹에서 봇을 빼면 등록도 뺌
+                ids.discard(mc["chat"]["id"])
+                continue
+            ok_admin = (mc.get("new_chat_member") or {}).get("status") in ("administrator", "member")
+            src = it.get("message") or it.get("channel_post") or (mc if ok_admin else {})
+            c = (src.get("chat") or {}).get("id")   # 1:1 대화, 그룹, 채널(봇을 관리자로 넣으면 등록)
             if c and c not in ids:
                 ids.add(c)
                 _call("sendMessage", chat_id=c, text="트렌드 사무라이 신고가 알림을 이 채팅으로 보내드릴게요.")
