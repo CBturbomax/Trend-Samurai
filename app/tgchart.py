@@ -121,7 +121,7 @@ def svg_others(keyword, items):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" font-family="NanumGothic, Noto Sans CJK KR, sans-serif">'
             f'<rect width="{W}" height="{h}" fill="#0f1419"/>'
             f'<text x="24" y="38" fill="#ffffff" font-size="22" font-weight="800">{html.escape(keyword)} · 다른 채널 현황</text>'
-            f'<text x="{W - 24}" y="38" fill="#7d8996" font-size="13" text-anchor="end">최근 2년 · 고점 대비 = 지금 / 2년 최고</text>'
+            f'<text x="{W - 24}" y="38" fill="#7d8996" font-size="13" text-anchor="end">고점 대비 = 지금 ÷ 차트 기간 최고</text>'
             f'{body}</svg>')
 
 
