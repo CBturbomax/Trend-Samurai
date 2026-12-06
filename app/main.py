@@ -1079,7 +1079,7 @@ def build(kid: int):
 _ALERT = {"t": 0.0, "v": None}
 
 
-def _highs(name, pts, cur, min_n=12, tie_ok=False):
+def _highs(name, pts, cur, min_n=12, tie_ok=False, full=None):
     """pts: {기간: 값}. 마지막 완료 기간 값이 이전 최고를 넘으면 신고가, 최고의 95% 이상이면 근접."""
     ks = sorted(k for k, v in pts.items() if v is not None and k != cur)
     if len(ks) < min_n:
@@ -1090,11 +1090,11 @@ def _highs(name, pts, cur, min_n=12, tie_ok=False):
     if top <= 0 or v <= 0:
         return None
     if tie_ok and v == prev:   # 검색 관심도(지수): 이전 최고와 같으면 '최고 타이'도 신고가로(예: 92 → 92)
-        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100, "series": {k: pts[k] for k in ks}}
+        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100, "series": full or {k: pts[k] for k in ks}, "prev": prev}
     if sum(1 for k in ks if pts[k] == top) >= 2:   # 최고값이 여러 달 같음 = 수집 한도에 걸린 값(진짜 신고가 아님)
         return None
     if v > prev:
-        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100, "series": {k: pts[k] for k in ks}}
+        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100, "series": full or {k: pts[k] for k in ks}, "prev": prev}
     if v >= 0.95 * top:
         return {"metric": name, "kind": "near", "at": last, "value": v, "pct": round(v / top * 100)}
     return None
@@ -1111,12 +1111,12 @@ def keyword_alerts(d):
             for pts in (w, tw.get((gp, "JP")) or (tw.get(("web", "JA")) if gp == "web" else None)):
                 if pts:
                     done = {k: v[0] for k, v in sorted(pts.items()) if not v[1]}
-                    cands.append(_highs(label, {k: done[k] for k in sorted(done)[-104:]}, None, 26, True))
+                    cands.append(_highs(label, {k: done[k] for k in sorted(done)[-104:]}, None, 26, True, done))   # 차트는 5년 전부
             cands = [c for c in cands if c]
             if cands:
                 out.append(max(cands, key=lambda c: (c["kind"] == "high", c["pct"])))
             continue
-        s = {}
+        s = {}   # (월별 대체 경로)
         for t in d["trends"]:
             if t["gprop"] == gp and t["geo"] == "WW":
                 for m, (v, _p) in t["points"].items():
@@ -1329,15 +1329,17 @@ def tg_state():
 
 def high_charts(kid, metrics):
     """텔레그램 차트용: 그 키워드의 신고가 지표들 [(지표, 시점, {기간: 값})]."""
-    return [(a["metric"], a["at"], a["series"]) for a in keyword_alerts(build(kid))
+    return [(a["metric"], a["at"], a["series"], a.get("prev")) for a in keyword_alerts(build(kid))
             if a["kind"] == "high" and a["metric"] in metrics and a.get("series")]
 
 
 @app.post("/api/tg_test_highs")
 def tg_test_highs(limit: int = 100):
     """시험: 지금 떠 있는 신고가 전부를 (본 것 표시는 안 하고) 차트와 함께 보냄."""
-    items = [(r["id"], r["keyword"], a["metric"], a["at"]) for r in alerts() for a in r["alerts"] if a["kind"] == "high"][:limit]
-    threading.Thread(target=tg.send, args=(items, high_charts, "🧪 [시험] 지금 신고가"), daemon=True).start()
+    log = [dict(r) for r in q("SELECT keyword_id, keyword, metric, at, seen_at FROM high_log WHERE est=0 ORDER BY seen_at DESC")]
+    day = log[0]["seen_at"][:10] if log else ""
+    items = [(r["keyword_id"], r["keyword"], r["metric"], r["at"]) for r in log if r["seen_at"][:10] == day][:limit]   # 사이트 '신고가 기록'의 가장 최근 날짜 묶음
+    threading.Thread(target=tg.send, args=(items, high_charts, f"🧪 [시험] {day[5:].replace('-', '/')} 신고가"), daemon=True).start()
     return {"ok": True, "items": len(items)}
 
 
@@ -1346,7 +1348,7 @@ def tg_chart_preview(kid: int):
     """차트 그림 미리보기(PNG)."""
     from . import tgchart
     d = build(kid)
-    it = [(a["metric"], a["at"], a["series"]) for a in keyword_alerts(d) if a["kind"] == "high" and a.get("series")]
+    it = [(a["metric"], a["at"], a["series"], a.get("prev")) for a in keyword_alerts(d) if a["kind"] == "high" and a.get("series")]
     if not it:
         raise HTTPException(404, "신고가 없음")
     return Response(tgchart.render([(d["keyword"], it)])[0], media_type="image/png")

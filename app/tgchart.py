@@ -3,22 +3,37 @@ SVG 로 그린 뒤 서버에 있는 Chromium 으로 찍는다(틱톡 수집과 �
 import html
 import os
 
-W, PH = 760, 250   # 그림 폭, 차트 한 칸 높이
+ICO = {'amz': '<circle cx="10" cy="10" r="10" fill="#FF9900"/><path d="M5 12.5c3 2 7 2 10 0" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round"/><path d="M13.6 11.6l1.6.8-.6 1.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round"/>', 'reddit': '<circle cx="10" cy="10" r="10" fill="#FF4500"/><ellipse cx="10" cy="11.5" rx="6" ry="4.2" fill="#fff"/><circle cx="7.7" cy="11" r="1" fill="#FF4500"/><circle cx="12.3" cy="11" r="1" fill="#FF4500"/><circle cx="13.6" cy="4.6" r="1.3" fill="#fff"/><path d="M10 7.3 11 4.2 13.6 4.6" stroke="#fff" stroke-width=".9" fill="none"/>', 'yt': '<rect x="0" y="3.5" width="20" height="13" rx="4" fill="#FF0000"/><path d="M8 7v6l5.2-3z" fill="#fff"/>', 'google': '<circle cx="10" cy="10" r="10" fill="#fff"/><path d="M10 4.2a5.8 5.8 0 1 0 5.6 7.1H10V8.9h8" fill="none" stroke="#4285F4" stroke-width="2.6"/><path d="M4.6 7.6A5.8 5.8 0 0 1 14 5.6" fill="none" stroke="#EA4335" stroke-width="2.6"/><path d="M4.4 12.3a5.8 5.8 0 0 0 1.6 2.3" fill="none" stroke="#FBBC05" stroke-width="2.6"/><path d="M6 14.6a5.8 5.8 0 0 0 8 .6" fill="none" stroke="#34A853" stroke-width="2.6"/>', 'pin': '<circle cx="10" cy="10" r="10" fill="#E60023"/><path d="M10.4 3.6c-3.7 0-5.6 2.6-5.6 4.8 0 1.3.5 2.5 1.6 2.9.2.1.3 0 .4-.2l.2-.7c0-.2 0-.3-.1-.4-.3-.4-.5-.9-.5-1.6 0-2.1 1.6-3.9 4.1-3.9 2.2 0 3.5 1.4 3.5 3.2 0 2.4-1.1 4.4-2.6 4.4-.9 0-1.5-.7-1.3-1.6.2-1 .7-2.2.7-2.9 0-.7-.4-1.2-1.1-1.2-.9 0-1.6.9-1.6 2.2 0 .8.3 1.3.3 1.3l-1.1 4.6c-.3 1.4 0 3 0 3.2 0 .1.1.1.2 0 .1-.1 1-1.3 1.4-2.6l.5-2.1c.3.5 1 .9 1.8.9 2.4 0 4-2.2 4-5.1 0-2.2-1.9-4.3-4.7-4.3z" fill="#fff"/>', 'tiktok': '<rect width="20" height="20" rx="5" fill="#000"/><text x="10.8" y="15.2" font-size="13" font-weight="900" text-anchor="middle" fill="#FE2C55">♪</text><text x="9.4" y="14.2" font-size="13" font-weight="900" text-anchor="middle" fill="#25F4EE">♪</text><text x="10" y="14.7" font-size="13" font-weight="900" text-anchor="middle" fill="#fff">♪</text>'}   # 사이트(static/index.html ICO)와 같은 로고
+LBL = {"구글 검색": ("google", "검색"), "유튜브 검색": ("yt", "검색"), "핀터레스트 검색": ("pin", "검색"),
+       "아마존 검색": ("amz", "검색"), "틱톡 조회수": ("tiktok", "조회수"), "레딧 글 수": ("reddit", "글 수")}
+SPIKE = ("2026-03-15", "2026-07-05")   # 구글 일괄 급등 구간(사이트 차트와 같음): 바깥 최고로 잘라 그림
+
+W, PH = 820, 250   # 그림 폭, 차트 한 칸 높이
 
 
-def _panel(y0, metric, at, pts):
+def _panel(y0, metric, at, pts, prev=None):
     ks = sorted(pts)
     vals = [pts[k] for k in ks]
+    cut = False
+    if metric in ("구글 검색", "유튜브 검색"):
+        out = [v for k, v in zip(ks, vals) if not (SPIKE[0] <= k[:10] <= SPIKE[1])]
+        if out and any(v > max(out) for k, v in zip(ks, vals) if SPIKE[0] <= k[:10] <= SPIKE[1]):
+            cap = max(out)
+            vals = [min(v, cap) if SPIKE[0] <= k[:10] <= SPIKE[1] else v for k, v in zip(ks, vals)]
+            cut = True
     n = len(vals)
     L, R, T, B = 56, 24, y0 + 66, y0 + PH - 30
     mx = max(vals) or 1
     X = lambda i: L + (W - L - R) * (i / max(1, n - 1))
     Y = lambda v: B - (B - T) * (v / mx)
-    prev = max(vals[:-1]) if n > 1 else 0
+    prev = min(prev, mx) if prev is not None else (max(vals[:-1]) if n > 1 else 0)   # 전고점 = 신고가 판정에 쓴 기간의 최고
     path = " ".join(f"{'M' if i == 0 else 'L'}{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(vals))
     area = path + f" L{X(n - 1):.1f},{B} L{X(0):.1f},{B} Z"
-    g = [f'<text x="{L}" y="{y0 + 26}" fill="#e6edf3" font-size="17" font-weight="700">{html.escape(metric)}</text>',
-         f'<text x="{W - R}" y="{y0 + 26}" fill="#f85149" font-size="15" font-weight="700" text-anchor="end">신고가 · {html.escape(at)}</text>']
+    ic, word = LBL.get(metric, (None, metric))
+    g = [f'<svg x="{L}" y="{y0 + 6}" width="26" height="26" viewBox="0 0 20 20">{ICO[ic]}</svg>' if ic else '',
+         f'<text x="{L + (34 if ic else 0)}" y="{y0 + 26}" fill="#e6edf3" font-size="18" font-weight="700">{html.escape(word)}</text>',
+         f'<text x="{L + (34 if ic else 0) + 18 * len(word) + 10}" y="{y0 + 26}" fill="#7d8996" font-size="12">3~7월 구글 일괄 급등은 잘라 표시</text>' if cut else '',
+         f'<text x="{W - R}" y="{y0 + 26}" fill="#f85149" font-size="15" font-weight="700" text-anchor="end">신고가 · {html.escape(when(metric, at))}</text>']
     for f in (0, .5, 1):
         yy = Y(mx * f)
         g.append(f'<line x1="{L}" x2="{W - R}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="#222a33"/>')
@@ -29,10 +44,19 @@ def _panel(y0, metric, at, pts):
     g.append(f'<path d="{path}" fill="none" stroke="#3b82f6" stroke-width="2"/>')
     g.append(f'<circle cx="{X(n - 1):.1f}" cy="{Y(vals[-1]):.1f}" r="5" fill="#f85149"/>')
     g.append(f'<text x="{X(n - 1) - 8:.1f}" y="{Y(vals[-1]) - 9:.1f}" fill="#f85149" font-size="13" font-weight="700" text-anchor="end">{_fmt(vals[-1])}</text>')
-    step = max(1, n // 6)
+    step = max(1, n // 8)
     for i in range(0, n, step):
         g.append(f'<text x="{X(i):.1f}" y="{B + 18}" fill="#7d8996" font-size="11" text-anchor="middle">{ks[i][2:7].replace("-", ".")}</text>')
     return "".join(g)
+
+
+def when(metric, at):
+    """사이트 '신고가 기록'과 같은 표기: 주 → 11/22~28, 월 → 11월."""
+    import datetime as dt
+    if len(at) == 7 or (metric in ("레딧 글 수", "틱톡 조회수", "아마존 검색") and at.endswith("-01")):
+        return f"{int(at[5:7])}월"
+    a = dt.date.fromisoformat(at[:10]); b = a + dt.timedelta(6)
+    return f"{a.month}/{a.day}~{b.day}" if a.month == b.month else f"{a.month}/{a.day}~{b.month}/{b.day}"
 
 
 def _fmt(v):
@@ -49,11 +73,11 @@ def _fmt(v):
 def svg(keyword, items):
     """items = [(지표, 시점, {기간: 값})]"""
     h = 56 + PH * len(items)
-    body = "".join(_panel(56 + PH * i, m, a, p) for i, (m, a, p) in enumerate(items))
+    body = "".join(_panel(56 + PH * i, *it) for i, it in enumerate(items))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" font-family="NanumGothic, Noto Sans CJK KR, sans-serif">'
             f'<rect width="{W}" height="{h}" fill="#0f1419"/>'
             f'<text x="24" y="38" fill="#ffffff" font-size="24" font-weight="800">▲ {html.escape(keyword)}</text>'
-            f'<text x="{W - 24}" y="38" fill="#7d8996" font-size="13" text-anchor="end">점선 = 이전 최고 · Trend Samurai</text>'
+            f'<text x="{W - 24}" y="38" fill="#7d8996" font-size="13" text-anchor="end">점선 = 전고점</text>'
             f'{body}</svg>')
 
 
@@ -69,7 +93,7 @@ def render(charts):
             for kw, items in charts:
                 s = svg(kw, items)
                 pg.set_content(f'<html><body style="margin:0;background:#0f1419">{s}</body></html>')
-                out.append(pg.locator("svg").screenshot())
+                out.append(pg.locator("body > svg").screenshot())
             b.close()
     finally:
         try:

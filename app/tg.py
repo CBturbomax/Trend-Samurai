@@ -100,7 +100,7 @@ def send(items, charts_fn=None, head="🔺 신고가"):
             todo = [(k, charts_fn(kid, {m for m, _ in ms})) for (kid, k), ms in by.items()]
             todo = [(k, it) for k, it in todo if it]
             pngs = tgchart.render(todo)
-            pics = [(png, f"{k} · " + ", ".join(m for m, _, _ in it)) for png, (k, it) in zip(pngs, todo)]
+            pics = [(png, f"{k} · " + ", ".join(z[0] for z in it)) for png, (k, it) in zip(pngs, todo)]
             for c in ids:
                 _album(c, pics)
         except Exception as e:
