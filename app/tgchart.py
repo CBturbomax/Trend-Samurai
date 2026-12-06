@@ -49,6 +49,11 @@ def _panel(y0, metric, at, pts, prev=None):
     g.append(f'<circle cx="{X(n - 1):.1f}" cy="{Y(vals[-1]):.1f}" r="6" fill="#fff" stroke="{c}" stroke-width="3"/>')
     g.append(f'<text x="{X(n - 1) - 8:.1f}" y="{Y(vals[-1]) - 9:.1f}" fill="#ffffff" font-size="13" font-weight="700" text-anchor="end">{_fmt(vals[-1])}</text>')
     step = max(1, n // 8)
+    for i in range(step, n, step):   # 눈금마다 그때 값(최근 값 근처는 생략)
+        if X(n - 1) - X(i) > 70:
+            g.append(f'<circle cx="{X(i):.1f}" cy="{Y(vals[i]):.1f}" r="3" fill="{c}"/>')
+            g.append(f'<text x="{X(i):.1f}" y="{Y(vals[i]) - 9:.1f}" fill="#c9d1d9" font-size="12" text-anchor="middle" '
+                     f'stroke="#0f1419" stroke-width="3" paint-order="stroke">{_fmt(vals[i])}</text>')
     for i in range(0, n, step):
         g.append(f'<text x="{X(i):.1f}" y="{B + 18}" fill="#7d8996" font-size="11" text-anchor="middle">{ks[i][2:7].replace("-", ".")}</text>')
     return "".join(g)
@@ -118,12 +123,13 @@ def _mini(x0, y0, w, h, metric, pts):
     span = (int(ks[-1][:4]) - int(ks[0][:4])) * 12 + int(ks[-1][5:7]) - int(ks[0][5:7])
     every = 3 if span <= 27 else 6 if span <= 54 else 12   # 날짜 눈금: 8개 안팎이 되게 3·6·12달마다
     im = max(range(n - 1), key=lambda i: vals[i]) if n > 1 else 0   # 전고점(마지막 점 빼고 최고)
-    show_top = n > 1 and X(n - 1) - X(im) > 30
+    show_top = n > 1
+    near = X(n - 1) - X(im) < 70   # 최근 값 바로 옆이면 글씨를 점 아래로(최근 값 글씨와 안 겹치게)
     if show_top:
         c = COL.get(metric, "#8b949e")
         g.append(f'<circle cx="{X(im):.1f}" cy="{Y(vals[im]):.1f}" r="4" fill="{c}" stroke="#fff" stroke-width="1.5"/>')
-        g.append(f'<text x="{X(im):.1f}" y="{Y(vals[im]) - 8:.1f}" fill="#ffffff" font-size="11" font-weight="700" '
-                 f'text-anchor="{"start" if X(im) - L < 30 else "middle"}" stroke="#151b22" stroke-width="3" paint-order="stroke">전고점 {_fmt(vals[im])}</text>')
+        g.append(f'<text x="{X(im) - (6 if near else 0):.1f}" y="{Y(vals[im]) - 9:.1f}" fill="#ffffff" font-size="11" font-weight="700" '
+                 f'text-anchor="{"end" if near else "start" if X(im) - L < 30 else "middle"}" stroke="#151b22" stroke-width="3" paint-order="stroke">전고점 {_fmt(vals[im])}</text>')
     seen, lastx = set(), -99
     for i, k in enumerate(ks):
         m = k[:7]
@@ -131,7 +137,7 @@ def _mini(x0, y0, w, h, metric, pts):
             continue
         seen.add(m)
         lastx = X(i)
-        if X(n - 1) - X(i) > 64 and not (show_top and abs(X(i) - X(im)) < 50):   # 눈금마다 그때 값(마지막 값과 겹치면 생략)
+        if X(n - 1) - X(i) > 64 and not (show_top and -20 < X(im) - X(i) < (115 if near else 50) and X(i) - X(im) < 50):   # 눈금마다 그때 값(마지막 값과 겹치면 생략)
             g.append(f'<circle cx="{X(i):.1f}" cy="{Y(vals[i]):.1f}" r="2.5" fill="{COL.get(metric, "#8b949e")}"/>')
             g.append(f'<text x="{X(i):.1f}" y="{Y(vals[i]) - 7:.1f}" fill="#c9d1d9" font-size="10" text-anchor="{"start" if X(i) - L < 16 else "middle"}" '
                      f'stroke="#151b22" stroke-width="3" paint-order="stroke">{_fmt(vals[i])}</text>')
