@@ -12,7 +12,7 @@ SITE = "https://trend-samurai-production.up.railway.app"
 
 
 def _tok():
-    return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() or (_meta("tg_token") or "").strip()   # 사이트 /tg 화면에서 넣은 토큰
 
 
 def _call(method, **p):

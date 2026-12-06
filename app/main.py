@@ -11,6 +11,7 @@ from pathlib import Path
 import secrets
 import threading
 import time
+import requests
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -1295,6 +1296,35 @@ def tg_job():
             tg.notify([(kw, m, at) for _, kw, m, at in items])
     except Exception:
         pass
+
+
+@app.get("/tg")
+def tg_page():
+    return FileResponse(C.ROOT / "static" / "tg.html")
+
+
+@app.post("/api/settings/telegram")
+def set_tg(body: KeyIn):
+    """BotFather에서 받은 봇 토큰 등록(확인 후 저장) → 봇 주소를 돌려줌(거기서 시작 누르면 채팅 자동 등록)."""
+    key = body.key.strip()
+    try:
+        me = requests.get(f"https://api.telegram.org/bot{key}/getMe", timeout=20).json()
+    except Exception as e:
+        raise HTTPException(400, f"확인 실패: {e}")
+    if not me.get("ok"):
+        raise HTTPException(400, "토큰이 맞지 않아요. BotFather가 준 값을 통째로 붙여 넣어 주세요.")
+    x("INSERT OR REPLACE INTO meta VALUES('tg_token',?,?)", (key, time.time()))
+    return {"ok": True, "bot": me["result"]["username"]}
+
+
+@app.get("/api/tg_state")
+def tg_state():
+    """봇 연결 상태: 토큰 있음·봇 이름·등록된 채팅 수(채팅은 봇에게 시작을 누르면 등록됨)."""
+    if not tg._tok():
+        return {"token": False}
+    me = tg._call("getMe").get("result") or {}
+    ids = tg.chats()
+    return {"token": True, "bot": me.get("username"), "chats": len(ids)}
 
 
 @app.get("/api/high_log")
