@@ -97,18 +97,25 @@ def _mini(x0, y0, w, h, metric, pts):
     X = lambda i: L + (R - L) * (i / max(1, n - 1))
     Y = lambda v: B - (B - T) * (v / mx)
     path = " ".join(f"{'M' if i == 0 else 'L'}{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(vals))
-    pct = round(vals[-1] / mx * 100)
-    col = "#3fb950" if pct >= 80 else "#d29922" if pct >= 50 else "#8b949e"
     ic, word = LBL.get(metric, (None, metric))
     g = [f'<rect x="{x0 + 4}" y="{y0 + 4}" width="{w - 8}" height="{h - 8}" rx="8" fill="#151b22"/>',
          f'<svg x="{L}" y="{y0 + 12}" width="22" height="22" viewBox="0 0 20 20">{ICO[ic]}</svg>' if ic else '',
          f'<text x="{L + 30}" y="{y0 + 29}" fill="#e6edf3" font-size="15" font-weight="700">{html.escape(word)}</text>',
-         f'<text x="{R}" y="{y0 + 29}" fill="{col}" font-size="14" font-weight="700" text-anchor="end">고점 대비 {pct}%</text>',
+
          f'<path d="{path} L{X(n - 1):.1f},{B} L{X(0):.1f},{B} Z" fill="{COL.get(metric, "#8b949e")}" fill-opacity=".12"/>',
          f'<path d="{path}" fill="none" stroke="{COL.get(metric, "#8b949e")}" stroke-width="1.8"/>',
          f'<circle cx="{X(n - 1):.1f}" cy="{Y(vals[-1]):.1f}" r="4" fill="#fff" stroke="{COL.get(metric, "#8b949e")}" stroke-width="2"/>',
-         f'<text x="{L}" y="{B + 16}" fill="#6e7681" font-size="10">{ks[0][2:7].replace("-", ".")}</text>',
-         f'<text x="{R}" y="{B + 16}" fill="#6e7681" font-size="10" text-anchor="end">{ks[-1][2:7].replace("-", ".")}</text>']
+         f'<text x="{R}" y="{Y(vals[-1]) - 8:.1f}" fill="#e6edf3" font-size="11" font-weight="700" text-anchor="end">{_fmt(vals[-1])}</text>']
+    span = (int(ks[-1][:4]) - int(ks[0][:4])) * 12 + int(ks[-1][5:7]) - int(ks[0][5:7])
+    every = 3 if span <= 27 else 6 if span <= 54 else 12   # 날짜 눈금: 8개 안팎이 되게 3·6·12달마다
+    seen = set()
+    for i, k in enumerate(ks):
+        m = k[:7]
+        if m in seen or (int(m[5:]) - 1) % every:
+            continue
+        seen.add(m)
+        g.append(f'<line x1="{X(i):.1f}" x2="{X(i):.1f}" y1="{T}" y2="{B}" stroke="#222a33"/>')
+        g.append(f'<text x="{X(i):.1f}" y="{B + 16}" fill="#8b949e" font-size="10" text-anchor="middle">{m[2:].replace("-", ".")}</text>')
     return "".join(g)
 
 
@@ -120,8 +127,7 @@ def svg_others(keyword, items):
     body = "".join(_mini((i % 2) * cw, 56 + (i // 2) * ch, cw, ch, m, p) for i, (m, p) in enumerate(items))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" font-family="NanumGothic, Noto Sans CJK KR, sans-serif">'
             f'<rect width="{W}" height="{h}" fill="#0f1419"/>'
-            f'<text x="24" y="38" fill="#ffffff" font-size="22" font-weight="800">{html.escape(keyword)} · 다른 채널 현황</text>'
-            f'<text x="{W - 24}" y="38" fill="#7d8996" font-size="13" text-anchor="end">고점 대비 = 지금 ÷ 차트 기간 최고</text>'
+            f'<text x="24" y="38" fill="#ffffff" font-size="22" font-weight="800">{html.escape(keyword)} · 나머지 채널 추이</text>'
             f'{body}</svg>')
 
 
