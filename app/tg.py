@@ -91,10 +91,26 @@ def _n(v):
     return f"{v / 1e6:.1f}M" if v >= 1e6 else f"{v / 1e3:.1f}K" if v >= 1e4 else f"{v:,.0f}"
 
 
-def caption(k, ms, hi, rest, head=""):
-    """글은 짧게: 키워드 + 신고가 난 채널과 시점만(판단은 차트로)."""
+EMO = {"구글 검색": "🔍", "유튜브 검색": "▶️", "레딧 글 수": "💬", "틱톡 조회수": "🎵", "핀터레스트 검색": "📌", "아마존 검색": "🛒"}
+
+
+def _terms(kid, k):
+    """여러 표기를 더해서 잡은 키워드면 그 표기들(띄어쓰기·기호만 다른 건 하나로)."""
+    import re
+    out, seen = [], set()
+    for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,)):
+        n = re.sub(r"[^0-9a-z가-힣ぁ-ヿ一-鿿]", "", r["term"].lower())
+        if n not in seen:
+            seen.add(n)
+            out.append(r["term"])
+    return out if len(out) > 1 else [k]
+
+
+def caption(kid, k, ms, head=""):
+    """<신고가 알림> / 키워드(표기들) / 채널 · 시점 — 판단은 차트로."""
     from . import tgchart
-    return "\n".join(([head] if head else []) + [f"🔺 <b>{k}</b>"] + [f"{m} · {tgchart.when(m, a)}" for m, a in ms])
+    return "\n".join(([head] if head else []) + ["&lt;신고가 알림&gt;", "", f"🔑 키워드 : <b>{' / '.join(_terms(kid, k))}</b>"]
+                     + [f"{EMO.get(m, '🔺')} {m} / {tgchart.when(m, a)}" for m, a in ms])
 
 
 def send(items, charts_fn=None, head=""):
@@ -117,7 +133,7 @@ def send(items, charts_fn=None, head=""):
                 pngs = tgchart.render_svgs(svgs) if svgs else []
             except Exception as e:
                 print("tg charts:", k, e, flush=True)
-        cap = caption(k, ms, hi, rest, head)
+        cap = caption(kid, k, ms, head)
         for c in ids:
             try:
                 if pngs:
