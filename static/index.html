@@ -511,9 +511,9 @@ function viewYoutube0(d){
   const snaps=y.snapshots||[],top=y.top||[],ch=y.channels||[];
   const link=v=>`<a href="https://www.youtube.com/watch?v=${esc(v.video_id)}" target="_blank" rel="noopener">${esc(v.title.length>58?v.title.slice(0,57)+'…':v.title)}</a>`;
   // 업로드 수: 날마다 '이틀 전 하루치'를 끝까지 세서 쌓은 값(yt_daily). 예전 방식(한 달 통째 검색)은 유튜브가 오래된 영상을 숨기고 검색 한도에 걸려 틀려서 안 씀
-  const dy=y.daily||{},days=Object.keys(dy).sort(),fm=y.filmot||{},fms=Object.keys(fm).sort();
-  const fmChart=fms.length?chart('yt-f',{daily:true,months:fms,cur:null,source:'Filmot (유튜브 영상 기록 보관 사이트)',title:'유튜브 · 월별 업로드 영상 수',desc:'개/월 · 제목에 키워드가 든 영상',
-    foot:`Filmot(유튜브 영상 기록 보관 사이트) 기준 · 제목에 다음 검색어가 든 영상만 셈: ${({'citizen watch':'citizen + watch (두 단어 모두)',inbody:'inbody','seiko presage':'seiko + presage (두 단어 모두)'})[d.keyword]||(d.variants||[]).join(', ')}. ${fms.includes('2026-09')?' 2026-09는 Filmot이 9/10~24 영상을 거의 못 모아서 8·10월 평균으로 채움.':''} 최근 2~3주는 아래 주간 차트로 봄.`,
+  const dy=y.daily||{},days=Object.keys(dy).sort(),fm=fmAll(y),fms=Object.keys(fm).sort(),tm=Object.keys(y.title_m||{}).sort(),tmEst=tm.find(m=>y.title_m[m][1]);
+  const fmChart=fms.length?chart('yt-f',{daily:true,months:fms,cur:tmEst||null,source:'Filmot (유튜브 영상 기록 보관 사이트)',title:'유튜브 · 월별 업로드 영상 수',desc:'개/월 · 제목에 키워드가 든 영상',
+    foot:`Filmot(유튜브 영상 기록 보관 사이트) 기준 · 제목에 다음 검색어가 든 영상만 셈: ${({'citizen watch':'citizen + watch (두 단어 모두)',inbody:'inbody','seiko presage':'seiko + presage (두 단어 모두)'})[d.keyword]||(d.variants||[]).join(', ')}. ${fms.includes('2026-09')?' 2026-09는 Filmot이 9/10~24 영상을 거의 못 모아서 8·10월 평균으로 채움.':''}${tm.length?` ${tm[0].slice(2).replace('-','.')}부터는 날마다 직접 센 영상 중 제목에 같은 검색어가 든 것만 셈(같은 기준으로 이어 붙임)${tmEst?` · ${tmEst.slice(2).replace('-','.')}은 ${y.title_m[tmEst][2]}일치를 한 달로 늘린 값`:''}.`:''} 최근 2~3주는 아래 주간 차트로 봄.`,
     series:[{name:'업로드 영상 수',color:PAL[0],pts:Object.fromEntries(fms.map(m=>[m,fm[m][0]]))}]}):'';
   if(!days.length)return fmChart+ '<div class="box dim">유튜브 업로드 수 · 하루 단위로 세는 중(키워드마다 하루 몇 분)</div>'+ytTables();
   const wk=dd=>{const t=new Date(dd+'T00:00:00Z'),w=(t.getUTCDay()+6)%7;return new Date(t-w*864e5).toISOString().slice(0,10)};
@@ -668,10 +668,11 @@ function ytWeekPts(x){const dy=(x.youtube||{}).daily||{},W={},Wn={};
 const SPIKE=['2026-03-15','2026-07-05'];   // 2026년 3~7월: 상관없는 키워드 수십 개가 같이 2~9배 튐(구글 쪽 일괄 현상) → 축 기준에서 빼고 100에서 자름
 function spikeNorm(pts){const out=Object.entries(pts).filter(([k])=>k<SPIKE[0]||k>SPIKE[1]).map(([,v])=>v);const mx=Math.max(1,...(out.length?out:Object.values(pts)));
   return Object.fromEntries(Object.entries(pts).map(([k,v])=>[k,Math.min(100,Math.round(v/mx*100))]))}
+function fmAll(y){const f={...((y||{}).filmot||{})};Object.entries((y||{}).title_m||{}).forEach(([m,v])=>{if(!f[m])f[m]=[v[0],v[1]]});return f}
 function multiChart(d,names,cid,title,kind){   // kind: gw(구글 주간, 지수) · yw(유튜브 주간 업로드) · rm(레딧 월별 글)
   if(S.geo==='JP'&&kind==='gw')return '';
   const ds=kwDatas(d,names);if(!ds)return '<div class="box dim">같이 볼 키워드 불러오는 중</div>';
-  const raw=ds.map(x=>kind==='gw'?Object.fromEntries(Object.entries(((x.trends_w||[]).find(t=>t.gprop==='web'&&t.geo===S.geo)||{}).points||{}).map(([k,v])=>[k,v[0]])):kind==='yw'?ytWeekPts(x):kind==='fm'?Object.fromEntries(Object.entries((x.youtube||{}).filmot||{}).map(([m,v])=>[m,v[0]])):redditPts(x,0));
+  const raw=ds.map(x=>kind==='gw'?Object.fromEntries(Object.entries(((x.trends_w||[]).find(t=>t.gprop==='web'&&t.geo===S.geo)||{}).points||{}).map(([k,v])=>[k,v[0]])):kind==='yw'?ytWeekPts(x):kind==='fm'?Object.fromEntries(Object.entries(fmAll(x.youtube)).map(([m,v])=>[m,v[0]])):redditPts(x,0));
   let ks=[...new Set(raw.flatMap(r=>Object.keys(r)))].sort();
   if(kind==='rm')ks=d.months.filter(m=>m!==d.cur_month);
   else if(kind==='fm'){}

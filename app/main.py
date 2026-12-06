@@ -352,6 +352,38 @@ class FilmotIn(BaseModel):
     data: dict   # {"2025-01": [n, est]}
 
 
+FILMOT_Q = {105: [["citizen", "watch"]], 189: [["inbody"]], 183: [["seiko", "presage"]]}   # Filmot에 넣은 검색어가 표기와 다른 키워드(단어 모두 포함)
+
+
+def title_months(kid, daily, filmot):
+    """Filmot(10월까지) 뒤를 이음: 날마다 센 영상(ytday) 중 제목에 검색어가 든 것만 달별로 셈 = Filmot과 같은 기준(제목).
+    센 날만 쓰고, 아직 다 못 센 달은 하루 평균 × 그 달 날수로 늘림(est=1)."""
+    import calendar, re
+    if not filmot or not daily:
+        return {}
+    last = max(filmot)
+    terms = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=?", (kid,))]
+    pats = FILMOT_Q.get(kid) or [[t] for t in terms]
+    rx = [[re.compile(r"(?<![a-z0-9])" + re.escape(w.lower()) + r"(?![a-z0-9])") for w in g] for g in pats]
+    days = {d for d in daily if d[:7] > last}
+    if not days:
+        return {}
+    cnt = {}
+    for r in q("SELECT substr(published,1,10) d, title FROM yt_videos WHERE keyword_id=? AND published>=?", (kid, min(days))):
+        if r["d"] in days and any(all(p.search((r["title"] or "").lower()) for p in g) for g in rx):
+            cnt[r["d"][:7]] = cnt.get(r["d"][:7], 0) + 1
+    out = {}
+    for m in sorted({d[:7] for d in days}):
+        nd = calendar.monthrange(int(m[:4]), int(m[5:]))[1]
+        have = sum(1 for d in days if d[:7] == m)
+        if have < 7:
+            continue
+        n = cnt.get(m, 0)
+        out[m] = [n if have >= nd else round(n / have * nd), int(have < nd), have]
+    return out
+
+
+
 @app.post("/api/yt_filmot")
 def yt_filmot(body: FilmotIn):
     """Filmot에서 센 과거 월별 업로드 수 넣기(유튜브 검색은 오래된 영상을 숨겨 과거 달을 못 셈)."""
@@ -986,6 +1018,7 @@ def build(kid: int):
     yt["total"] = q("SELECT COUNT(*) n FROM yt_videos WHERE keyword_id=?", (kid,))[0]["n"]
     yt["filmot"] = {r["month"]: [r["n"], r["est"]] for r in q("SELECT month, n, est FROM yt_filmot WHERE keyword_id=? ORDER BY month", (kid,))}
     yt["daily"] = {r["day"]: [r["n"], r["age"]] for r in q("SELECT day, n, age FROM yt_daily WHERE keyword_id=? ORDER BY day", (kid,))}
+    yt["title_m"] = title_months(kid, yt["daily"], yt["filmot"])
 
     tt_hist = [{"week": r["week"], "value": r["value"]} for r in q(
         "SELECT week, value FROM tt_history WHERE keyword_id=? ORDER BY week", (kid,))]
