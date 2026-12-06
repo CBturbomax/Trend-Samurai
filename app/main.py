@@ -369,10 +369,16 @@ def title_months(kid, daily, filmot):
     days = {d for d in daily if d[:7] > last}
     if not days:
         return {}
+    cal = {d for d in daily if d[:7] == last}   # Filmot 마지막 달 중 직접 센 날 → 비율 보정(우리 검색은 키워드마다 덜 잡음)
+    days_all = days | cal
     cnt = {}
-    for r in q("SELECT substr(published,1,10) d, title FROM yt_videos WHERE keyword_id=? AND published>=?", (kid, min(days))):
-        if r["d"] in days and (tt := nz(r["title"])) and any(all(w in tt for w in g) for g in rx):
+    for r in q("SELECT substr(published,1,10) d, title FROM yt_videos WHERE keyword_id=? AND published>=?", (kid, min(days_all))):
+        if r["d"] in days_all and (tt := nz(r["title"])) and any(all(w in tt for w in g) for g in rx):
             cnt[r["d"][:7]] = cnt.get(r["d"][:7], 0) + 1
+    ratio = None
+    if len(cal) >= 5:
+        own = cnt.get(last, 0) / len(cal) * calendar.monthrange(int(last[:4]), int(last[5:]))[1]
+        ratio = filmot[last][0] / own if own >= 3 else None
     out = {}
     for m in sorted({d[:7] for d in days}):
         nd = calendar.monthrange(int(m[:4]), int(m[5:]))[1]
@@ -380,9 +386,22 @@ def title_months(kid, daily, filmot):
         if have < 7:
             continue
         n = cnt.get(m, 0)
-        out[m] = [n if have >= nd else round(n / have * nd), int(have < nd), have]
+        v = n if have >= nd else n / have * nd
+        out[m] = [round(v * (ratio or 1)), int(have < nd), have, round(ratio, 2) if ratio else None]
     return out
 
+
+
+@app.post("/api/ytday_calib")
+def ytday_calib(body: KidsIn, start: str = "2026-10-06", n: int = 7):
+    """Filmot 이음 보정용: 그 키워드들의 10월 하루치(기본 10/6~12)를 직접 셈 → 같은 날들의 Filmot 값과 비율을 잡음."""
+    d0 = dt.date.fromisoformat(start); k = 0
+    for kid in body.kids:
+        for i in range(n):
+            d = (d0 + dt.timedelta(i)).isoformat()
+            if not q("SELECT 1 FROM yt_daily WHERE keyword_id=? AND day=?", (kid, d)):
+                worker._add(kid, "ytday", 7, start=d, month=d[:7]); k += 1
+    return {"ok": True, "jobs": k}
 
 
 @app.post("/api/yt_filmot")
