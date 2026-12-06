@@ -1364,7 +1364,8 @@ def high_charts(kid, metrics):
     """텔레그램 차트용: (신고가 지표들 [(지표, 시점, {기간: 값}, 전고점)], 나머지 채널 [(지표, {기간: 값})])."""
     d = build(kid)
     hi = [(a["metric"], a["at"], a["series"], a.get("prev")) for a in keyword_alerts(d)
-          if a["kind"] == "high" and a["metric"] in metrics and a.get("series")]
+          if a["kind"] == "high" and a.get("series")]   # 새로 뜬 것뿐 아니라 지금 신고가 상태인 채널 전부
+    hi.sort(key=lambda h: (h[0] not in metrics, ORDER.index(h[0]) if h[0] in ORDER else 9))   # 새로 뜬 채널 먼저
     done = {h[0] for h in hi}
     rest = [(m, p) for m, p in sorted(all_series(d).items(), key=lambda x: ORDER.index(x[0]) if x[0] in ORDER else 9) if m not in done]
     return hi, rest

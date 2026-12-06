@@ -106,11 +106,11 @@ def _terms(kid, k):
     return out if len(out) > 1 else [k]
 
 
-def caption(kid, k, ms, head=""):
+def caption(kid, k, ms, head="", new=None):
     """<신고가 알림> / 키워드(표기들) / 채널 · 시점 — 판단은 차트로."""
     from . import tgchart
     return "\n".join(([head] if head else []) + ["<b>&lt;신고가 알림&gt;</b>", "", f"🔑 <b><u>키워드 : {' / '.join(_terms(kid, k))}</u></b>", "", "신고가"]
-                     + [f"{EMO.get(m, '🔺')} {m} / {tgchart.when(m, a)}" for m, a in ms])
+                     + [f"{EMO.get(m, '🔺')} {m} / {tgchart.when(m, a)}{' 🆕' if new is None or m in new else ''}" for m, a in ms])
 
 
 def send(items, charts_fn=None, head=""):
@@ -133,7 +133,9 @@ def send(items, charts_fn=None, head=""):
                 pngs = tgchart.render_svgs(svgs) if svgs else []
             except Exception as e:
                 print("tg charts:", k, e, flush=True)
-        cap = caption(kid, k, ms, head)
+        new = {m for m, _ in ms}
+        allh = [(h[0], h[1]) for h in hi] or ms   # 그 키워드에서 지금 신고가인 채널 전부(새로 뜬 것엔 🆕)
+        cap = caption(kid, k, allh, head, new)
         for c in ids:
             try:
                 if pngs:
