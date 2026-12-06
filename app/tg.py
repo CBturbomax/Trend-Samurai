@@ -67,6 +67,7 @@ def notify(items):
     if not _tok():
         return 0
     ids = chats()
+    ids = {c for c in ids if c < 0} or ids   # 채널·그룹(음수 id)이 있으면 그쪽으로만(개인 대화방은 안 보냄)
     cur = {f"{k}|{m}|{a}" for k, m, a in items}
     raw = _meta("tg_seen")
     if raw is None:
