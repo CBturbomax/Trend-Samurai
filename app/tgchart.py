@@ -73,13 +73,21 @@ def _fmt(v):
     return f"{v:.0f}"
 
 
+def _tw(t, size):
+    """글자 폭 어림(굵은 글꼴): 한글·한자 1em, 영문 대문자 0.68em, 나머지 0.56em."""
+    return sum(size * (1.0 if ord(c) > 0x2E80 else 0.68 if c.isupper() else 0.3 if c in " .,'" else 0.56) for c in t)
+
+
 def svg(keyword, items):
     """items = [(지표, 시점, {기간: 값})]"""
     h = 56 + PH * len(items)
+    bx = 24 + 34 + _tw(keyword, 24) + 2   # '신고가' 딱지: 키워드 바로 오른쪽
     body = "".join(_panel(56 + PH * i, *it) for i, it in enumerate(items))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" font-family="NanumGothic, Noto Sans CJK KR, sans-serif">'
             f'<rect width="{W}" height="{h}" fill="#0f1419"/>'
             f'<text x="24" y="38" fill="#ffffff" font-size="24" font-weight="800">▲ {html.escape(keyword)}</text>'
+            f'<rect x="{bx}" y="14" width="74" height="32" rx="6" fill="#f85149"/>'
+            f'<text x="{bx + 37}" y="37" fill="#ffffff" font-size="18" font-weight="800" text-anchor="middle">신고가</text>'
             f'<text x="{W - 24}" y="38" fill="#7d8996" font-size="13" text-anchor="end">점선 = 전고점</text>'
             f'{body}</svg>')
 
