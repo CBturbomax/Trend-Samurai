@@ -364,13 +364,14 @@ def title_months(kid, daily, filmot):
     last = max(filmot)
     terms = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=?", (kid,))]
     pats = FILMOT_Q.get(kid) or [[t] for t in terms]
-    rx = [[re.compile(r"(?<![a-z0-9])" + re.escape(w.lower()) + r"(?![a-z0-9])") for w in g] for g in pats]
+    nz = lambda t: " " + " ".join(re.sub(r"[^0-9a-z가-힣ぁ-ヿ一-鿿]+", " ", (t or "").lower()).split()) + " "   # 점·따옴표 등은 띄어쓰기로(dr.althea = dr althea)
+    rx = [[nz(w) for w in g] for g in pats]
     days = {d for d in daily if d[:7] > last}
     if not days:
         return {}
     cnt = {}
     for r in q("SELECT substr(published,1,10) d, title FROM yt_videos WHERE keyword_id=? AND published>=?", (kid, min(days))):
-        if r["d"] in days and any(all(p.search((r["title"] or "").lower()) for p in g) for g in rx):
+        if r["d"] in days and (tt := nz(r["title"])) and any(all(w in tt for w in g) for g in rx):
             cnt[r["d"][:7]] = cnt.get(r["d"][:7], 0) + 1
     out = {}
     for m in sorted({d[:7] for d in days}):
