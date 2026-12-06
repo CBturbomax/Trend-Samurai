@@ -1327,10 +1327,47 @@ def tg_state():
     return {"token": True, "bot": me.get("username"), "chats": len(ids)}
 
 
+def all_series(d):
+    """채널별 시계열(텔레그램 '다른 채널 현황'용): {지표: {기간: 값}} — keyword_alerts 와 같은 출처."""
+    out, cur = {}, d["cur_month"]
+    tw = {(t["gprop"], t["geo"]): t["points"] for t in d.get("trends_w", []) if t["points"]}
+    for gp, label in (("web", "구글 검색"), ("youtube", "유튜브 검색")):
+        if tw.get((gp, "WW")):
+            out[label] = {k: v[0] for k, v in tw[(gp, "WW")].items() if not v[1]}
+    if tw.get(("pinterest", "US")):
+        out["핀터레스트 검색"] = {k: v[0] for k, v in tw[("pinterest", "US")].items()}
+    aw = next((t["points"] for t in d.get("trends_w", []) if t["gprop"] == "amazon" and t["points"]), None)
+    if aw:
+        out["아마존 검색"] = {k[:7]: v[0] for k, v in aw.items()}
+    rp = {}
+    for ms in d["own"].values():
+        for m, v in ms.items():
+            rp[m] = rp.get(m, 0) + v[0]
+    for ms in d["mentions"].values():
+        for m, by in ms.items():
+            rp[m] = rp.get(m, 0) + sum(by.values())
+    rp.pop(cur, None)
+    if sum(rp.values()) > 0:
+        out["레딧 글 수"] = rp
+    tt = {r["week"]: r["value"] for r in d["tiktok_history"]}
+    unit = (d.get("tiktok_src") or {}).get("unit")
+    if tt and (unit == "views" and d["keyword"] not in TT_MIXED or unit == "exolyt"):
+        tt.pop(cur + "-01", None)
+        out["틱톡 조회수"] = tt
+    return {m: p for m, p in out.items() if len(p) >= 8 and max(p.values()) > 0}
+
+
+ORDER = ["구글 검색", "유튜브 검색", "틱톡 조회수", "레딧 글 수", "핀터레스트 검색", "아마존 검색"]
+
+
 def high_charts(kid, metrics):
-    """텔레그램 차트용: 그 키워드의 신고가 지표들 [(지표, 시점, {기간: 값})]."""
-    return [(a["metric"], a["at"], a["series"], a.get("prev")) for a in keyword_alerts(build(kid))
-            if a["kind"] == "high" and a["metric"] in metrics and a.get("series")]
+    """텔레그램 차트용: (신고가 지표들 [(지표, 시점, {기간: 값}, 전고점)], 나머지 채널 [(지표, {기간: 값})])."""
+    d = build(kid)
+    hi = [(a["metric"], a["at"], a["series"], a.get("prev")) for a in keyword_alerts(d)
+          if a["kind"] == "high" and a["metric"] in metrics and a.get("series")]
+    done = {h[0] for h in hi}
+    rest = [(m, p) for m, p in sorted(all_series(d).items(), key=lambda x: ORDER.index(x[0]) if x[0] in ORDER else 9) if m not in done]
+    return hi, rest
 
 
 @app.post("/api/tg_test_highs")
@@ -1339,19 +1376,20 @@ def tg_test_highs(limit: int = 100):
     log = [dict(r) for r in q("SELECT keyword_id, keyword, metric, at, seen_at FROM high_log WHERE est=0 ORDER BY seen_at DESC")]
     day = log[0]["seen_at"][:10] if log else ""
     items = [(r["keyword_id"], r["keyword"], r["metric"], r["at"]) for r in log if r["seen_at"][:10] == day][:limit]   # 사이트 '신고가 기록'의 가장 최근 날짜 묶음
-    threading.Thread(target=tg.send, args=(items, high_charts, f"🧪 [시험] {day[5:].replace('-', '/')} 신고가"), daemon=True).start()
+    threading.Thread(target=tg.send, args=(items, high_charts, "🧪 시험"), daemon=True).start()
     return {"ok": True, "items": len(items)}
 
 
 @app.get("/api/tg_chart_preview")
-def tg_chart_preview(kid: int):
+def tg_chart_preview(kid: int, which: int = 0):
     """차트 그림 미리보기(PNG)."""
     from . import tgchart
     d = build(kid)
-    it = [(a["metric"], a["at"], a["series"], a.get("prev")) for a in keyword_alerts(d) if a["kind"] == "high" and a.get("series")]
-    if not it:
+    hi, rest = high_charts(kid, {a["metric"] for a in keyword_alerts(d)})
+    if not hi:
         raise HTTPException(404, "신고가 없음")
-    return Response(tgchart.render([(d["keyword"], it)])[0], media_type="image/png")
+    pngs = tgchart.render_svgs([tgchart.svg(d["keyword"], hi)] + ([tgchart.svg_others(d["keyword"], rest)] if rest else []))
+    return Response(pngs[min(which, len(pngs) - 1)], media_type="image/png")
 
 
 @app.get("/api/high_log")

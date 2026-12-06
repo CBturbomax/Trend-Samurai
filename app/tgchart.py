@@ -6,6 +6,8 @@ import os
 ICO = {'amz': '<circle cx="10" cy="10" r="10" fill="#FF9900"/><path d="M5 12.5c3 2 7 2 10 0" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round"/><path d="M13.6 11.6l1.6.8-.6 1.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round"/>', 'reddit': '<circle cx="10" cy="10" r="10" fill="#FF4500"/><ellipse cx="10" cy="11.5" rx="6" ry="4.2" fill="#fff"/><circle cx="7.7" cy="11" r="1" fill="#FF4500"/><circle cx="12.3" cy="11" r="1" fill="#FF4500"/><circle cx="13.6" cy="4.6" r="1.3" fill="#fff"/><path d="M10 7.3 11 4.2 13.6 4.6" stroke="#fff" stroke-width=".9" fill="none"/>', 'yt': '<rect x="0" y="3.5" width="20" height="13" rx="4" fill="#FF0000"/><path d="M8 7v6l5.2-3z" fill="#fff"/>', 'google': '<circle cx="10" cy="10" r="10" fill="#fff"/><path d="M10 4.2a5.8 5.8 0 1 0 5.6 7.1H10V8.9h8" fill="none" stroke="#4285F4" stroke-width="2.6"/><path d="M4.6 7.6A5.8 5.8 0 0 1 14 5.6" fill="none" stroke="#EA4335" stroke-width="2.6"/><path d="M4.4 12.3a5.8 5.8 0 0 0 1.6 2.3" fill="none" stroke="#FBBC05" stroke-width="2.6"/><path d="M6 14.6a5.8 5.8 0 0 0 8 .6" fill="none" stroke="#34A853" stroke-width="2.6"/>', 'pin': '<circle cx="10" cy="10" r="10" fill="#E60023"/><path d="M10.4 3.6c-3.7 0-5.6 2.6-5.6 4.8 0 1.3.5 2.5 1.6 2.9.2.1.3 0 .4-.2l.2-.7c0-.2 0-.3-.1-.4-.3-.4-.5-.9-.5-1.6 0-2.1 1.6-3.9 4.1-3.9 2.2 0 3.5 1.4 3.5 3.2 0 2.4-1.1 4.4-2.6 4.4-.9 0-1.5-.7-1.3-1.6.2-1 .7-2.2.7-2.9 0-.7-.4-1.2-1.1-1.2-.9 0-1.6.9-1.6 2.2 0 .8.3 1.3.3 1.3l-1.1 4.6c-.3 1.4 0 3 0 3.2 0 .1.1.1.2 0 .1-.1 1-1.3 1.4-2.6l.5-2.1c.3.5 1 .9 1.8.9 2.4 0 4-2.2 4-5.1 0-2.2-1.9-4.3-4.7-4.3z" fill="#fff"/>', 'tiktok': '<rect width="20" height="20" rx="5" fill="#000"/><text x="10.8" y="15.2" font-size="13" font-weight="900" text-anchor="middle" fill="#FE2C55">♪</text><text x="9.4" y="14.2" font-size="13" font-weight="900" text-anchor="middle" fill="#25F4EE">♪</text><text x="10" y="14.7" font-size="13" font-weight="900" text-anchor="middle" fill="#fff">♪</text>'}   # 사이트(static/index.html ICO)와 같은 로고
 LBL = {"구글 검색": ("google", "검색"), "유튜브 검색": ("yt", "검색"), "핀터레스트 검색": ("pin", "검색"),
        "아마존 검색": ("amz", "검색"), "틱톡 조회수": ("tiktok", "조회수"), "레딧 글 수": ("reddit", "글 수")}
+COL = {"구글 검색": "#4285F4", "유튜브 검색": "#FF0000", "레딧 글 수": "#FF4500", "틱톡 조회수": "#25F4EE",
+       "핀터레스트 검색": "#E60023", "아마존 검색": "#FF9900"}   # 사이트 지표 색과 같음
 SPIKE = ("2026-03-15", "2026-07-05")   # 구글 일괄 급등 구간(사이트 차트와 같음): 바깥 최고로 잘라 그림
 
 W, PH = 820, 250   # 그림 폭, 차트 한 칸 높이
@@ -40,10 +42,11 @@ def _panel(y0, metric, at, pts, prev=None):
         g.append(f'<text x="{L - 8}" y="{yy + 4:.1f}" fill="#7d8996" font-size="11" text-anchor="end">{_fmt(mx * f)}</text>')
     yp = Y(prev)
     g.append(f'<line x1="{L}" x2="{W - R}" y1="{yp:.1f}" y2="{yp:.1f}" stroke="#7d8996" stroke-dasharray="4 4"/>')
-    g.append(f'<path d="{area}" fill="#3b82f6" fill-opacity=".12"/>')
-    g.append(f'<path d="{path}" fill="none" stroke="#3b82f6" stroke-width="2"/>')
-    g.append(f'<circle cx="{X(n - 1):.1f}" cy="{Y(vals[-1]):.1f}" r="5" fill="#f85149"/>')
-    g.append(f'<text x="{X(n - 1) - 8:.1f}" y="{Y(vals[-1]) - 9:.1f}" fill="#f85149" font-size="13" font-weight="700" text-anchor="end">{_fmt(vals[-1])}</text>')
+    c = COL.get(metric, "#3b82f6")
+    g.append(f'<path d="{area}" fill="{c}" fill-opacity=".14"/>')
+    g.append(f'<path d="{path}" fill="none" stroke="{c}" stroke-width="2.2"/>')
+    g.append(f'<circle cx="{X(n - 1):.1f}" cy="{Y(vals[-1]):.1f}" r="6" fill="#fff" stroke="{c}" stroke-width="3"/>')
+    g.append(f'<text x="{X(n - 1) - 8:.1f}" y="{Y(vals[-1]) - 9:.1f}" fill="#ffffff" font-size="13" font-weight="700" text-anchor="end">{_fmt(vals[-1])}</text>')
     step = max(1, n // 8)
     for i in range(0, n, step):
         g.append(f'<text x="{X(i):.1f}" y="{B + 18}" fill="#7d8996" font-size="11" text-anchor="middle">{ks[i][2:7].replace("-", ".")}</text>')
@@ -81,8 +84,49 @@ def svg(keyword, items):
             f'{body}</svg>')
 
 
-def render(charts):
-    """charts = [(키워드, items)] → [PNG bytes]. 브라우저는 한 번만 띄움."""
+def _mini(x0, y0, w, h, metric, pts):
+    """다른 채널 현황 한 칸(최근 2년): 로고 + 이름 + 전고점 대비 %."""
+    ks = sorted(pts)[-104:] if len(pts) > 40 else sorted(pts)
+    vals = [pts[k] for k in ks]
+    if metric in ("구글 검색", "유튜브 검색"):
+        out = [v for k, v in zip(ks, vals) if not (SPIKE[0] <= k[:10] <= SPIKE[1])]
+        if out:
+            vals = [min(v, max(out)) if SPIKE[0] <= k[:10] <= SPIKE[1] else v for k, v in zip(ks, vals)]
+    n, mx = len(vals), max(vals) or 1
+    L, R, T, B = x0 + 14, x0 + w - 14, y0 + 44, y0 + h - 24
+    X = lambda i: L + (R - L) * (i / max(1, n - 1))
+    Y = lambda v: B - (B - T) * (v / mx)
+    path = " ".join(f"{'M' if i == 0 else 'L'}{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(vals))
+    pct = round(vals[-1] / mx * 100)
+    col = "#3fb950" if pct >= 80 else "#d29922" if pct >= 50 else "#8b949e"
+    ic, word = LBL.get(metric, (None, metric))
+    g = [f'<rect x="{x0 + 4}" y="{y0 + 4}" width="{w - 8}" height="{h - 8}" rx="8" fill="#151b22"/>',
+         f'<svg x="{L}" y="{y0 + 12}" width="22" height="22" viewBox="0 0 20 20">{ICO[ic]}</svg>' if ic else '',
+         f'<text x="{L + 30}" y="{y0 + 29}" fill="#e6edf3" font-size="15" font-weight="700">{html.escape(word)}</text>',
+         f'<text x="{R}" y="{y0 + 29}" fill="{col}" font-size="14" font-weight="700" text-anchor="end">고점 대비 {pct}%</text>',
+         f'<path d="{path} L{X(n - 1):.1f},{B} L{X(0):.1f},{B} Z" fill="{COL.get(metric, "#8b949e")}" fill-opacity=".12"/>',
+         f'<path d="{path}" fill="none" stroke="{COL.get(metric, "#8b949e")}" stroke-width="1.8"/>',
+         f'<circle cx="{X(n - 1):.1f}" cy="{Y(vals[-1]):.1f}" r="4" fill="#fff" stroke="{COL.get(metric, "#8b949e")}" stroke-width="2"/>',
+         f'<text x="{L}" y="{B + 16}" fill="#6e7681" font-size="10">{ks[0][2:7].replace("-", ".")}</text>',
+         f'<text x="{R}" y="{B + 16}" fill="#6e7681" font-size="10" text-anchor="end">{ks[-1][2:7].replace("-", ".")}</text>']
+    return "".join(g)
+
+
+def svg_others(keyword, items):
+    """items = [(지표, {기간: 값})] → 2열 작은 차트(신고가 안 난 채널들 지금 어디쯤인지)."""
+    cw, ch = W // 2, 170
+    rows = (len(items) + 1) // 2
+    h = 56 + ch * rows + 8
+    body = "".join(_mini((i % 2) * cw, 56 + (i // 2) * ch, cw, ch, m, p) for i, (m, p) in enumerate(items))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" font-family="NanumGothic, Noto Sans CJK KR, sans-serif">'
+            f'<rect width="{W}" height="{h}" fill="#0f1419"/>'
+            f'<text x="24" y="38" fill="#ffffff" font-size="22" font-weight="800">{html.escape(keyword)} · 다른 채널 현황</text>'
+            f'<text x="{W - 24}" y="38" fill="#7d8996" font-size="13" text-anchor="end">최근 2년 · 고점 대비 = 지금 / 2년 최고</text>'
+            f'{body}</svg>')
+
+
+def render_svgs(svgs):
+    """SVG 문자열들 → PNG bytes 목록. 브라우저는 한 번만 띄움."""
     from playwright.sync_api import sync_playwright
     out = []
     try:
@@ -90,8 +134,7 @@ def render(charts):
             b = p.chromium.launch(executable_path=os.environ.get("KT_CHROMIUM") or None,
                                   args=["--no-sandbox", "--disable-dev-shm-usage"])
             pg = b.new_page(viewport={"width": W, "height": 400}, device_scale_factor=2)
-            for kw, items in charts:
-                s = svg(kw, items)
+            for s in svgs:
                 pg.set_content(f'<html><body style="margin:0;background:#0f1419">{s}</body></html>')
                 out.append(pg.locator("body > svg").screenshot())
             b.close()
@@ -102,3 +145,8 @@ def render(charts):
         except Exception:
             pass
     return out
+
+
+def render(charts):
+    """charts = [(키워드, items)] → [PNG bytes] (신고가 차트만)."""
+    return render_svgs([svg(kw, items) for kw, items in charts])

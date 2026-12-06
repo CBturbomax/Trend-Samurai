@@ -63,48 +63,52 @@ def _when(at):
 
 
 def _album(c, pics):
-    """pics = [(png, 캡션)] → 10장씩 앨범. 채널은 1분 20건 한도라 사이에 3초 쉼."""
+    """pics = [(png, 캡션)] → 10장씩 앨범(첫 장 캡션이 앨범 설명). 채널은 1분 20건 한도라 사이에 3초 쉼."""
+    ok = False
     for j in range(0, len(pics), 10):
         part = pics[j:j + 10]
-        media = [{"type": "photo", "media": f"attach://p{n}", "caption": cap[:1000]} for n, (_, cap) in enumerate(part)]
+        media = [{"type": "photo", "media": f"attach://p{n}", **({"caption": cap[:1000], "parse_mode": "HTML"} if cap else {})} for n, (_, cap) in enumerate(part)]
         files = {f"p{n}": (f"p{n}.png", png, "image/png") for n, (png, _) in enumerate(part)}
         for _ in range(3):
             r = requests.post(f"https://api.telegram.org/bot{_tok()}/sendMediaGroup",
                               data={"chat_id": c, "media": json.dumps(media, ensure_ascii=False)}, files=files, timeout=120).json()
             if r.get("ok"):
+                ok = True
                 break
             time.sleep(((r.get("parameters") or {}).get("retry_after") or 5) + 1)
         time.sleep(3)
+    return ok
 
 
-def send(items, charts_fn=None, head="🔺 신고가"):
-    """items = [(kid, 키워드, 지표, 시점)] → 목록 글 1개 + 키워드마다 차트 그림(앨범). 성공하면 True."""
+def send(items, charts_fn=None, head=""):
+    """items = [(kid, 키워드, 지표, 시점)] → 키워드마다 따로: [신고가 차트, 다른 채널 현황] 2장 + 설명 글(캡션). 성공하면 True."""
     ids = chats()
     ids = {c for c in ids if c < 0} or ids   # 채널·그룹(음수 id)이 있으면 그쪽으로만(개인 대화방은 안 보냄)
     if not ids or not items:
         return False
+    from . import tgchart
     by = {}
     for kid, k, m, a in items:
         by.setdefault((kid, k), []).append((m, a))
-    lines = [f"{head} {len(items)}건 · 키워드 {len(by)}개"] + [
-        f"• {k} — " + ", ".join(f"{m}({_when(a)})" for m, a in ms) for (_, k), ms in by.items()] + [SITE]
     ok = False
-    for c in ids:
-        try:
-            ok |= bool(_call("sendMessage", chat_id=c, text="\n".join(lines), disable_web_page_preview=True).get("ok"))
-        except Exception:
-            pass
-    if ok and charts_fn:
-        try:
-            from . import tgchart
-            todo = [(k, charts_fn(kid, {m for m, _ in ms})) for (kid, k), ms in by.items()]
-            todo = [(k, it) for k, it in todo if it]
-            pngs = tgchart.render(todo)
-            pics = [(png, f"{k} · " + ", ".join(z[0] for z in it)) for png, (k, it) in zip(pngs, todo)]
-            for c in ids:
-                _album(c, pics)
-        except Exception as e:
-            print("tg charts:", e, flush=True)
+    for (kid, k), ms in by.items():
+        cap = (f"{head}\n" if head else "") + f"<b>{k}</b>\n" + "\n".join(f"🔺 {m} 신고가 ({tgchart.when(m, a)})" for m, a in ms)
+        pngs = []
+        if charts_fn:
+            try:
+                hi, rest = charts_fn(kid, {m for m, _ in ms})
+                svgs = ([tgchart.svg(k, hi)] if hi else []) + ([tgchart.svg_others(k, rest)] if rest else [])
+                pngs = tgchart.render_svgs(svgs) if svgs else []
+            except Exception as e:
+                print("tg charts:", k, e, flush=True)
+        for c in ids:
+            try:
+                if pngs:
+                    ok |= _album(c, [(p, cap if n == 0 else "") for n, p in enumerate(pngs)])
+                else:
+                    ok |= bool(_call("sendMessage", chat_id=c, text=cap, parse_mode="HTML", disable_web_page_preview=True).get("ok"))
+            except Exception as e:
+                print("tg send:", k, e, flush=True)
     return ok
 
 
