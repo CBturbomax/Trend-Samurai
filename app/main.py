@@ -1393,6 +1393,27 @@ def tg_chart_preview(kid: int, which: int = 0):
     return Response(pngs[min(which, len(pngs) - 1)], media_type="image/png")
 
 
+@app.get("/api/usage")
+def usage():
+    """서버가 지금 쓰는 자원: 메모리(MB)·누적 CPU 초·켜진 시간·일 대기열(요금 줄이기 점검용)."""
+    def rd(p):
+        try:
+            return open(p).read()
+        except OSError:
+            return ""
+    rss = next((int(l.split()[1]) // 1024 for l in rd("/proc/self/status").splitlines() if l.startswith("VmRSS")), None)
+    st = rd("/proc/self/stat").split()
+    tck = os.sysconf("SC_CLK_TCK")
+    cpu = (int(st[13]) + int(st[14]) + int(st[15]) + int(st[16])) / tck if len(st) > 16 else None
+    cg = rd("/sys/fs/cgroup/memory.current").strip() or rd("/sys/fs/cgroup/memory/memory.usage_in_bytes").strip()
+    cgcpu = next((int(l.split()[1]) / 1e6 for l in rd("/sys/fs/cgroup/cpu.stat").splitlines() if l.startswith("usage_usec")), None)
+    up = time.time() - float(rd("/proc/uptime").split()[0]) if rd("/proc/uptime") else None
+    return {"rss_mb": rss, "cpu_s": cpu, "cg_mem_mb": int(cg) // 2**20 if cg.isdigit() else None, "cg_cpu_s": cgcpu,
+            "uptime_s": float(rd("/proc/uptime").split()[0]) if rd("/proc/uptime") else None, "threads": threading.active_count(),
+            "jobs": {r["status"]: r["n"] for r in q("SELECT status, COUNT(*) n FROM jobs GROUP BY status")},
+            "running": [f'{j["kind"]}:{j["keyword_id"]}' for j in worker.state.get("running", {}).values()]}
+
+
 @app.get("/api/high_log")
 def high_log(limit: int = 200):
     """신고가가 언제 잡혔는지 기록(최신 순)."""
