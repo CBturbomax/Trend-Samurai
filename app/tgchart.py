@@ -116,14 +116,19 @@ def _mini(x0, y0, w, h, metric, pts):
          f'<text x="{R}" y="{Y(vals[-1]) - 8:.1f}" fill="#e6edf3" font-size="11" font-weight="700" text-anchor="end">{_fmt(vals[-1])}</text>']
     span = (int(ks[-1][:4]) - int(ks[0][:4])) * 12 + int(ks[-1][5:7]) - int(ks[0][5:7])
     every = 3 if span <= 27 else 6 if span <= 54 else 12   # 날짜 눈금: 8개 안팎이 되게 3·6·12달마다
-    seen = set()
+    seen, lastx = set(), -99
     for i, k in enumerate(ks):
         m = k[:7]
-        if m in seen or (int(m[5:]) - 1) % every:
+        if m in seen or (int(m[5:]) - 1) % every or X(i) - lastx < 46:   # 달이 비어 눈금이 붙으면 건너뜀(23.04·24.01 겹침)
             continue
         seen.add(m)
+        lastx = X(i)
+        if X(n - 1) - X(i) > 64:   # 눈금마다 그때 값(마지막 값과 겹치면 생략)
+            g.append(f'<circle cx="{X(i):.1f}" cy="{Y(vals[i]):.1f}" r="2.5" fill="{COL.get(metric, "#8b949e")}"/>')
+            g.append(f'<text x="{X(i):.1f}" y="{Y(vals[i]) - 7:.1f}" fill="#c9d1d9" font-size="10" text-anchor="{"start" if X(i) - L < 16 else "middle"}" '
+                     f'stroke="#151b22" stroke-width="3" paint-order="stroke">{_fmt(vals[i])}</text>')
         g.append(f'<line x1="{X(i):.1f}" x2="{X(i):.1f}" y1="{T}" y2="{B}" stroke="#222a33"/>')
-        g.append(f'<text x="{X(i):.1f}" y="{B + 16}" fill="#8b949e" font-size="10" text-anchor="middle">{m[2:].replace("-", ".")}</text>')
+        g.append(f'<text x="{X(i):.1f}" y="{B + 16}" fill="#8b949e" font-size="10" text-anchor="{"start" if X(i) - L < 16 else "middle"}">{m[2:].replace("-", ".")}</text>')
     return "".join(g)
 
 

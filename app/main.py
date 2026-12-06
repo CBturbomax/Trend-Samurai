@@ -1353,7 +1353,7 @@ def all_series(d):
     unit = (d.get("tiktok_src") or {}).get("unit")
     if tt and (unit == "views" and d["keyword"] not in TT_MIXED or unit == "exolyt"):
         tt.pop(cur + "-01", None)
-        out["틱톡 조회수"] = tt
+        out["틱톡 조회수"] = {k: v for k, v in tt.items() if v}   # 0 = 그 주 못 받음(빈 값) → 빼야 톱니 모양이 안 생김
     return {m: p for m, p in out.items() if len(p) >= 8 and max(p.values()) > 0}
 
 
