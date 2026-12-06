@@ -394,13 +394,13 @@ def title_months(kid, daily, filmot):
 
 
 @app.post("/api/ytday_calib")
-def ytday_calib(body: KidsIn, start: str = "2026-10-06", n: int = 7):
+def ytday_calib(body: KidsIn, start: str = "2026-10-06", n: int = 7, force: int = 0):
     """Filmot 이음 보정용: 그 키워드들의 10월 하루치(기본 10/6~12)를 직접 셈 → 같은 날들의 Filmot 값과 비율을 잡음."""
     d0 = dt.date.fromisoformat(start); k = 0
     for kid in body.kids:
         for i in range(n):
             d = (d0 + dt.timedelta(i)).isoformat()
-            if not q("SELECT 1 FROM yt_daily WHERE keyword_id=? AND day=?", (kid, d)):
+            if force or not q("SELECT 1 FROM yt_daily WHERE keyword_id=? AND day=?", (kid, d)):   # force: 다시 셈(표기 맞추기를 고친 뒤)
                 worker._add(kid, "ytday", 7, start=d, month=d[:7]); k += 1
     return {"ok": True, "jobs": k}
 
@@ -1090,11 +1090,11 @@ def _highs(name, pts, cur, min_n=12, tie_ok=False):
     if top <= 0 or v <= 0:
         return None
     if tie_ok and v == prev:   # 검색 관심도(지수): 이전 최고와 같으면 '최고 타이'도 신고가로(예: 92 → 92)
-        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100}
+        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100, "series": {k: pts[k] for k in ks}}
     if sum(1 for k in ks if pts[k] == top) >= 2:   # 최고값이 여러 달 같음 = 수집 한도에 걸린 값(진짜 신고가 아님)
         return None
     if v > prev:
-        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100}
+        return {"metric": name, "kind": "high", "at": last, "value": v, "pct": 100, "series": {k: pts[k] for k in ks}}
     if v >= 0.95 * top:
         return {"metric": name, "kind": "near", "at": last, "value": v, "pct": round(v / top * 100)}
     return None
@@ -1225,7 +1225,7 @@ def alerts():
                 res.append(old[k["id"]])
             continue
         _MOM[d["id"]] = momentum(d)
-        a = keyword_alerts(d)
+        a = [{k: v for k, v in z.items() if k != "series"} for z in keyword_alerts(d)]   # 차트용 값은 텔레그램 보낼 때만 다시 계산
         if a:
             res.append({"id": d["id"], "keyword": d["keyword"], "category": d["category"], "alerts": a,
                         "highs": sum(x["kind"] == "high" for x in a)})
@@ -1293,7 +1293,7 @@ def tg_job():
             else:
                 x("INSERT OR IGNORE INTO high_log VALUES(?,?,?,?,?,?,0)", (f"{kid}|{m}|{at}", kid, kw, m, at, now))
         if tg._tok():
-            tg.notify([(kw, m, at) for _, kw, m, at in items])
+            tg.notify(items, high_charts)
     except Exception:
         pass
 
@@ -1325,6 +1325,31 @@ def tg_state():
     me = tg._call("getMe").get("result") or {}
     ids = tg.chats()
     return {"token": True, "bot": me.get("username"), "chats": len(ids)}
+
+
+def high_charts(kid, metrics):
+    """텔레그램 차트용: 그 키워드의 신고가 지표들 [(지표, 시점, {기간: 값})]."""
+    return [(a["metric"], a["at"], a["series"]) for a in keyword_alerts(build(kid))
+            if a["kind"] == "high" and a["metric"] in metrics and a.get("series")]
+
+
+@app.post("/api/tg_test_highs")
+def tg_test_highs(limit: int = 100):
+    """시험: 지금 떠 있는 신고가 전부를 (본 것 표시는 안 하고) 차트와 함께 보냄."""
+    items = [(r["id"], r["keyword"], a["metric"], a["at"]) for r in alerts() for a in r["alerts"] if a["kind"] == "high"][:limit]
+    threading.Thread(target=tg.send, args=(items, high_charts, "🧪 [시험] 지금 신고가"), daemon=True).start()
+    return {"ok": True, "items": len(items)}
+
+
+@app.get("/api/tg_chart_preview")
+def tg_chart_preview(kid: int):
+    """차트 그림 미리보기(PNG)."""
+    from . import tgchart
+    d = build(kid)
+    it = [(a["metric"], a["at"], a["series"]) for a in keyword_alerts(d) if a["kind"] == "high" and a.get("series")]
+    if not it:
+        raise HTTPException(404, "신고가 없음")
+    return Response(tgchart.render([(d["keyword"], it)])[0], media_type="image/png")
 
 
 @app.get("/api/high_log")

@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 # 틱톡 해시태그 통계용 브라우저(시스템 패키지의 Chromium을 그대로 씀)
-RUN apt-get update && apt-get install -y --no-install-recommends chromium \
+RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-nanum \
     && rm -rf /var/lib/apt/lists/*
 ENV KT_CHROMIUM=/usr/bin/chromium
 RUN pip install --no-cache-dir -r requirements.txt

@@ -998,13 +998,25 @@ def _yt_store(kid, key, ids, terms):
     kept = 0
     for i in range(0, len(ids), 50):
         for v in youtube.videos(key, ids[i:i + 50]):
-            if not any(t in v["text"] or t.replace(" ", "") in v["text"] for t in terms):
+            if not yt_hit(v["text"], terms):
                 continue
             kept += 1
             x("INSERT OR REPLACE INTO yt_videos VALUES(?,?,?,?,?,?,?,?,?,?)",
               (kid, v["id"], v["published"], v["title"], v["channel"], v["views"], v["likes"], v["comments"],
                now_iso(), now_iso()))
     return kept
+
+
+def _nz(t):
+    """점·따옴표·하이픈 등을 띄어쓰기로: 'Dr. Althea'·'Dr.Althea' = 'dr althea', "D'Alba" = 'd alba'."""
+    return " ".join(re.sub(r"[^0-9a-z가-힣ぁ-ヿ一-鿿]+", " ", (t or "").lower()).split())
+
+
+def yt_hit(text, terms):
+    """영상 글(제목·설명·채널)에 표기가 들었나. 원래대로 + 문장부호를 띄어쓰기로 바꿔서 + 띄어쓰기 없이."""
+    tn = _nz(text)
+    tc = tn.replace(" ", "")
+    return any(k in text or k.replace(" ", "") in text or _nz(k) in tn or _nz(k).replace(" ", "") in tc for k in terms)
 
 
 def _ytw(fn, *a):
@@ -1071,7 +1083,7 @@ def do_ytday(job):
                 pages += 1
                 hit = 0
                 for v in vids:
-                    if any(k in v["text"] or k.replace(" ", "") in v["text"] for k in terms):
+                    if yt_hit(v["text"], terms):
                         hit += v["id"] not in found
                         found[v["id"]] = v
                 dry = dry + 1 if hit == 0 else 0
@@ -1163,7 +1175,7 @@ def do_yt_web(job):
                 pages += 1
                 hit = 0
                 for v in vids:   # 검색은 비슷한 단어도 끌고 오므로, 제목·설명·채널명에 키워드가 실제로 든 것만
-                    if any(k in v["text"] or k.replace(" ", "") in v["text"] for k in terms):
+                    if yt_hit(v["text"], terms):
                         hit += v["id"] not in found
                         found[v["id"]] = v
                 dry = dry + 1 if hit == 0 else 0
