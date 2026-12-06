@@ -80,6 +80,35 @@ def _album(c, pics):
     return ok
 
 
+WIN = {"구글 검색": "최근 2년 최고", "유튜브 검색": "최근 2년 최고", "핀터레스트 검색": "최근 2년 최고",
+       "틱톡 조회수": "수집 기간 최고", "레딧 글 수": "2023년 이후 최고", "아마존 검색": "수집 기간 최고"}
+UNIT = {"구글 검색": "검색 지수", "유튜브 검색": "검색 지수", "핀터레스트 검색": "검색 지수",
+        "틱톡 조회수": "조회수", "레딧 글 수": "글", "아마존 검색": "검색량"}
+
+
+def _n(v):
+    v = float(v)
+    return f"{v / 1e6:.1f}M" if v >= 1e6 else f"{v / 1e3:.1f}K" if v >= 1e4 else f"{v:,.0f}"
+
+
+def caption(k, ms, hi, rest, head=""):
+    """글: 어느 키워드의 어느 채널이 언제, 얼마로 신고가인지 한눈에."""
+    from . import tgchart
+    info = {h[0]: h for h in hi}
+    lines = [head] if head else []
+    lines.append(f"🔺 <b>{k}</b> — 신고가 {len(ms)}개 채널")
+    for m, a in ms:
+        h = info.get(m)
+        v = h[2].get(a) if h else None
+        pv = f" ← 전고점 {_n(h[3])}" if h and h[3] is not None else ""
+        tail = (f" {_n(v)}개{pv}" if m == "레딧 글 수" else f" {_n(v)}{pv}") if v is not None else ""
+        lines.append(f"• <b>{m}</b> — {tgchart.when(m, a)}{'' if len(a) == 7 or a.endswith('-01') and m in ('레딧 글 수', '틱톡 조회수', '아마존 검색') else ' 주'}, {WIN.get(m, '최고')} 경신\n   {UNIT.get(m, '값')}{tail}" if tail else f"• <b>{m}</b> — {tgchart.when(m, a)}, {WIN.get(m, '최고')} 경신")
+    if rest:
+        lines.append("")
+        lines.append("사진 1: 신고가 차트 · 사진 2: 나머지 채널(" + "·".join(m.split()[0] for m, _ in rest) + ") 추이")
+    return "\n".join(lines)
+
+
 def send(items, charts_fn=None, head=""):
     """items = [(kid, 키워드, 지표, 시점)] → 키워드마다 따로: [신고가 차트, 다른 채널 현황] 2장 + 설명 글(캡션). 성공하면 True."""
     ids = chats()
@@ -92,8 +121,7 @@ def send(items, charts_fn=None, head=""):
         by.setdefault((kid, k), []).append((m, a))
     ok = False
     for (kid, k), ms in by.items():
-        cap = (f"{head}\n" if head else "") + f"<b>{k}</b>\n" + "\n".join(f"🔺 {m} 신고가 ({tgchart.when(m, a)})" for m, a in ms)
-        pngs = []
+        pngs, hi, rest = [], [], []
         if charts_fn:
             try:
                 hi, rest = charts_fn(kid, {m for m, _ in ms})
@@ -101,6 +129,7 @@ def send(items, charts_fn=None, head=""):
                 pngs = tgchart.render_svgs(svgs) if svgs else []
             except Exception as e:
                 print("tg charts:", k, e, flush=True)
+        cap = caption(k, ms, hi, rest, head)
         for c in ids:
             try:
                 if pngs:

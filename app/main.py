@@ -1376,7 +1376,7 @@ def tg_test_highs(limit: int = 100):
     log = [dict(r) for r in q("SELECT keyword_id, keyword, metric, at, seen_at FROM high_log WHERE est=0 ORDER BY seen_at DESC")]
     day = log[0]["seen_at"][:10] if log else ""
     items = [(r["keyword_id"], r["keyword"], r["metric"], r["at"]) for r in log if r["seen_at"][:10] == day][:limit]   # 사이트 '신고가 기록'의 가장 최근 날짜 묶음
-    threading.Thread(target=tg.send, args=(items, high_charts, "🧪 시험"), daemon=True).start()
+    threading.Thread(target=tg.send, args=(items, high_charts, ""), daemon=True).start()
     return {"ok": True, "items": len(items)}
 
 
