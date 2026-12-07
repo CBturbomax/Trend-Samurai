@@ -162,8 +162,10 @@ def _enqueue_keyword(kid, refresh=False):
     # 구글 쇼핑 검색(전세계, 주간): 구매 의도에 가까운 검색
     if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='froogle' AND geo='WW' AND updated_at>? LIMIT 1", (kid, ago(14))):
         _add(kid, "trends", 4, gprop="froogle", geo="WW", month="W")
-    # 아마존 미국 검색량(Momentum 무료 도구, 월별): 7일마다
-    if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='amazon' AND updated_at>? LIMIT 1", (kid, ago(7))) \
+    # 아마존 미국 검색량(Momentum 무료 도구, 월별): 7일마다. 지난달 값이 아직 없으면 매일 확인(새 달이 올라오면 바로 채움)
+    lm = q("SELECT MAX(week) w FROM trends_w WHERE keyword_id=? AND gprop='amazon'", (kid,))[0]["w"]
+    pm = (today().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m-01")
+    if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='amazon' AND updated_at>? LIMIT 1", (kid, ago(1 if lm and lm < pm else 7))) \
             and not q("SELECT 1 FROM meta WHERE key=? AND updated_at>?", (f"amz_none:{kid}", time.time() - 7 * 86400)):
         _add(kid, "amz", 2, gprop="amazon", geo="US", month="M")
     # 일본 브랜드: 일본에서 일본어로 검색한 구글·유튜브 주간(6일 안에 받은 게 없으면)
