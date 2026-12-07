@@ -577,6 +577,20 @@ def delete_keyword(kid: int):
     return {"ok": True}
 
 
+@app.post("/api/keywords/{kid}/merge_into/{dst}")
+def merge_into(kid: int, dst: int):
+    """키워드 합치기: kid에만 있는 틱톡 기록을 dst로 옮기고 kid는 지움(표기는 dst의 변형으로 이미 들어가 있어야 함)."""
+    if not q("SELECT 1 FROM keywords WHERE id=?", (dst,)) or kid == dst:
+        raise HTTPException(400, "대상 키워드 없음")
+    x("INSERT OR IGNORE INTO tt_history SELECT ?, week, value FROM tt_history WHERE keyword_id=?", (dst, kid))
+    x("INSERT OR IGNORE INTO tt_snapshots SELECT ?, tag, day, videos, views FROM tt_snapshots WHERE keyword_id=?", (dst, kid))
+    for m in ("ttsrc", "ttvid"):
+        x("INSERT OR IGNORE INTO meta SELECT ?, value, updated_at FROM meta WHERE key=?", (f"{m}:{dst}", f"{m}:{kid}"))
+    for t in ("trends_w", "yt_daily", "yt_filmot", "high_log", "krank"):
+        x(f"DELETE FROM {t} WHERE keyword_id=?", (kid,))
+    return delete_keyword(kid)
+
+
 @app.post("/api/keywords/{kid}/full")
 def full_history(kid: int):
     """이 키워드만 유튜브·레딧 댓글 언급을 2019년부터 다 받기(우선순위는 뒤로)."""
