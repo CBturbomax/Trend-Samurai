@@ -1372,9 +1372,15 @@ def high_charts(kid, metrics):
 
 
 @app.post("/api/tg_test_highs")
-def tg_test_highs(limit: int = 100):
+def tg_test_highs(limit: int = 100, standing: int = 0):
     """시험: 지금 떠 있는 신고가 전부를 (본 것 표시는 안 하고) 차트와 함께 보냄."""
     log = [dict(r) for r in q("SELECT keyword_id, keyword, metric, at, seen_at FROM high_log WHERE est=0 ORDER BY seen_at DESC")]
+    if standing:   # 봇 연결 전부터 떠 있어 안 보낸 신고가(지금도 신고가인 것)
+        sent = {(r["keyword_id"], r["metric"], r["at"]) for r in log}
+        items = [(k["id"], k["keyword"], a["metric"], a["at"]) for k in alerts() for a in k["alerts"]
+                 if a["kind"] == "high" and (k["id"], a["metric"], a["at"]) not in sent][:limit]
+        threading.Thread(target=tg.send, args=(items, high_charts, ""), daemon=True).start()
+        return {"ok": True, "items": len(items), "keywords": len({i[0] for i in items})}
     day = log[0]["seen_at"][:10] if log else ""
     items = [(r["keyword_id"], r["keyword"], r["metric"], r["at"]) for r in log if r["seen_at"][:10] == day][:limit]   # 사이트 '신고가 기록'의 가장 최근 날짜 묶음
     threading.Thread(target=tg.send, args=(items, high_charts, ""), daemon=True).start()
