@@ -73,6 +73,10 @@ GitHub만으로는 서버를 돌릴 수 없다(GitHub Pages는 고정 페이지�
 - 출처: 게임스차트 'Steam games with an AI disclosure, month by month'(스팀DB 집계를 표로 정리). `app/other.py` 가 12시간마다 페이지를 받아 새 달·고친 값을 덮어쓴다(화면의 '지금 갱신'으로 바로 받기도 가능).
 - 첫 값은 `seed/other/steam.csv`. 2022·2023년 월별은 스팀DB 월별이 공개돼 있지 않아 스팀스파이 월별 비중 × 스팀DB 연간 합계로 **자체 추정**(est=1).
 - 페이지 형식이 바뀌어 못 읽으면 기존 값은 그대로 두고 화면에 '최근 갱신 실패'를 표시한다.
+- **roblox** 키워드: 로블록스 게임 공급.
+  - 오프패스 '일주일에 새로 뜬 게임 수'(처음으로 동시접속자 25명을 넘긴 게임, 최근 7일 합계)의 월평균 — `seed/other/roblox_offpath.csv`. 오프패스가 원데이터를 공개하지 않아 차트 이미지를 픽셀로 읽은 **자체 추정**(±50개)이고 자동 갱신 없음. 새 차트가 나오면 이 파일을 고쳐 올리면 서버 시작 때 덮어씀.
+  - 로워처(RoWatcher) 'The Roblox Week in Numbers' 주간 신규 게임·알고리즘 브레이크아웃·평균 동접 — `seed/other/roblox_rowatcher.csv` 로 첫 값, 서버가 12시간마다 `rowatcher.com/news/roblox-week-in-numbers-YYYY-wNN`(ISO 주, 월~일)을 찾아 새 주를 추가. 숫자는 요약 문장('… new games and … algorithm breakouts', 'averaging …M')에서 읽음.
+  - 두 출처는 세는 기준이 달라 숫자 크기를 서로 비교하면 안 됨.
 
 ## 키워드·틱톡 과거 추이 미리 넣기 (seed/)
 

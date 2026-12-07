@@ -30,7 +30,7 @@ from .sources import arctic, youtube
 async def lifespan(app):
     db.init()
     seed.load()   # seed/ 폴더의 키워드·틱톡 과거 추이를 채움
-    other.init()   # 기타 지표(스팀 신작·AI 비중): seed 로 첫 값, 이후 12시간마다 자동 갱신
+    other.init()   # 기타 지표(스팀 신작·AI 비중, 로블록스 신작·브레이크아웃): seed 로 첫 값, 이후 12시간마다 자동 갱신
     other.start()
     if not C.PULLPUSH_ENABLED:
         x("DELETE FROM jobs WHERE kind='global' AND status!='done'")
@@ -617,14 +617,18 @@ def refresh(kid: int):
     return {"ok": True}
 
 
-@app.get("/api/other/steam")
-def other_steam():
-    return other.steam_data()
+@app.get("/api/other/{name}")
+def other_get(name: str):
+    if name not in other.DATA:
+        raise HTTPException(404, "없는 지표")
+    return other.DATA[name]()
 
 
-@app.post("/api/other/steam/refresh")
-def other_steam_refresh():
-    return other.refresh_steam()
+@app.post("/api/other/{name}/refresh")
+def other_refresh(name: str):
+    if name not in other.REFRESH:
+        raise HTTPException(404, "없는 지표")
+    return other.REFRESH[name]()
 
 
 @app.get("/api/keywords")

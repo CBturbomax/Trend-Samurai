@@ -828,12 +828,12 @@ const opct=v=>(v>0?'+':'')+onum(v)+'%';
 function oNice(max){const [ym,st]=nice(max);return[ym,st]}
 function oMobile(){return innerWidth<640}
 function obars(g,ms,vals,o){
-  const est=o.est||{},n=ms.length;
+  const est=o.est||{},n=ms.length,lab=o.lab||om;
   if(oMobile()){   // 폰: 세로로 긴 가로 막대(달마다 한 줄, 글씨 크게)
     const W=360,rh=20,T=6,L=48,R=56,H=T+n*rh+8,pw=W-L-R,mx=Math.max(...ms.map(m=>vals[m]||0));let s='';
     ms.forEach((m,i)=>{const y=T+i*rh,v=vals[m],w=pw*v/mx,last=i===n-1;
       if(i&&m.slice(0,4)!==ms[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${y-1}" y2="${y-1}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
-      s+=`<text x="${L-6}" y="${y+rh*.7}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${om(m)}</text>`
+      s+=`<text x="${L-6}" y="${y+rh*.7}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(m)}</text>`
        +`<rect x="${L}" y="${y+2}" width="${Math.max(w,1)}" height="${rh-4}" class="obar${est[m]?' est':''}${last?' last':''}" data-og="${g}" data-om="${m}"/>`
        +`<text x="${L+w+4}" y="${y+rh*.7}" fill="#fff" font-size="12.5" font-weight="800">${onum(v)}</text>`
        +`<rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${m}"/>`});
@@ -846,23 +846,24 @@ function obars(g,ms,vals,o){
     s+=`<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" class="obar${est[m]?' est':''}${last?' last':''}" data-og="${g}" data-om="${m}"/>`;
     if(vert){const inside=h>62,ty=inside?y+7:y-5;s+=`<text x="${cx+5}" y="${ty}" transform="rotate(-90 ${cx+5} ${ty})" text-anchor="${inside?'end':'start'}" fill="${last&&inside?'#0f1419':'#fff'}" font-size="14.5" font-weight="800">${onum(v)}</text>`}
     else s+=`<text x="${cx}" y="${y-8}" text-anchor="middle" fill="#fff" font-size="17" font-weight="800">${onum(v)}</text>`;
-    const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${om(m)}</text>`
+    const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(m)}</text>`
      +`<rect x="${L+i*sl}" y="${T}" width="${sl}" height="${ph}" class="ohit" data-og="${g}" data-om="${m}"/>`});
   return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
 function oline(g,ms,vals,o){
   const mob=oMobile(),n=ms.length,W=mob?360:1100,H=mob?(o.mh||300):(o.h||400),L=mob?40:64,R=mob?20:30,T=mob?28:36,B=mob?40:84,pw=W-L-R,ph=H-T-B;
   const [lo,hi,step]=o.range,Y=v=>T+ph-ph*(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo),sl=pw/n,X=i=>L+sl*(i+.5);let s='';
-  for(let v=lo;v<=hi+1e-9;v+=step){const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v===0?.22:.06}"/><text x="${L-6}" y="${y+4}" text-anchor="end" fill="#7d8996" font-size="${mob?11:14}">${v}${o.unit||''}</text>`}
+  for(let v=lo;v<=hi+1e-9;v+=step){const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v===0?.22:.06}"/><text x="${L-6}" y="${y+4}" text-anchor="end" fill="#7d8996" font-size="${mob?11:14}">${(+v).toLocaleString()}${o.unit||''}</text>`}
   ms.forEach((m,i)=>{if(i===0||m.slice(0,4)!==ms[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-8}" y2="${H-B+(mob?30:70)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
     s+=`<text x="${L+i*sl+(mob?3:6)}" y="${T-(mob?12:16)}" fill="#9aa7b4" font-size="${mob?11:14}" font-weight="700">${mob?m.slice(2,4)+'년':m.slice(0,4)}</text>`}});
   const pts=ms.map((m,i)=>vals[m]==null?null:[X(i),Y(vals[m])]);
   s+=`<polyline points="${pts.filter(Boolean).map(p=>p.join(',')).join(' ')}" fill="none" stroke="#5B9BD5" stroke-width="${mob?2.2:3}" stroke-linejoin="round"/>`;
-  const q=m=>/-(03|06|09|12)$/.test(m),pick=mob?(m,i,l)=>l||/-(06|12)$/.test(m):(m,i,l)=>l||(i>0&&q(m));
+  const lab=o.lab||om,q=m=>/-(03|06|09|12)$/.test(m),pick=o.all?(mob?(m,i,l)=>l||i%2===0:()=>true):mob?(m,i,l)=>l||/-(06|12)$/.test(m):(m,i,l)=>l||(i>0&&q(m));
   ms.forEach((m,i)=>{const v=vals[m];if(v==null)return;const last=i===n-1,x=X(i),y=Y(v),show=pick(m,i,last),clip=v>hi||v<lo,edge=x>W-R-(mob?30:50);
     s+=`<circle cx="${x}" cy="${y}" r="${(mob?3.5:5)+(show?(mob?1:2):0)}" class="opt${last?' last':''}" data-og="${g}" data-om="${m}"/>`
      +`<text x="${edge?x+6:x}" y="${y-(mob?11:14)}" text-anchor="${edge?'end':'middle'}" font-size="${mob?12:19}" font-weight="800" fill="${last?'#FFCB05':'#fff'}" class="olab${show?'':' hide'}" data-og="${g}" data-om="${m}">${clip?(v>hi?'▲':'▼'):''}${o.f(v)}</text>`;
-    if(!mob){const lx=x+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${om(m)}</text>`}
-    else if(/-(06|12)$/.test(m))s+=`<text x="${x}" y="${H-B+16}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${+m.slice(5)}월</text>`;
+    if(!mob){const lx=x+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(m)}</text>`}
+    else if(o.lab&&i%3===0)s+=`<text x="${x}" y="${H-B+16}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${lab(m)}</text>`;
+    else if(!o.lab&&/-(06|12)$/.test(m))s+=`<text x="${x}" y="${H-B+16}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${+m.slice(5)}월</text>`;
     s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${m}"/>`});
   return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
 function oPanel(title,unit,body,src){return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${title}</h2><span class="unit">${unit}</span></div>${body}${src?`<p class="desc" style="text-align:right;margin-top:6px">${src}</p>`:''}</section>`}
@@ -871,6 +872,7 @@ async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading
   if(S.tab==='other')render()}
 function otherBody(id){
   const d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}
+  if(id==='roblox')return robloxBody(id,d);
   const all=d.months.filter(m=>m>='2023-01'),ms=visMonths(all),R=d.releases,yoy={};
   all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(R[p])yoy[m]=(R[m]/R[p]-1)*100});
   const ams=visMonths(all.filter(m=>d.ai_count[m]!=null)),lm=all[all.length-1];
@@ -885,6 +887,27 @@ function otherBody(id){
    +oPanel('전년비','(단위: %) · 2023~24년은 추정치 기준 · 자체 계산(공식 수치 아님)',oline('rel',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,yhi,20],unit:'%',f:opct,h:460,mh:360}))
    +oPanel('AI 사용 표시 게임 수','(단위: 개)',obars('ai',ams,d.ai_count,{}))
    +oPanel('AI 사용 표시 비중','(단위: %) · 스팀은 2024년 1월부터 AI 사용 표시 의무화',oline('ai',ams,d.ai_share,{range:[0,Math.max(60,Math.ceil(Math.max(...ams.map(m=>d.ai_share[m]))/10)*10+10),10],unit:'%',f:v=>onum(v)+'%'}));
+}
+const wkLab=m=>`${+m.slice(5,7)}/${+m.slice(8)}`;   // '2026-11-23' → '11/23'
+const wkRng=m=>{const a=new Date(m+'T00:00:00'),b=new Date(a.getTime()+6*864e5);return `${a.getMonth()+1}/${a.getDate()}~${b.getMonth()+1}/${b.getDate()}`};
+function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별, 고정값) + 로워처(주간, 자동 갱신)
+  const all=d.months,ms=visMonths(all),O=d.offpath,yoy={},part=d.offpath_partial||{};
+  all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(O[p])yoy[m]=(O[m]/O[p]-1)*100});
+  const lm=all[all.length-1],wk=d.weeks,lw=wk[wk.length-1];
+  const N={},B=d.rw_brk,C={};wk.forEach(w=>{if(d.rw_new[w]!=null)N[w]=d.rw_new[w]/1e4;if(d.rw_ccu[w]!=null)C[w]=d.rw_ccu[w]*100});
+  OT.rof=m=>`<b>${om(m)}</b>${part[m]?' (1~5일)':''}<br>일주일에 새로 뜬 게임 ${onum(O[m])}개`+(yoy[m]!=null?`<br>전년비 <b>${opct(yoy[m])}</b>`:'');
+  OT.rw=w=>`<b>${wkRng(w)}</b><br>신규 게임 ${onum(d.rw_new[w])}개<br>브레이크아웃 ${onum(B[w])}개<br>평균 동접 ${C[w]!=null?onum(C[w])+'만 명':'–'}`;
+  const yv=ms.map(m=>yoy[m]).filter(v=>v!=null),yhi=Math.max(80,Math.ceil(Math.max(...yv)/40)*40+20);
+  const cv=Object.values(C),clo=Math.floor(Math.min(...cv)/100)*100-100,chi=Math.ceil(Math.max(...cv)/100)*100+100;
+  const upd=d.updated?`로워처 자동 갱신 ${d.updated.slice(0,10)}`:'로워처 자동 갱신 대기 중';
+  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}로블록스 게임 공급</h2><span class="unit">${upd}${d.error&&d.error.split('|')[1]?` · <span class="warn">최근 갱신 실패</span>`:''}</span></div>
+     <div class="okpi"><div><span>${om(lm)}${part[lm]?'(1~5일)':''} 일주일에 새로 뜬 게임</span><strong class="y">${onum(O[lm])}개</strong></div><div><span>전년비</span><strong>${yoy[lm]!=null?opct(yoy[lm]):'–'}</strong></div><div><span>${wkRng(lw)} 브레이크아웃</span><strong>${onum(B[lw])}개</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
+     <p class="desc">새로 뜬 게임 = 처음으로 동시접속자 25명을 넘긴 게임(오프패스 기준). 로워처는 기준이 달라(새로 올라온 게임 전체) 숫자 크기를 서로 비교하면 안 됨.</p></section>`
+   +oPanel('일주일에 새로 뜬 게임 수 · 오프패스','(단위: 개) · 그 달의 평균 · 26.12는 1~5일만',obars('rof',ms,O,{}),'오프패스(offpath.com) 차트 이미지를 읽은 값 — 자체 추정(±50개), 원데이터 비공개라 자동 갱신 안 됨 · 최고점 7,885개(26.11.25 전후 한 주)')
+   +oPanel('전년비','(단위: %) · 자체 계산(공식 수치 아님)',oline('rof',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,yhi,yhi>200?40:20],unit:'%',f:opct,h:460,mh:360}))
+   +oPanel('주간 신규 게임 수 · 로워처','(단위: 만 개) · 월~일 · 8/24·8/31 주는 리포트 없음',obars('rw',wk.filter(w=>N[w]!=null),N,{lab:wkLab}),'로워처(RoWatcher) 주간 리포트 — 매주 자동 추가')
+   +oPanel('알고리즘 브레이크아웃 수 · 로워처','(단위: 개) · 추천 알고리즘이 띄워준 게임 수',obars('rw',wk.filter(w=>B[w]!=null),B,{lab:wkLab}),'로워처(RoWatcher) 주간 리포트')
+   +oPanel('평균 동시접속자 · 로워처','(단위: 만 명) · 로워처 추적 게임 기준, 로블록스 공식 동접 아님',oline('rw',wk.filter(w=>C[w]!=null),C,{range:[clo,chi,100],f:onum,lab:wkLab,all:true,h:420,mh:320}),'로워처(RoWatcher) 주간 리포트');
 }
 function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)return;const g=h.dataset.og,m=h.dataset.om,tip=$('#otip');
   document.querySelectorAll('.ohl').forEach(n=>n.classList.remove('ohl'));
