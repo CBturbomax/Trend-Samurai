@@ -8,6 +8,7 @@ LBL = {"구글 검색": ("google", "검색"), "유튜브 검색": ("yt", "검색
        "아마존 검색": ("amz", "검색"), "틱톡 조회수": ("tiktok", "조회수"), "레딧 글 수": ("reddit", "글 수")}
 COL = {"구글 검색": "#4285F4", "유튜브 검색": "#FF0000", "레딧 글 수": "#FF4500", "틱톡 조회수": "#25F4EE",
        "핀터레스트 검색": "#E60023", "아마존 검색": "#FF9900"}   # 사이트 지표 색과 같음
+from . import spike
 SPIKE = ("2026-03-15", "2026-07-05")   # 구글 일괄 급등 구간(사이트 차트와 같음): 바깥 최고로 잘라 그림
 
 W, PH = 820, 250   # 그림 폭, 차트 한 칸 높이
@@ -18,11 +19,7 @@ def _panel(y0, metric, at, pts, prev=None):
     vals = [pts[k] for k in ks]
     cut = False
     if metric in ("구글 검색", "유튜브 검색"):
-        out = [v for k, v in zip(ks, vals) if not (SPIKE[0] <= k[:10] <= SPIKE[1])]
-        if out and any(v > max(out) for k, v in zip(ks, vals) if SPIKE[0] <= k[:10] <= SPIKE[1]):
-            cap = max(out)
-            vals = [min(v, cap) if SPIKE[0] <= k[:10] <= SPIKE[1] else v for k, v in zip(ks, vals)]
-            cut = True
+        vals, cut = spike.clip(ks, vals, SPIKE)
     n = len(vals)
     L, R, T, B = 56, 24, y0 + 66, y0 + PH - 30
     mx = max(vals) or 1
@@ -34,7 +31,7 @@ def _panel(y0, metric, at, pts, prev=None):
     ic, word = LBL.get(metric, (None, metric))
     g = [f'<svg x="{L}" y="{y0 + 6}" width="26" height="26" viewBox="0 0 20 20">{ICO[ic]}</svg>' if ic else '',
          f'<text x="{L + (34 if ic else 0)}" y="{y0 + 26}" fill="#e6edf3" font-size="18" font-weight="700">{html.escape(word)}</text>',
-         f'<text x="{L + (34 if ic else 0) + 18 * len(word) + 10}" y="{y0 + 26}" fill="#7d8996" font-size="12">3~7월 구글 일괄 급등은 잘라 표시</text>' if cut else '',
+         f'<text x="{L + (34 if ic else 0) + 18 * len(word) + 10}" y="{y0 + 26}" fill="#7d8996" font-size="12">혼자 튄 값은 잘라 표시</text>' if cut else '',
          f'<text x="{W - R}" y="{y0 + 26}" fill="#f85149" font-size="15" font-weight="700" text-anchor="end">신고가 · {html.escape(when(metric, at))}</text>']
     for f in (0, .5, 1):
         yy = Y(mx * f)
@@ -103,9 +100,7 @@ def _mini(x0, y0, w, h, metric, pts):
     ks = sorted(pts)[-104:] if len(pts) > 40 else sorted(pts)
     vals = [pts[k] for k in ks]
     if metric in ("구글 검색", "유튜브 검색"):
-        out = [v for k, v in zip(ks, vals) if not (SPIKE[0] <= k[:10] <= SPIKE[1])]
-        if out:
-            vals = [min(v, max(out)) if SPIKE[0] <= k[:10] <= SPIKE[1] else v for k, v in zip(ks, vals)]
+        vals, _ = spike.clip(ks, vals, SPIKE)
     n, mx = len(vals), max(vals) or 1
     L, R, T, B = x0 + 14, x0 + w - 14, y0 + 44, y0 + h - 24
     X = lambda i: L + (R - L) * (i / max(1, n - 1))

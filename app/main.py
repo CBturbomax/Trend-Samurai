@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config as C
-from . import autotune, db, other, seed, tg, variants, worker
+from . import autotune, db, other, seed, spike, tg, variants, worker
 from .db import q, x
 from .sources import arctic, youtube
 
@@ -1111,7 +1111,9 @@ def keyword_alerts(d):
             for pts in (w, tw.get((gp, "JP")) or (tw.get(("web", "JA")) if gp == "web" else None)):
                 if pts:
                     done = {k: v[0] for k, v in sorted(pts.items()) if not v[1]}
-                    cands.append(_highs(label, {k: done[k] for k in sorted(done)[-104:]}, None, 26, True, done))   # 차트는 5년 전부
+                    dk = sorted(done)
+                    bad = {dk[i] for i in spike.lone_spikes([done[k] for k in dk])}   # 혼자 팍 튄 주는 전고점에서 뺌
+                    cands.append(_highs(label, {k: done[k] for k in dk[-104:] if k not in bad}, None, 26, True, done))   # 차트는 5년 전부
             cands = [c for c in cands if c]
             if cands:
                 out.append(max(cands, key=lambda c: (c["kind"] == "high", c["pct"])))
