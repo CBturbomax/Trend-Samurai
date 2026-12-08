@@ -70,6 +70,7 @@ zegna
 human made
 # 스포츠·아웃도어
 arcteryx
+veilance
 salomon
 shimano
 yonex

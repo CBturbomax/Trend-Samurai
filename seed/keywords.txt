@@ -125,3 +125,7 @@ aritzia               # 아리치아 ATZ.TO
 # DJ 장비
 pioneer dj            # AlphaTheta (노리츠코키 7744.T 자회사)
 alphatheta            # 노리츠코키 7744.T
+
+# 아웃도어 (2026-12-08 추가)
+arcteryx              # 아머스포츠 AS — 이미 화면에서 추가돼 있으면 건너뜀
+veilance              # 아머스포츠 AS (아크테릭스 도시용 고급 라인)
