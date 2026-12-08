@@ -698,8 +698,8 @@ function multiChart(d,names,cid,title,kind){   // kind: gw·gy·gs(지수, 주�
   else{const n=S.range==='1y'?53:S.range==='3y'?157:ks.length;ks=ks.slice(-n)}
   if(ks.length<2)return '';
   const idx=!!IDX_KIND[kind];
-  if(idx){   // 검색량이 너무 적어 0과 100만 오가는 선(0이 30% 넘음)은 뺌 — 아무 뜻 없는 튐만 그림
-    const keep=raw.map((r,i)=>{const v=ks.map(k=>r[k]).filter(x=>x!=null);return v.length&&v.filter(x=>!x).length<=0.3*v.length?i:-1}).filter(i=>i>=0);
+  if(idx){   // 검색량이 너무 적어 0과 100만 오가는 선(최근 1년 중 0이 30% 넘음)은 뺌 — 아무 뜻 없는 튐만 그림
+    const keep=raw.map((r,i)=>{const v=ks.map(k=>r[k]).filter(x=>x!=null).slice(-52);return v.length&&v.filter(x=>!x).length<=0.3*v.length?i:-1}).filter(i=>i>=0);
     if(keep.length<2)return '';ds=keep.map(i=>ds[i]);raw=keep.map(i=>raw[i])}   // 남는 선이 하나면 라인별 차트는 안 그림(원래 단일 차트로)
   const ser=ds.map((x,i)=>{let pts=Object.fromEntries(ks.filter(k=>raw[i][k]!=null).map(k=>[k,raw[i][k]]));
     if(idx)pts=spikeNorm(pts);   // 보이는 기간 최고 = 100 (2026년 봄 일괄 급등 구간은 빼고)

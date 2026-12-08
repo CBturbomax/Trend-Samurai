@@ -1130,8 +1130,8 @@ def keyword_alerts(d):
                 if pts:
                     done = {k: v[0] for k, v in sorted(pts.items()) if not v[1]}
                     dk = sorted(done)
-                    w104 = [done[k] for k in dk[-104:]]
-                    if sum(1 for v in w104 if not v) > 0.3 * len(w104):   # 0이 30% 넘게 = 검색량이 너무 적어 0/튐만 반복(신고가 판단 안 함)
+                    w104 = [done[k] for k in dk[-52:]]
+                    if sum(1 for v in w104 if not v) > 0.3 * len(w104):   # 최근 1년 중 0이 30% 넘게 = 검색량이 너무 적어 0/튐만 반복(신고가 판단 안 함)
                         continue
                     bad = {dk[i] for i in spike.lone_spikes([done[k] for k in dk])}   # 혼자 팍 튄 주는 전고점에서 뺌
                     cands.append(_highs(label, {k: done[k] for k in dk[-104:] if k not in bad}, None, 26, True, done))   # 차트는 5년 전부
