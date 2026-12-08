@@ -609,8 +609,9 @@ function ipCharts(d){
 function viewReddit(d){   // 전용 커뮤니티가 있으면 '합산' 하나로(범례에서 전용·언급을 골라 볼 수 있음), 없으면 언급 합계만
   const own=Object.keys(d.own).length,ment=Object.keys(d.mentions||{}).length;
   return (d.global&&d.global.enabled?viewGlobal(d):'')+(own&&ment?redditTotal(d):own?viewOwn(d):mentionCharts(d))+ipCharts(d)+(FAMILY[d.keyword]?multiChart(d,FAMILY[d.keyword],'fam-rm',`레딧 · 관련 글 수 · ${d.keyword} 라인별`,'rm'):'')}
-function viewYT(d){return trendChart(d,'youtube')+viewYoutube(d)}
-function viewTiktok(d){
+function viewYT(d){return (famChart(d,'gy','fam-gy-'+S.geo,`유튜브 · 검색 관심도 (${GEO[S.geo]}, 주간)`)||trendChart(d,'youtube'))+viewYoutube(d)}
+function viewTiktok(d){return famChart(d,'tt','fam-tt','틱톡 · 게시물 활동 지수 (주간)')+viewTiktok0(d)}
+function viewTiktok0(d){
   const hist=d.tiktok_history||[],src=d.tiktok_src||{},isV=src.unit==='views',co=(src.label||'').replace(/\s*\(.*$/,'');
   if(hist.length<2)return '<div class="box dim">틱톡 자료 없음</div>';
   const pts=Object.fromEntries(hist.map(r=>[r.week,r.value])),wk=hist.map(r=>r.week);
@@ -654,7 +655,7 @@ const PEER_GROUPS=[
 const PEERS={};   // 키워드 → 같이 볼 키워드들(여러 묶음이면 합침, 하위 라인 포함)
 PEER_GROUPS.forEach(g=>g.names.forEach(n=>g.names.forEach(x=>{if(x!==n)(PEERS[n]||(PEERS[n]=[])).includes(x)||PEERS[n].push(x)})));
 // 한 브랜드의 하위 라인(세이코5·프레사지 등)은 따로 두지 않고 부모 키워드 안에서 한 차트로
-const FAMILY={seiko:['seiko 5','seiko presage','grand seiko'],casio:['g-shock']};
+const FAMILY={seiko:['seiko 5','seiko presage','grand seiko'],casio:['g-shock'],arcteryx:['veilance']};
 const SUB_OF={};Object.entries(FAMILY).forEach(([p,c])=>c.forEach(n=>SUB_OF[n]=p));
 Object.entries(FAMILY).forEach(([p,c])=>{PEERS[p]=[...c,...(PEERS[p]||[]).filter(x=>!c.includes(x))]});
 function kwDatas(d,names){   // 다른 키워드 자료를 받아 둠(없으면 받고 다시 그림)
@@ -673,23 +674,43 @@ function spikeNorm(pts){const ks=Object.keys(pts).sort(),bad=loneSpikes(ks.map(k
   const out=ks.filter((k,i)=>!bad.has(i)&&(k<SPIKE[0]||k>SPIKE[1])).map(k=>pts[k]);const mx=Math.max(1,...(out.length?out:Object.values(pts)));
   return Object.fromEntries(ks.map(k=>[k,Math.min(100,Math.round(pts[k]/mx*100))]))}
 function fmAll(y){const f={...((y||{}).filmot||{})};Object.entries((y||{}).title_m||{}).forEach(([m,v])=>{if(!f[m])f[m]=[v[0],v[1]]});return f}
-function multiChart(d,names,cid,title,kind){   // kind: gw(구글 주간, 지수) · yw(유튜브 주간 업로드) · rm(레딧 월별 글)
-  if(S.geo==='JP'&&kind==='gw')return '';
-  const ds=kwDatas(d,names);if(!ds)return '<div class="box dim">같이 볼 키워드 불러오는 중</div>';
-  const raw=ds.map(x=>kind==='gw'?Object.fromEntries(Object.entries(((x.trends_w||[]).find(t=>t.gprop==='web'&&t.geo===S.geo)||{}).points||{}).map(([k,v])=>[k,v[0]])):kind==='yw'?ytWeekPts(x):kind==='fm'?Object.fromEntries(Object.entries(fmAll(x.youtube)).map(([m,v])=>[m,v[0]])):redditPts(x,0));
+// 지수 차트(검색어마다 최고=100): gw 구글 · gy 유튜브 검색 · gs 구글 쇼핑
+const IDX_KIND={gw:['web',null],gy:['youtube',null],gs:['froogle','WW']};
+const NEW_KIND=new Set(['gy','gs','am','pn','tt']);   // 새로 붙인 종류: 자료 없는 키워드는 빼고, 2개 미만이면 ''(원래 단일 차트로)
+function rawPts(x,kind){
+  if(IDX_KIND[kind]){const [gp,g]=IDX_KIND[kind];return Object.fromEntries(Object.entries(((x.trends_w||[]).find(t=>t.gprop===gp&&t.geo===(g||S.geo))||{}).points||{}).map(([k,v])=>[k,v[0]]))}
+  if(kind==='yw')return ytWeekPts(x);
+  if(kind==='fm')return Object.fromEntries(Object.entries(fmAll(x.youtube)).map(([m,v])=>[m,v[0]]));
+  if(kind==='am')return amzPts(x);
+  if(kind==='pn')return pinPts(x)||{};
+  if(kind==='tt'){const s=x.tiktok_src||{};if(s.unit==='views'||s.unit==='exolyt')return {};   // 회사 해시태그 합산 값은 브랜드끼리 못 겹침
+    return Object.fromEntries((x.tiktok_history||[]).map(r=>[r.week,r.value]))}
+  return redditPts(x,0)}
+function multiChart(d,names,cid,title,kind){   // kind: gw·gy·gs(지수, 주간) · yw(유튜브 주간 업로드) · fm(유튜브 월별) · rm(레딧 월별 글) · am(아마존 월별) · pn(핀터레스트 주간) · tt(틱톡 주간)
+  if(S.geo==='JP'&&(kind==='gw'||kind==='gy'))return '';
+  let ds=kwDatas(d,names);if(!ds)return '<div class="box dim">같이 볼 키워드 불러오는 중</div>';
+  let raw=ds.map(x=>rawPts(x,kind));
+  if(NEW_KIND.has(kind)){const keep=raw.map((r,i)=>Object.keys(r).length?i:-1).filter(i=>i>=0);if(keep.length<2)return '';ds=keep.map(i=>ds[i]);raw=keep.map(i=>raw[i])}
   let ks=[...new Set(raw.flatMap(r=>Object.keys(r)))].sort();
   if(kind==='rm')ks=d.months.filter(m=>m!==d.cur_month);
+  else if(kind==='am')ks=d.months.filter(m=>m>=ks[0]&&m<=ks[ks.length-1]);
   else if(kind==='fm'){}
   else{const n=S.range==='1y'?53:S.range==='3y'?157:ks.length;ks=ks.slice(-n)}
   if(ks.length<2)return '';
+  const idx=!!IDX_KIND[kind];
   const ser=ds.map((x,i)=>{let pts=Object.fromEntries(ks.filter(k=>raw[i][k]!=null).map(k=>[k,raw[i][k]]));
-    if(kind==='gw')pts=spikeNorm(pts);   // 보이는 기간 최고 = 100 (2026년 봄 일괄 급등 구간은 빼고)
+    if(idx)pts=spikeNorm(pts);   // 보이는 기간 최고 = 100 (2026년 봄 일괄 급등 구간은 빼고)
     return{name:x.keyword,color:PAL[i%PAL.length],bold:!i,pts}});
-  const foot=kind==='gw'?'검색어마다 보이는 기간 최고 = 100 (2026년 3~7월 급등은 구글 쪽 일괄 현상이라 빼고, 100에서 자름) — 선끼리 높이 비교는 안 되고 흐름만 비교. 범례를 눌러 끄고 켬.':'범례를 눌러 끄고 켬.';
-  const o=kind==='rm'||kind==='fm'?{months:ks,cur:null}:{daily:true,months:ks,cur:null};
-  return chart(cid,{...o,title,desc:kind==='gw'?'':kind==='yw'?'개/주':'개/월',source:kind==='gw'?'Google Trends':kind==='yw'?'YouTube':kind==='fm'?'Filmot':'arctic-shift',foot,series:ser})}
+  const foot=idx?'검색어마다 보이는 기간 최고 = 100 (2026년 3~7월 급등은 구글 쪽 일괄 현상이라 빼고, 100에서 자름) — 선끼리 높이 비교는 안 되고 흐름만 비교. 범례를 눌러 끄고 켬.'
+    :kind==='pn'||kind==='tt'?'상대 지수라 선끼리 높이 비교는 조심. 범례를 눌러 끄고 켬.':'범례를 눌러 끄고 켬.';
+  const o=kind==='rm'||kind==='fm'||kind==='am'?{months:ks,cur:null}:{daily:true,months:ks,cur:null};
+  const desc=idx||kind==='pn'||kind==='tt'?'':kind==='yw'?'개/주':kind==='am'?'회/월':'개/월';
+  const source=idx?'Google Trends':kind==='yw'?'YouTube':kind==='fm'?'Filmot':kind==='am'?'Momentum Commerce':kind==='pn'?'Pinterest Trends':kind==='tt'?'TickerTrends':'arctic-shift';
+  return chart(cid,{...o,title,desc,source,foot,series:ser})}
+// 하위 라인(FAMILY)이 있으면 부모 키워드 화면의 모든 탭에서 한 차트로 겹쳐 보여 줌
+function famChart(d,kind,cid,title){const f=FAMILY[d.keyword];return f?multiChart(d,f,cid,`${title} · ${d.keyword} 라인별`,kind):''}
 function peerChart(d){const p=PEERS[d.keyword];return p&&S.geo!=='JP'?multiChart(d,p,'peer-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`,'gw'):''}
-function viewGoogle(d){return (peerChart(d)||trendChart(d,'web'))+(S.geo==='JP'?'':shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
+function viewGoogle(d){return (peerChart(d)||trendChart(d,'web'))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},allN=Object.keys(t);if(!allN.length)return '';
   const hid=S.amzHide||(S.amzHide=new Set()),names=allN.filter(k=>!hid.has(k)),cIdx=Object.fromEntries(allN.map((k,j)=>[k,j]));
@@ -707,7 +728,7 @@ function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
    <div class="legend">${rows.map(r=>`<button class="lg amzlg ${hid.has(r.k)?'off':''}" data-k="${esc(r.k)}"><i style="background:${col(r.j)}"></i>${esc(r.k)}</button>`).join('')}</div>
    <div class="chart-box"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>
    <div class="table-wrap"><table class="data-table"><thead><tr><th>검색어</th><th>${lm}</th><th>1년 전</th><th>증감</th></tr></thead><tbody>${rows.map(r=>`<tr><td><i style="display:inline-block;width:10px;height:10px;background:${col(r.j)};margin-right:6px"></i>${esc(r.k)}</td><td>${fmt(Math.round(r.v))}</td><td>${r.p?fmt(Math.round(r.p)):'-'}</td><td>${r.p?((r.v/r.p-1)*100).toFixed(0)+'%':'신규'}</td></tr>`).join('')}</tbody></table></div></section>`}
-function viewAmz(d){return amzChart(d)+amzTerms(d)}
+function viewAmz(d){return (famChart(d,'am','fam-am','아마존 · 검색량 (미국, 월별 추정)')||amzChart(d))+amzTerms(d)}
 const amzPts=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='amazon'&&t.geo==='US');return w?Object.fromEntries(Object.entries(w.points).map(([k,v])=>[k.slice(0,7),v[0]])):{}};
 const PGEO=[['US','미국'],['CA','캐나다'],['GB','영국'],['DE','독일'],['FR','프랑스'],['IT','이탈리아'],['ES','스페인'],['BR','브라질'],['MX','멕시코'],['AR','아르헨티나'],['CO','콜롬비아'],['KR','한국'],['IN','인도'],['ID','인도네시아'],['PH','필리핀']],PGN=Object.fromEntries(PGEO);
 const PGC={US:'#2F6FED',CA:'#E06C75',GB:'#D9534F',DE:'#17A2B8',FR:'#C99A2E',IT:'#8E44AD',ES:'#E83E8C',BR:'#2EA043',MX:'#9CCC65',AR:'#4DD0E1',CO:'#FFB74D',KR:'#C792EA',IN:'#FF8A65',ID:'#B0BEC5',PH:'#F48FB1'};
@@ -728,8 +749,9 @@ const pinSel=()=>{const r=regOf(S.preg);if(S.pgeo!=='AVG'&&!r[2].includes(S.pgeo
   +(S.preg==='WW'?'':`<div class="filters"><div class="toggle-group"><button class="toggle pgeo ${S.pgeo==='AVG'?'on':''}" data-pg="AVG">평균</button>${r[2].map(c=>`<button class="toggle pgeo ${S.pgeo===c?'on':''}" data-pg="${c}">${PGN[c]}</button>`).join('')}</div></div>`)};
 function viewPin(d){
   const cut=ws=>S.range==='1y'?ws.slice(-53):ws;
-  let out=pinSel();const p=pinPts(d);
-  if(!p||!Object.keys(p).length)out+=`<div class="box dim">핀터레스트 자료 없음 (${pinName()})</div>`;
+  let out=pinSel();const p=pinPts(d),fam=famChart(d,'pn','fam-pn-'+S.preg+S.pgeo,`핀터레스트 · 검색 관심도 (${pinName()}, 주간)`);
+  if(fam)out+=fam;
+  else if(!p||!Object.keys(p).length)out+=`<div class="box dim">핀터레스트 자료 없음 (${pinName()})</div>`;
   else{const weeks=cut(Object.keys(p).sort());
     out+=chart('pin-w-'+S.preg+S.pgeo,{daily:true,months:weeks,cur:null,title:`핀터레스트 · 검색 관심도 (${pinName()}, 주간)`,desc:'',source:'',foot:'',
       series:[{name:'검색 관심도',color:'#E60023',pts:Object.fromEntries(weeks.map(k=>[k,p[k]]))}]});}
