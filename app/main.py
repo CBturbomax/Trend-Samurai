@@ -1497,11 +1497,11 @@ def trend_cands_stats():
 
 
 @app.post("/api/trend_cands/cleanup")
-def trend_cands_cleanup():
-    """지금 규칙(추적 이름 포함·질문형·행사어)에 안 맞는 후보 지우기."""
+def trend_cands_cleanup(only_src: str = ""):
+    """지금 규칙(추적 이름 포함·질문형·행사어)에 안 맞는 후보 지우기. only_src: 그 출처에서만 잡힌 후보도 지움(규칙 바꾼 뒤 다시 받기)."""
     tr, n = discover.tracked(), 0
-    for r in q("SELECT term FROM trend_cands WHERE status='new'"):
-        if discover._known(r["term"], tr) or not discover._brandish(r["term"]):
+    for r in q("SELECT term, sources FROM trend_cands WHERE status='new'"):
+        if discover._known(r["term"], tr) or not discover._brandish(r["term"]) or (only_src and set(json.loads(r["sources"])) == {only_src}):
             x("DELETE FROM trend_cands WHERE term=?", (r["term"],)); n += 1
     return {"deleted": n}
 
