@@ -40,7 +40,7 @@ girl boy kids kid baby man woman guy guys""".split())
 
 
 def _nz(t):
-    return re.sub(r"[^0-9a-z가-힣ぁ-ヿ一-鿿]+", " ", (t or "").lower()).strip()
+    return re.sub(r"[^0-9a-z가-힣ぁ-ヿ一-鿿]+", " ", re.sub(r"['’]", "", (t or "").lower())).strip()   # kohl's → kohls
 
 
 def tracked():

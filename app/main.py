@@ -1468,6 +1468,12 @@ def trend_cands_status(body: TermIn):
     return {"ok": True}
 
 
+@app.post("/api/trend_cands/rename")
+def trend_cands_rename(old: str, new: str):
+    x("UPDATE trend_cands SET term=? WHERE term=?", (new, old))
+    return {"ok": True}
+
+
 @app.post("/api/trend_cands/run")
 def trend_cands_run():
     threading.Thread(target=discover.run, daemon=True).start()
