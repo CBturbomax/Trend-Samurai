@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config as C
-from . import autotune, db, other, seed, spike, tg, variants, worker
+from . import autotune, db, discover, other, seed, spike, tg, variants, worker
 from .db import q, x
 from .sources import arctic, youtube
 
@@ -170,6 +170,8 @@ async def lifespan(app):
     sched.add_job(worker.refresh_current, "cron", hour="0,6,12,18", minute=40)
     sched.add_job(worker.ytday_enqueue, "cron", hour="0,12", minute=15)   # 유튜브 하루 업로드 수(이틀 전 하루치)
     threading.Thread(target=worker.ytday_enqueue, kwargs={"backfill": 30}, daemon=True).start()
+    sched.add_job(discover.src_gdaily, "cron", hour=9, minute=5)   # '지금 뜨는 검색어'는 매일 모아 둠(한 주에 여러 날 나온 것만 후보)
+    sched.add_job(discover.run, "cron", day_of_week="sun", hour=18, minute=20)   # 추가 후보: 매주(한국 월요일 아침 전에 끝나게)
     sched.add_job(worker.ip_enqueue, "cron", hour="3,15", minute=25)   # 전용 커뮤니티 IP별 글 수(이번 달·지난 달 다시)
     threading.Thread(target=worker.ip_enqueue, daemon=True).start()
     threading.Thread(target=refresh_rank, daemon=True).start()
@@ -1420,6 +1422,56 @@ def tg_chart_preview(kid: int, which: int = 0):
         raise HTTPException(404, "신고가 없음")
     pngs = tgchart.render_svgs([tgchart.svg(d["keyword"], hi)] + ([tgchart.svg_others(d["keyword"], rest)] if rest else []))
     return Response(pngs[min(which, len(pngs) - 1)], media_type="image/png")
+
+
+# ── 추가 후보 ──────────────────────────────────────────
+@app.get("/cands")
+def cands_page():
+    return FileResponse(C.ROOT / "static" / "cands.html")
+
+
+@app.get("/api/trend_cands")
+def trend_cands(status: str = "new", limit: int = 200):
+    tr = discover.tracked()
+    out = []
+    for r in q("SELECT * FROM trend_cands WHERE status=? ORDER BY score DESC, last_seen DESC LIMIT ?", (status, limit * 2)):
+        if status == "new" and discover._known(r["term"], tr):   # 그 사이 추가한 키워드는 빼기
+            continue
+        d = dict(r)
+        d["sources"] = [{"src": k, "name": discover.NAME.get(k, k), **v} for k, v in json.loads(r["sources"]).items()]
+        out.append(d)
+    run = (q("SELECT value FROM meta WHERE key='discover_run'") or [{"value": None}])[0]["value"]
+    return {"items": out[:limit], "last_run": run}
+
+
+class CandIn(BaseModel):
+    source: str
+    items: list[dict]   # [{term, desc, companies?}]
+
+
+@app.post("/api/trend_cands")
+def trend_cands_add(body: CandIn):
+    """Claude 주간 점검(TickerTrends·아마존·수출 등)이 찾은 후보를 올림."""
+    rows = [(i["term"], i.get("desc", ""), {}) for i in body.items if i.get("term")]
+    comp = {discover._nz(i["term"]): i.get("companies") for i in body.items if i.get("companies")}
+    return {"ok": True, "saved": discover.save(body.source, rows, comp)}
+
+
+class TermIn(BaseModel):
+    term: str
+    status: str = "dismissed"
+
+
+@app.post("/api/trend_cands/status")
+def trend_cands_status(body: TermIn):
+    x("UPDATE trend_cands SET status=? WHERE term=?", (body.status, discover._nz(body.term)))
+    return {"ok": True}
+
+
+@app.post("/api/trend_cands/run")
+def trend_cands_run():
+    threading.Thread(target=discover.run, daemon=True).start()
+    return {"ok": True}
 
 
 @app.get("/api/usage")
