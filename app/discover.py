@@ -20,6 +20,7 @@ import requests
 
 from .db import q, x
 
+WEAK = {"pinterest", "gdaily", "wiki"}   # 일반어·뉴스가 많아 혼자서는 후보로 안 띄움(다른 출처 확인용)
 W = {"related": 3, "gdaily": 1, "reddit": 2, "youtube": 2, "pinterest": 2, "wiki": 1,
      "tickertrends": 3, "amazon": 4, "export": 5, "tiktok": 2, "naver": 2, "x": 1}
 NAME = {"related": "구글 연관 급상승", "gdaily": "구글 오늘의 검색어", "reddit": "레딧 언급 급증", "youtube": "유튜브 제목 급증",
@@ -193,22 +194,25 @@ def src_reddit(subs=12):
 
 
 def src_pinterest():
-    """핀터레스트 미국 급상승 검색어(공개 '트렌드' 화면이 쓰는 목록)."""
-    try:
-        r = requests.get("https://trends.pinterest.com/top_trends_filtered/", headers={**UA, "Referer": "https://trends.pinterest.com/"},
-                         params={"lookbackWindow": 2, "rankingMethod": 2, "country": "US", "trendsPreset": 3}, timeout=30)
-        rows = r.json()
-        rows = rows.get("data", rows) if isinstance(rows, dict) else rows
-    except Exception as e:
-        print("discover pinterest:", type(e).__name__, flush=True)
-        return []
-    out = []
-    for it in rows or []:
-        t = it.get("term") if isinstance(it, dict) else None
-        if t:
-            g = it.get("weeklyChange") or it.get("monthlyChange") or it.get("yearlyChange")
-            out.append((t, f"핀터레스트 급상승{f' +{g}%' if g else ''}", {"chg": g}))
-    return out
+    """핀터레스트 미국 급상승 검색어(공개 '트렌드' 화면 목록). 일반어(네일·배경화면)가 많아 다른 출처 확인용으로만 씀."""
+    end = (dt.date.today() - dt.timedelta(days=(dt.date.today().weekday() + 1) % 7 + 7)).isoformat()
+    out = {}
+    for preset in (1, 3):
+        try:
+            r = requests.get("https://trends.pinterest.com/top_trends_filtered/", timeout=30,
+                             headers={**UA, "Referer": "https://trends.pinterest.com/", "Accept": "application/json, text/plain, */*"},
+                             params={"lookbackWindow": 2, "endDate": end, "country": "US", "trendsPreset": preset, "numTermsToReturn": 50,
+                                     "rankingMethod": 2, "interests": "", "ageBuckets": "", "genders": "", "keyword": "",
+                                     "normalizeAgainstGroup": "false"})
+            rows = r.json().get("values", [])
+        except Exception as e:
+            print("discover pinterest:", type(e).__name__, flush=True)
+            continue
+        for it in rows:
+            y = (it.get("yoy_change") or {}).get("value")
+            if it.get("term") and y and y >= 100:
+                out[it["term"]] = (it["term"], f"핀터레스트 급상승 · 1년 +{int(y)}%", {"yoy": y})
+    return list(out.values())
 
 
 def wiki_growth(term):

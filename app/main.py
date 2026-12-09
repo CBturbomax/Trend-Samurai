@@ -1439,6 +1439,8 @@ def trend_cands(status: str = "new", limit: int = 200):
             continue
         d = dict(r)
         d["sources"] = [{"src": k, "name": discover.NAME.get(k, k), **v} for k, v in json.loads(r["sources"]).items()]
+        if status == "new" and all(s["src"] in discover.WEAK for s in d["sources"]):
+            continue
         out.append(d)
     run = (q("SELECT value FROM meta WHERE key='discover_run'") or [{"value": None}])[0]["value"]
     return {"items": out[:limit], "last_run": run}
