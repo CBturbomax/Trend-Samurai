@@ -20,7 +20,7 @@ import requests
 
 from .db import q, x
 
-WEAK = {"pinterest", "gdaily", "wiki", "youtube"}   # 일반어·뉴스가 많아 혼자서는 후보로 안 띄움(다른 출처 확인용)
+WEAK = {"pinterest", "gdaily", "wiki", "youtube", "reddit"}   # 일반어·뉴스가 많아 혼자서는 후보로 안 띄움(다른 출처 확인용)
 W = {"related": 3, "gdaily": 1, "reddit": 2, "youtube": 2, "pinterest": 2, "wiki": 1,
      "tickertrends": 3, "amazon": 4, "export": 5, "tiktok": 2, "naver": 2, "x": 1}
 NAME = {"related": "구글 연관 급상승", "gdaily": "구글 오늘의 검색어", "reddit": "레딧 언급 급증", "youtube": "유튜브 제목 급증",
