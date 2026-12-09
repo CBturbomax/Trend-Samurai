@@ -1477,7 +1477,10 @@ def trend_cands_rename(old: str, new: str):
 
 
 @app.post("/api/trend_cands/run")
-def trend_cands_run(only: str = ""):
+def trend_cands_run(only: str = "", sync: int = 0):
+    if sync:   # 확인용: 바로 돌려 결과(출처별) 돌려줌
+        discover.run(set(only.split(",")) if only else None)
+        return trend_cands_stats()
     threading.Thread(target=discover.run, args=(set(only.split(",")) if only else None,), daemon=True).start()
     return {"ok": True}
 
