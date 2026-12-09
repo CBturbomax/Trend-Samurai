@@ -64,7 +64,8 @@ def _known(term, tr):
 JUNK = set("""how what when where why who which cuando porque como donde dia de para del la el los las le les des du und der die das
 code codes location locations deal deals sale black friday cyber monday advent calendar calendario calendrier adventskalender
 kalendarz adwentowy christmas halloween gift gifts coupon promo near me login price prices release date chapters chapter map
-cheat cheats walkthrough wiki list vs meaning stock""".split())
+cheat cheats walkthrough wiki list vs meaning stock vlogmas film set studio academy episode season trailer movie
+unboxing review haul""".split())
 
 
 def _brandish(term):
@@ -149,20 +150,23 @@ def src_youtube():
     """모아 둔 유튜브 영상 제목: 최근 30일 vs 그 전 120일."""
     d30 = (dt.date.today() - dt.timedelta(days=30)).isoformat()
     d150 = (dt.date.today() - dt.timedelta(days=150)).isoformat()
-    rec, base, nr, nb = Counter(), Counter(), 0, 0
-    for r in q("SELECT published, title FROM yt_videos WHERE published>=?", (d150,)):
+    rec, base, nr, nb, chans = Counter(), Counter(), 0, 0, {}
+    for r in q("SELECT DISTINCT video_id, published, title, channel FROM yt_videos WHERE published>=?", (d150,)):
         g = _grams(r["title"])
         if r["published"] >= d30:
             rec.update(g); nr += 1
+            for t in g:
+                chans.setdefault(t, set()).add(r["channel"])
         else:
             base.update(g); nb += 1
+    rec = Counter({t: c for t, c in rec.items() if len(chans.get(t, ())) >= 6})   # 채널 6곳 넘게서 나온 말만(한 채널 연재물 거름)
     return [(t, f"유튜브 제목 30일 {c}회 · 평소의 {k}배", {"n": c, "x": k}) for t, c, k in _spikes(rec, base, nr, nb, 10)]
 
 
 def src_reddit(subs=12):
     """추적 중인 커뮤니티(많이 쓰는 순 subs개) 글 제목: 최근 14일 vs 그 전 6주(창마다 최대 300개 글)."""
     from .sources import arctic
-    names = [r["sub"] for r in q("SELECT sub, COUNT(*) n FROM subreddits GROUP BY lower(sub) ORDER BY n DESC LIMIT ?", (subs,))]
+    names = [r["name"] for r in q("SELECT name, COUNT(*) n FROM subreddits GROUP BY lower(name) ORDER BY n DESC LIMIT ?", (subs,))]
     now = int(time.time())
     rec, base, nr, nb = Counter(), Counter(), 0, 0
     for s in names:

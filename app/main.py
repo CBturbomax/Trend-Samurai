@@ -1480,6 +1480,15 @@ def trend_cands_run(only: str = ""):
     return {"ok": True}
 
 
+@app.get("/api/debug/pin_trends")
+def debug_pin_trends(path: str = "top_trends_filtered/", qs: str = ""):
+    """핀터레스트 트렌드 급상승 목록 주소 확인용(trends.pinterest.com만)."""
+    import urllib.parse
+    r = requests.get("https://trends.pinterest.com/" + path.lstrip("/"), params=dict(urllib.parse.parse_qsl(qs)),
+                     headers={**discover.UA, "Referer": "https://trends.pinterest.com/", "Accept": "application/json, text/plain, */*"}, timeout=30)
+    return {"status": r.status_code, "ctype": r.headers.get("content-type"), "head": r.text[:1500]}
+
+
 @app.get("/api/trend_cands/stats")
 def trend_cands_stats():
     return json.loads((q("SELECT value FROM meta WHERE key='discover_stats'") or [{"value": "{}"}])[0]["value"])
