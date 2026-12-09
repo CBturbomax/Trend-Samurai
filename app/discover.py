@@ -57,7 +57,20 @@ def _known(term, tr):
     n = _nz(term)
     if not n or n in tr or n.replace(" ", "") in tr:
         return True
-    return any(w in tr for w in n.split() if len(w) >= 4)   # 'medicube pdrn'처럼 추적 이름이 들어 있으면 이미 보는 것
+    p = f" {n} "
+    return any(len(t) >= 3 and f" {t} " in p for t in tr)   # 'nintendo switch 2 deals'처럼 추적 이름이 통째로 들어 있으면 이미 보는 것
+
+
+JUNK = set("""how what when where why who which cuando porque como donde dia de para del la el los las le les des du und der die das
+code codes location locations deal deals sale black friday cyber monday advent calendar calendario calendrier adventskalender
+kalendarz adwentowy christmas halloween gift gifts coupon promo near me login price prices release date chapters chapter map
+cheat cheats walkthrough wiki list vs meaning stock""".split())
+
+
+def _brandish(term):
+    """후보로 쓸 만한 모양: 1~3낱말, 질문·쇼핑 행사·장소 같은 말 없음."""
+    w = _nz(term).split()
+    return 1 <= len(w) <= 3 and not any(t in JUNK for t in w)
 
 
 def _grams(title):
@@ -102,6 +115,8 @@ def src_related(limit=40):
         if rq is not None:
             for _, row in rq.head(10).iterrows():
                 v = row["value"]
+                if v < 250:   # 조금 오른 건 빼고(+250% 이상·급등만)
+                    continue
                 out.append((row["query"], f"{k} 연관 +{v}%" if v < 5000 else f"{k} 연관 급등(Breakout)", {"from": k, "pct": int(v)}))
         time.sleep(20)
     return out
@@ -216,7 +231,7 @@ def save(src, rows, companies=None):
     tr, now, n = tracked(), dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), 0
     for term, desc, extra in rows:
         term = _nz(term)
-        if len(term) < 3 or _known(term, tr):
+        if len(term) < 3 or _known(term, tr) or not _brandish(term):
             continue
         old = q("SELECT sources, status, companies FROM trend_cands WHERE term=?", (term,))
         if old and old[0]["status"] in ("dismissed", "added"):
@@ -242,15 +257,21 @@ def rescore():
         x("UPDATE trend_cands SET score=? WHERE term=?", (sc, r["term"]))
 
 
-def run():
-    """서버 쪽 출처 전부 한 번(주 1회). 출처 하나가 실패해도 나머지는 계속."""
+def run(only=None):
+    """서버 쪽 출처 전부 한 번(주 1회). 출처 하나가 실패해도 나머지는 계속. 출처별 결과는 meta discover_stats."""
+    stats = {}
     for name, fn in (("gdaily", src_gdaily), ("youtube", src_youtube), ("pinterest", src_pinterest),
                      ("reddit", src_reddit), ("related", src_related)):
+        if only and name not in only:
+            continue
         try:
             rows = fn()
-            print(f"discover {name}: {len(rows)}개 → 저장 {save(name, rows)}", flush=True)
+            stats[name] = {"found": len(rows), "saved": save(name, rows), "sample": [r[0] for r in rows[:8]]}
         except Exception as e:
-            print("discover", name, "실패:", type(e).__name__, e, flush=True)
+            stats[name] = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
+        x("INSERT OR REPLACE INTO meta VALUES('discover_stats',?,?)", (json.dumps(stats, ensure_ascii=False), time.time()))
+    if only:
+        return
     # 위키백과: 점수 높은 후보 40개만 확인
     for r in q("SELECT term FROM trend_cands WHERE status='new' ORDER BY score DESC LIMIT 40"):
         g = wiki_growth(r["term"])
