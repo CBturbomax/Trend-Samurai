@@ -433,7 +433,16 @@ def wm_apply_reviews(pid, rows, full_page=50):
 APISH = "https://api.api.sh/walmart/v1"
 
 
+APISH_MONTH_CAP = 900   # 무료 월 1,000회 — 넘기 전에 멈춤 (12월은 시험으로 약 60회 이미 씀)
+WM_REVIEW_TOP = 20      # 별점 수 상위 20개 상품만 글 리뷰를 따라감 (하루 약 25회 = 월 약 780회)
+
+
 def _apish(path, **params):
+    key = f"other:walmart_blokees:credits:{dt.datetime.utcnow():%Y-%m}"
+    used = int(((q("SELECT value FROM meta WHERE key=?", (key,)) or [{"value": "0"}])[0]["value"]) or 0)
+    if used >= APISH_MONTH_CAP:
+        raise RuntimeError(f"이번 달 API.SH 사용 {used}회 — 무료 한도 보호로 멈춤")
+    _meta(key, str(used + 1))
     r = requests.get(f"{APISH}/{path}", params=params, timeout=60,
                      headers={"x-api-key": os.environ.get("KT_APISH_KEY", "")})
     r.raise_for_status()
@@ -481,7 +490,7 @@ def refresh_walmart():
     try:
         today = dt.datetime.utcnow().date().isoformat()
         items = []
-        for p in range(1, 9):
+        for p in range(1, 6):
             got = [g for g in _apish_items(_apish("search", q="blokees", sort="best_seller", page=p))
                    if "blokee" in g[1].lower()]
             if not got:
@@ -492,10 +501,10 @@ def refresh_walmart():
             raise ValueError(f"상품 목록을 못 읽음({len(items)}개)")
         for k, (i, name, n) in enumerate(items, 1):
             x("INSERT OR REPLACE INTO wm_list VALUES(?,?,?,?,?)", (today, k, i, name, n))
-        track = {r["id"] for r in q("SELECT id FROM wm_prod")} | {i for i, _, n in items if (n or 0) >= WM_MIN_RATINGS}
+        track = [i for i, _, n in sorted(items, key=lambda g: -(g[2] or 0))[:WM_REVIEW_TOP] if (n or 0) >= WM_MIN_RATINGS]
         names = {i: name for i, name, _ in items}
         done, nodate = 0, 0
-        for pid in sorted(track):
+        for pid in track:
             rows = _apish_reviews(_apish("reviews", url=pid, sort="submission-desc"))
             # 한 쪽(10개)이 다 최근 2일 안이면 잘린 것 → 2쪽까지 더 봄
             if len(rows) >= 10 and min(r[0] for r in rows) >= (dt.date.fromisoformat(today) - dt.timedelta(days=2)).isoformat():
