@@ -16,6 +16,7 @@
 import datetime as dt
 import html
 import json
+import os
 import re
 import threading
 import time
@@ -298,7 +299,8 @@ def roblox_data():
 """미국 월마트 '블로키' 브랜드 페이지.
 - 글 리뷰 작성일(seed/other/walmart_blokees/reviews.csv): 제품별 하루 글 리뷰 수 → 월·주별 IP 합계. 별점만 남긴 평가는 날짜가 없어 빠짐.
 - 베스트셀러순 목록(seed/other/walmart_blokees/daily_listing.csv): 날마다 순위·별점 수.
-- 서버가 12시간마다 직접 받아 보고(월마트가 막으면 실패 사유만 남김), Claude 예약 작업이 매일 같은 자료를 CSV 로 올려 재배포 때 채움.
+- 월마트는 서버 직접 접속을 막음. 레일웨이 변수 KT_APISH_KEY(API.SH, 월 1,000회 무료)가 있으면 서버가 12시간마다 받고,
+  없으면 Claude 예약 작업이 매일 같은 자료를 seed CSV 로 올려 재배포 때 채움.
 """
 WM_DIR = C.ROOT / "seed" / "other" / "walmart_blokees"
 WM_BROWSE = "https://www.walmart.com/browse/blokees/YnJhbmQ6Qmxva2Vlcwieie?sort=best_seller&page={p}"
@@ -427,36 +429,84 @@ def wm_apply_reviews(pid, rows, full_page=50):
     return len(days)
 
 
+APISH = "https://api.api.sh/walmart/v1"
+
+
+def _apish(path, **params):
+    r = requests.get(f"{APISH}/{path}", params=params, timeout=60,
+                     headers={"x-api-key": os.environ.get("KT_APISH_KEY", "")})
+    r.raise_for_status()
+    return r.json()
+
+
+def _apish_items(js):
+    """검색 응답 → [(상품번호, 이름, 리뷰 수)] 순서대로 (필드: id·name·review_count)."""
+    out, seen = [], set()
+    for d in _walk(js):
+        i = d.get("id") or d.get("us_item_id") or d.get("item_id")
+        if i and d.get("name") and "review_count" in d and str(i) not in seen:
+            seen.add(str(i))
+            n = d.get("review_count")
+            out.append((str(i), d["name"], int(n) if isinstance(n, (int, float)) else None))
+    return out
+
+
+_DATE_KEYS = ("submission_time", "submitted_at", "submission_date", "review_date", "date", "created_at", "published_at")
+
+
+def _apish_reviews(js):
+    """리뷰 응답 → [(날짜, 인센티브 여부)]. 날짜 칸 이름이 문서에 없어 흔한 이름을 차례로 봄."""
+    out = []
+    for d in _walk(js):
+        if not isinstance(d, dict) or not any(k in d for k in ("rating", "text", "title", "review_text")):
+            continue
+        day = None
+        for k in _DATE_KEYS:
+            if d.get(k):
+                day = _mdy(d[k])
+                if day:
+                    break
+        if day:
+            out.append((day, "incentiv" in json.dumps(d, ensure_ascii=False).lower()))
+    return out
+
+
 def refresh_walmart():
+    """월마트는 서버 직접 접속을 봇으로 막음 → 월마트 자료 대행 API(API.SH, 월 1,000회 무료) 키가 있을 때만 서버가 받음.
+    키가 없으면 아무것도 안 하고, 자료는 매일 예약 작업이 seed CSV 로 올려 채움."""
+    if not os.environ.get("KT_APISH_KEY"):
+        _meta("other:walmart_blokees:err", "")
+        return {"ok": False, "error": "KT_APISH_KEY 없음 — 매일 예약 작업 자료로 채우는 중"}
     try:
         today = dt.datetime.utcnow().date().isoformat()
         items = []
         for p in range(1, 7):
-            r = requests.get(WM_BROWSE.format(p=p), timeout=40, headers=UA)
-            r.raise_for_status()
-            got = parse_wm_browse(r.text)
+            got = [g for g in _apish_items(_apish("search", q="blokees", sort="best_seller", page=p))
+                   if "blokee" in g[1].lower()]
             if not got:
                 break
-            items += got
-            time.sleep(3)
+            items += [g for g in got if g[0] not in {i for i, _, _ in items}]
+            time.sleep(1)
         if len(items) < 40:
             raise ValueError(f"상품 목록을 못 읽음({len(items)}개)")
         for k, (i, name, n) in enumerate(items, 1):
             x("INSERT OR REPLACE INTO wm_list VALUES(?,?,?,?,?)", (today, k, i, name, n))
         track = {r["id"] for r in q("SELECT id FROM wm_prod")} | {i for i, _, n in items if (n or 0) >= WM_MIN_RATINGS}
         names = {i: name for i, name, _ in items}
+        done, nodate = 0, 0
         for pid in sorted(track):
-            r = requests.get(WM_REV.format(id=pid), timeout=40, headers=UA)
-            if r.status_code == 404:
+            rows = _apish_reviews(_apish("reviews", url=f"https://www.walmart.com/ip/{pid}", sort="submission-desc"))
+            if not rows:
+                nodate += 1
                 continue
-            r.raise_for_status()
             if pid in names:
                 x("INSERT OR IGNORE INTO wm_prod VALUES(?,?)", (pid, names[pid]))
-            wm_apply_reviews(pid, parse_wm_reviews(r.text))
-            time.sleep(3)
-        _meta("other:walmart_blokees:ok", f"{_now()}|{today}|{len(items)}")
+            wm_apply_reviews(pid, rows, full_page=10)
+            done += 1
+            time.sleep(1)
+        _meta("other:walmart_blokees:ok", f"{_now()}|{today}|{len(items)}|리뷰 {done}개 상품, 날짜 못 읽음 {nodate}")
         _meta("other:walmart_blokees:err", "")
-        return {"ok": True, "items": len(items), "tracked": len(track)}
+        return {"ok": True, "items": len(items), "reviews_ok": done, "reviews_nodate": nodate}
     except Exception as e:
         _meta("other:walmart_blokees:err", f"{_now()}|{type(e).__name__}: {e}"[:300])
         return {"ok": False, "error": str(e)[:200]}
@@ -481,7 +531,7 @@ def walmart_data():
     ok = (q("SELECT value FROM meta WHERE key='other:walmart_blokees:ok'") or [{"value": ""}])[0]["value"]
     err = (q("SELECT value FROM meta WHERE key='other:walmart_blokees:err'") or [{"value": ""}])[0]["value"]
     return {"products": prod, "rev": rev, "days": days, "daily": daily, "top": top, "prev": prev,
-            "updated": ok.split("|")[0] if ok else (last or ""), "error": err,
+            "updated": ok.split("|")[0] if ok else (last or ""), "error": err, "status": ok,
             "source": "https://www.walmart.com/browse/blokees/YnJhbmQ6Qmxva2Vlcwieie"}
 
 
