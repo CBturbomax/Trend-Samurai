@@ -15,6 +15,7 @@
 """
 import datetime as dt
 import html
+import json
 import re
 import threading
 import time
@@ -25,7 +26,7 @@ from . import config as C
 from .db import q, x
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox"}
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees"}
 
 
 def for_keyword(name):
@@ -46,6 +47,7 @@ def init():
           PRIMARY KEY(metric, month))""")
     _load_seed()
     _load_roblox_seed()
+    wm_init()
 
 
 def _now():
@@ -126,7 +128,7 @@ def _due(name):
 def _loop():
     time.sleep(30)   # 서버가 다 뜬 뒤에
     while True:
-        for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox)):
+        for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart)):
             if _due(name):
                 _meta(f"other:{name}:try", _now())
                 fn()
@@ -289,5 +291,199 @@ def roblox_data():
     return out
 
 
-REFRESH.update({"steam": refresh_steam, "roblox": refresh_roblox})
-DATA.update({"steam": steam_data, "roblox": roblox_data})
+
+
+
+# ───────────── 월마트 블로키 (키워드 blokees 의 기타 지표) ─────────────
+"""미국 월마트 '블로키' 브랜드 페이지.
+- 글 리뷰 작성일(seed/other/walmart_blokees/reviews.csv): 제품별 하루 글 리뷰 수 → 월·주별 IP 합계. 별점만 남긴 평가는 날짜가 없어 빠짐.
+- 베스트셀러순 목록(seed/other/walmart_blokees/daily_listing.csv): 날마다 순위·별점 수.
+- 서버가 12시간마다 직접 받아 보고(월마트가 막으면 실패 사유만 남김), Claude 예약 작업이 매일 같은 자료를 CSV 로 올려 재배포 때 채움.
+"""
+WM_DIR = C.ROOT / "seed" / "other" / "walmart_blokees"
+WM_BROWSE = "https://www.walmart.com/browse/blokees/YnJhbmQ6Qmxva2Vlcwieie?sort=best_seller&page={p}"
+WM_REV = "https://www.walmart.com/reviews/product/{id}?sort=submission-desc&limit=50&page=1"
+WM_MIN_RATINGS = 50   # 이 이상 별점 받은 상품은 글 리뷰도 따라감
+WM_IP = [("마블", ("marvel", "infinity saga", "deadpool", "wolverine", "spider-man", "venom", "daredevil")),
+         ("스타워즈", ("star wars", "mandalorian", "darth", "skywalker")),
+         ("쥬라기 월드", ("jurassic",)),
+         ("DC", (" dc ", "dc champion", "dc defender", "dc comics", "batman", "superman", "nightwing", "justice league")),
+         ("나루토", ("naruto",)), ("하츠네 미쿠", ("miku",)), ("에반게리온", ("evangelion",)),
+         ("세인트 세이야", ("saint seiya",)), ("록맨", ("mega man",)), ("울트라맨", ("ultraman",)),
+         ("트랜스포머", ("transformers", "transformer", "optimus", "megatron", "bumblebee", "scourge", "mirage", "g1 ",
+                         "galaxy version", "galaxy series", "shining version", "shiny version", "defender version",
+                         "wheels", "classic figure", "classic class", "action edition", "volcanicus", "devastator",
+                         "bruticus", "advent calendar", "starscream", "soundwave", "shockwave", "unicron", "sixshot"))]
+
+
+def wm_ip(title):
+    t = " " + (title or "").lower() + " "
+    for ip, keys in WM_IP:
+        if any(k in t for k in keys):
+            return ip
+    return "기타"
+
+
+def wm_init():
+    x("""CREATE TABLE IF NOT EXISTS wm_rev(id TEXT, day TEXT, n INTEGER, ninc INTEGER, nunk INTEGER,
+          PRIMARY KEY(id, day))""")
+    x("CREATE TABLE IF NOT EXISTS wm_prod(id TEXT PRIMARY KEY, title TEXT)")
+    x("""CREATE TABLE IF NOT EXISTS wm_list(day TEXT, rank INTEGER, id TEXT, title TEXT, ratings INTEGER,
+          PRIMARY KEY(day, rank))""")
+    _wm_load_seed()
+
+
+def _wm_put_rev(pid, day, n, ninc, nunk):
+    # 같은 날을 여러 번 받으면 큰 값을 남김(나중에 받은 쪽이 그날 리뷰를 더 많이 봤음)
+    x("""INSERT INTO wm_rev VALUES(?,?,?,?,?) ON CONFLICT(id, day) DO UPDATE SET
+          n=MAX(n, excluded.n), ninc=MAX(ninc, excluded.ninc), nunk=MIN(nunk, excluded.nunk)""",
+      (pid, day, n, ninc, nunk))
+
+
+def _wm_load_seed():
+    import csv
+    f = WM_DIR / "reviews.csv"
+    if f.exists():
+        agg = {}
+        with f.open(encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                k = (r["walmart_id"], r["date"])
+                a = agg.setdefault(k, [0, 0, 0])
+                a[0] += 1
+                a[1] += r["incentivized"] == "1"
+                a[2] += r["incentivized"] == ""
+                x("INSERT OR IGNORE INTO wm_prod VALUES(?,?)", (r["walmart_id"], r["product"]))
+        for (pid, day), (n, ni, nu) in agg.items():
+            _wm_put_rev(pid, day, n, ni, nu)
+    f = WM_DIR / "daily_listing.csv"
+    if f.exists():
+        with f.open(encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                x("INSERT OR IGNORE INTO wm_list VALUES(?,?,?,?,?)",
+                  (r["date"], int(r["rank"]), r["walmart_id"], r["title"],
+                   int(r["ratings"]) if r["ratings"] else None))
+
+
+def _next_data(text):
+    m = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', text, re.S)
+    if not m:
+        raise ValueError("페이지 자료(__NEXT_DATA__)가 없음 — 월마트가 봇으로 보고 막았을 수 있음")
+    return json.loads(m.group(1))
+
+
+def _walk(o):
+    if isinstance(o, dict):
+        yield o
+        for v in o.values():
+            yield from _walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _walk(v)
+
+
+def parse_wm_browse(text):
+    """브랜드 페이지 → [(상품번호, 이름, 별점 수)] 페이지 순서대로."""
+    data = _next_data(text)
+    root = next((d["itemStacks"] for d in _walk(data) if isinstance(d.get("itemStacks"), list)), data)
+    out, seen = [], set()
+    for d in _walk(root):
+        i = d.get("usItemId")
+        if i and d.get("name") and str(i) not in seen:
+            seen.add(str(i))
+            n = d.get("numberOfReviews")
+            out.append((str(i), d["name"], int(n) if isinstance(n, (int, float)) else None))
+    return out
+
+
+def _mdy(s):
+    s = str(s)
+    m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        return f"{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+    m = re.match(r"(\d{4}-\d{2}-\d{2})", s)
+    return m.group(1) if m else None
+
+
+def parse_wm_reviews(text):
+    """리뷰 페이지(최신순) → [(날짜, 인센티브 여부)]."""
+    out = []
+    for d in _walk(_next_data(text)):
+        t = d.get("reviewSubmissionTime")
+        if t and _mdy(t):
+            out.append((_mdy(t), "incentiv" in json.dumps(d, ensure_ascii=False).lower()))
+    return out
+
+
+def wm_apply_reviews(pid, rows, full_page=50):
+    """최신 리뷰 한 쪽을 반영. 쪽이 꽉 찼으면 가장 오래된 날은 잘렸을 수 있어 뺌."""
+    if not rows:
+        return 0
+    days = sorted({d for d, _ in rows})
+    if len(rows) >= full_page:
+        days = days[1:]
+    for day in days:
+        r = [inc for d, inc in rows if d == day]
+        _wm_put_rev(pid, day, len(r), sum(r), 0)
+    return len(days)
+
+
+def refresh_walmart():
+    try:
+        today = dt.datetime.utcnow().date().isoformat()
+        items = []
+        for p in range(1, 7):
+            r = requests.get(WM_BROWSE.format(p=p), timeout=40, headers=UA)
+            r.raise_for_status()
+            got = parse_wm_browse(r.text)
+            if not got:
+                break
+            items += got
+            time.sleep(3)
+        if len(items) < 40:
+            raise ValueError(f"상품 목록을 못 읽음({len(items)}개)")
+        for k, (i, name, n) in enumerate(items, 1):
+            x("INSERT OR REPLACE INTO wm_list VALUES(?,?,?,?,?)", (today, k, i, name, n))
+        track = {r["id"] for r in q("SELECT id FROM wm_prod")} | {i for i, _, n in items if (n or 0) >= WM_MIN_RATINGS}
+        names = {i: name for i, name, _ in items}
+        for pid in sorted(track):
+            r = requests.get(WM_REV.format(id=pid), timeout=40, headers=UA)
+            if r.status_code == 404:
+                continue
+            r.raise_for_status()
+            if pid in names:
+                x("INSERT OR IGNORE INTO wm_prod VALUES(?,?)", (pid, names[pid]))
+            wm_apply_reviews(pid, parse_wm_reviews(r.text))
+            time.sleep(3)
+        _meta("other:walmart_blokees:ok", f"{_now()}|{today}|{len(items)}")
+        _meta("other:walmart_blokees:err", "")
+        return {"ok": True, "items": len(items), "tracked": len(track)}
+    except Exception as e:
+        _meta("other:walmart_blokees:err", f"{_now()}|{type(e).__name__}: {e}"[:300])
+        return {"ok": False, "error": str(e)[:200]}
+
+
+def walmart_data():
+    prod = {r["id"]: {"title": r["title"], "ip": wm_ip(r["title"])} for r in q("SELECT id, title FROM wm_prod")}
+    rev = [[r["id"], r["day"], r["n"], r["ninc"]] for r in q("SELECT id, day, n, ninc FROM wm_rev ORDER BY day")]
+    days = [r["day"] for r in q("SELECT DISTINCT day FROM wm_list ORDER BY day")]
+    daily = {}   # 날 → IP → [별점 합계, 상위 40 안 상품 수, 상품 수]
+    for r in q("SELECT day, rank, title, ratings FROM wm_list"):
+        a = daily.setdefault(r["day"], {}).setdefault(wm_ip(r["title"]), [0, 0, 0])
+        a[0] += r["ratings"] or 0
+        a[1] += r["rank"] <= 40
+        a[2] += 1
+    last = days[-1] if days else None
+    top = [[r["rank"], r["id"], r["title"], wm_ip(r["title"]), r["ratings"]]
+           for r in q("SELECT rank, id, title, ratings FROM wm_list WHERE day=? ORDER BY rank", (last,))] if last else []
+    prev = {}
+    if len(days) > 1:
+        prev = {r["id"]: r["ratings"] for r in q("SELECT id, ratings FROM wm_list WHERE day=?", (days[-2],))}
+    ok = (q("SELECT value FROM meta WHERE key='other:walmart_blokees:ok'") or [{"value": ""}])[0]["value"]
+    err = (q("SELECT value FROM meta WHERE key='other:walmart_blokees:err'") or [{"value": ""}])[0]["value"]
+    return {"products": prod, "rev": rev, "days": days, "daily": daily, "top": top, "prev": prev,
+            "updated": ok.split("|")[0] if ok else (last or ""), "error": err,
+            "source": "https://www.walmart.com/browse/blokees/YnJhbmQ6Qmxva2Vlcwieie"}
+
+
+REFRESH.update({"steam": refresh_steam, "roblox": refresh_roblox, "walmart_blokees": refresh_walmart})
+DATA.update({"steam": steam_data, "roblox": roblox_data, "walmart_blokees": walmart_data})
