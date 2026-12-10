@@ -121,10 +121,15 @@ def refresh_steam():
 
 
 def _due(name):
-    """마지막 '시도' 뒤 12시간(월마트는 무료 횟수 아끼려 24시간)이 지났으면 True (실패해도 30분마다 두드리지 않게)."""
+    """마지막 '시도' 뒤 12시간이 지났으면 True (실패해도 30분마다 두드리지 않게).
+    월마트는 주 1번: 한국 시간 일요일 밤 9시 이후, 지난 시도에서 6일 넘게 지났을 때만."""
     last = q("SELECT updated_at FROM meta WHERE key=?", (f"other:{name}:try",))
-    every = 86400 if name == "walmart_blokees" else EVERY
-    return not last or time.time() - last[0]["updated_at"] > every - 60
+    if name == "walmart_blokees":
+        kst = dt.datetime.utcnow() + dt.timedelta(hours=9)
+        if kst.weekday() != 6 or kst.hour < 21:
+            return False
+        return not last or time.time() - last[0]["updated_at"] > 6 * 86400
+    return not last or time.time() - last[0]["updated_at"] > EVERY - 60
 
 
 def _loop():
@@ -434,7 +439,7 @@ APISH = "https://api.api.sh/walmart/v1"
 
 
 APISH_MONTH_CAP = 900   # 무료 월 1,000회 — 넘기 전에 멈춤 (12월은 시험으로 약 60회 이미 씀)
-WM_REVIEW_TOP = 20      # 별점 수 상위 20개 상품만 글 리뷰를 따라감 (하루 약 25회 = 월 약 780회)
+WM_REVIEW_PAGES = 6     # 상품당 리뷰 최대 6쪽(60개) — 주 1번이라 지난 2주 치를 다 덮을 만큼 넘김
 
 
 def _apish(path, **params):
@@ -483,10 +488,10 @@ def _apish_reviews(js):
 
 def refresh_walmart():
     """월마트는 서버 직접 접속을 봇으로 막음 → 월마트 자료 대행 API(API.SH, 월 1,000회 무료) 키가 있을 때만 서버가 받음.
-    키가 없으면 아무것도 안 하고, 자료는 매일 예약 작업이 seed CSV 로 올려 채움."""
+    주 1번(일요일 밤) 받음: 목록 5쪽 + 별점 50개 넘는 상품 리뷰(지난 2주 치). 월 약 300~400회."""
     if not os.environ.get("KT_APISH_KEY"):
         _meta("other:walmart_blokees:err", "")
-        return {"ok": False, "error": "KT_APISH_KEY 없음 — 매일 예약 작업 자료로 채우는 중"}
+        return {"ok": False, "error": "KT_APISH_KEY 없음"}
     try:
         today = dt.datetime.utcnow().date().isoformat()
         items = []
@@ -501,24 +506,30 @@ def refresh_walmart():
             raise ValueError(f"상품 목록을 못 읽음({len(items)}개)")
         for k, (i, name, n) in enumerate(items, 1):
             x("INSERT OR REPLACE INTO wm_list VALUES(?,?,?,?,?)", (today, k, i, name, n))
-        track = [i for i, _, n in sorted(items, key=lambda g: -(g[2] or 0))[:WM_REVIEW_TOP] if (n or 0) >= WM_MIN_RATINGS]
+        track = [i for i, _, n in items if (n or 0) >= WM_MIN_RATINGS]   # 별점 50개 넘는 상품 전부
         names = {i: name for i, name, _ in items}
-        done, nodate = 0, 0
+        # 월마트는 리뷰를 며칠 늦게 올림 → 지난 2주 치까지 다시 훑어 늦게 붙은 리뷰도 채움
+        cutoff = (dt.date.fromisoformat(today) - dt.timedelta(days=14)).isoformat()
+        done, nodate, calls = 0, 0, 0
         for pid in track:
-            rows = _apish_reviews(_apish("reviews", url=pid, sort="submission-desc"))
-            # 한 쪽(10개)이 다 최근 2일 안이면 잘린 것 → 2쪽까지 더 봄
-            if len(rows) >= 10 and min(r[0] for r in rows) >= (dt.date.fromisoformat(today) - dt.timedelta(days=2)).isoformat():
+            rows, full = [], False
+            for pg in range(1, WM_REVIEW_PAGES + 1):
+                got = _apish_reviews(_apish("reviews", url=pid, sort="submission-desc", page=pg))
+                calls += 1
                 time.sleep(1)
-                rows += _apish_reviews(_apish("reviews", url=pid, sort="submission-desc", page=2))
+                rows += got
+                full = len(got) >= 10
+                if not full or min(r[0] for r in got) < cutoff:
+                    break
             if not rows:
                 nodate += 1
                 continue
             if pid in names:
                 x("INSERT OR IGNORE INTO wm_prod VALUES(?,?)", (pid, names[pid]))
-            wm_apply_reviews(pid, rows, full_page=10)
+            # 마지막 쪽이 꽉 찼으면 가장 오래된 날은 잘렸을 수 있어 뺌
+            wm_apply_reviews(pid, rows, full_page=len(rows) if full else len(rows) + 1)
             done += 1
-            time.sleep(1)
-        _meta("other:walmart_blokees:ok", f"{_now()}|{today}|{len(items)}|리뷰 {done}개 상품, 날짜 못 읽음 {nodate}")
+        _meta("other:walmart_blokees:ok", f"{_now()}|{today}|{len(items)}|리뷰 {done}개 상품({calls}회), 날짜 못 읽음 {nodate}")
         _meta("other:walmart_blokees:err", "")
         return {"ok": True, "items": len(items), "reviews_ok": done, "reviews_nodate": nodate}
     except Exception as e:
