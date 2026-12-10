@@ -121,9 +121,10 @@ def refresh_steam():
 
 
 def _due(name):
-    """마지막 '시도' 뒤 12시간이 지났으면 True (실패해도 30분마다 두드리지 않게)."""
+    """마지막 '시도' 뒤 12시간(월마트는 무료 횟수 아끼려 24시간)이 지났으면 True (실패해도 30분마다 두드리지 않게)."""
     last = q("SELECT updated_at FROM meta WHERE key=?", (f"other:{name}:try",))
-    return not last or time.time() - last[0]["updated_at"] > EVERY - 60
+    every = 86400 if name == "walmart_blokees" else EVERY
+    return not last or time.time() - last[0]["updated_at"] > every - 60
 
 
 def _loop():
@@ -444,7 +445,7 @@ def _apish_items(js):
     out, seen = [], set()
     for d in _walk(js):
         i = d.get("id") or d.get("us_item_id") or d.get("item_id")
-        if i and d.get("name") and "review_count" in d and str(i) not in seen:
+        if i and d.get("name") and "review_count" in d and not d.get("sponsored") and str(i) not in seen:
             seen.add(str(i))
             n = d.get("review_count")
             out.append((str(i), d["name"], int(n) if isinstance(n, (int, float)) else None))
@@ -480,7 +481,7 @@ def refresh_walmart():
     try:
         today = dt.datetime.utcnow().date().isoformat()
         items = []
-        for p in range(1, 7):
+        for p in range(1, 9):
             got = [g for g in _apish_items(_apish("search", q="blokees", sort="best_seller", page=p))
                    if "blokee" in g[1].lower()]
             if not got:
@@ -495,7 +496,11 @@ def refresh_walmart():
         names = {i: name for i, name, _ in items}
         done, nodate = 0, 0
         for pid in sorted(track):
-            rows = _apish_reviews(_apish("reviews", url=f"https://www.walmart.com/ip/{pid}", sort="submission-desc"))
+            rows = _apish_reviews(_apish("reviews", url=pid, sort="submission-desc"))
+            # 한 쪽(10개)이 다 최근 2일 안이면 잘린 것 → 2쪽까지 더 봄
+            if len(rows) >= 10 and min(r[0] for r in rows) >= (dt.date.fromisoformat(today) - dt.timedelta(days=2)).isoformat():
+                time.sleep(1)
+                rows += _apish_reviews(_apish("reviews", url=pid, sort="submission-desc", page=2))
             if not rows:
                 nodate += 1
                 continue
