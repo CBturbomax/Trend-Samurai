@@ -1112,7 +1112,7 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(불닭·메디큐�
      <div class="okpi"><div><span>${om(pm)} 글 리뷰</span><strong class="y">${onum(mon[pm]||0)}개</strong></div><div><span>${om(pm)} 전년비</span><strong>${yoy[pm]!=null?pi(yoy[pm]):'–'}</strong></div><div><span>${lastDay?lastDay.slice(5).replace('-','/'):''} 월마트 직판 ${top.length}개 별점 합계</span><strong>${onum(sumR)}개</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
      <p class="desc">${C.note}<br>글 리뷰 = 상품 페이지에 글로 남긴 리뷰(날짜 있음). 별점만 남긴 평가는 날짜가 없어 월별 그래프에서 빠지고 아래 '별점 수'에만 들어감.<br>판매량을 대신하는 어림값 · 자체 집계(공식 수치 아님).</p></section>`
    +oPanel('월별 글 리뷰 수 — 전체','(단위: 개) · 이번 달은 오늘까지',obars(C.g,ms,mon,{}))
-   +oPanel('전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼로 표시 · 전년 같은 달 리뷰 10개 이상일 때만 · 자체 계산(공식 수치 아님)',oline(C.g,ms,yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340}))
+   +(ms.some(m=>yoy[m]!=null)?oPanel('전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼로 표시 · 전년 같은 달 리뷰 10개 이상일 때만 · 자체 계산(공식 수치 아님)',oline(C.g,ms,yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340})):'')
    +oPanel('일반 리뷰 vs 인센티브 리뷰','(단위: 개) · 인센티브 리뷰 = 체험용 제품을 받고 쓴 리뷰(월마트 표시) · 막대 위는 합계',wlegend(['일반 리뷰','인센티브 리뷰'])+wstack(C.g+'5',ms,['일반 리뷰','인센티브 리뷰'].map(k=>({n:k,c:wcol(k),v:INC[k]})),{}))
    +oPanel('제품군별 월별 글 리뷰 수','(단위: 개) · 이번 달은 오늘까지 · 막대 안은 제품군별, 위는 합계',wlegend(SYG)+wstack(C.g+'1',ms,ser(MG),{}))
    +oPanel('최근 12주 주별 글 리뷰 수','(단위: 개) · 월요일 시작 주 · 막대 안은 제품군별, 위는 합계',wlegend(SYG)+wstack(C.g+'2',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
