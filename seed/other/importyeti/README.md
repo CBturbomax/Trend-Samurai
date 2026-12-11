@@ -19,3 +19,10 @@
 - bandai.csv ← https://www.importyeti.com/company/bandai-logipal-america (2023-01)
 - blokees.csv ← https://www.importyeti.com/company/blokees-technology (2026-02)
 - binggrae.csv ← https://www.importyeti.com/supplier/binggrae (2023-01)
+
+## 값 뽑는 코드 (크롬 javascript_tool, 페이지가 다 뜬 뒤)
+첫 "totalShipments" 는 화면 조각일 때가 있어서, 바로 뒤에 "data":{"01/MM/YYYY" 가 오는 것을 찾는다.
+
+    const all=[...document.scripts].map(s=>s.textContent).join('\n').replace(/\\"/g,'"');const i=all.search(/"totalShipments":\{[^{}]{0,200}"data":\{"\d\d\/\d\d\/\d{4}"/);const j=all.indexOf('"data":',i)+7;let d=0,k=j;for(;k<all.length;k++){if(all[k]=='{')d++;else if(all[k]=='}'){d--;if(d==0)break}}const D=JSON.parse(all.slice(j,k+1));Object.entries(D).map(([dt,v])=>[dt.slice(6)+'-'+dt.slice(3,5),v.shipments,v.teu,Math.round(v.weight/1000)]).sort().map(r=>r.join(',')).join(';')
+
+못 찾으면(스크립트 길이가 3만 자 안팎) 로그인하라는 화면이 뜬 것 — 비로그인 조회 한도. 하루에 십여 페이지 넘게 열면 뜬다.
