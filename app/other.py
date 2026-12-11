@@ -27,7 +27,7 @@ from . import config as C
 from .db import q, x
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees"}
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees", "buldak": "walmart_samyang"}
 
 
 def for_keyword(name):
@@ -124,7 +124,7 @@ def _due(name):
     """마지막 '시도' 뒤 12시간이 지났으면 True (실패해도 30분마다 두드리지 않게).
     월마트는 주 1번: 한국 시간 일요일 밤 9시 이후, 지난 시도에서 6일 넘게 지났을 때만."""
     last = q("SELECT updated_at FROM meta WHERE key=?", (f"other:{name}:try",))
-    if name == "walmart_blokees":
+    if name.startswith("walmart_"):
         kst = dt.datetime.utcnow() + dt.timedelta(hours=9)
         if kst.weekday() != 6 or kst.hour < 21:
             return False
@@ -135,7 +135,8 @@ def _due(name):
 def _loop():
     time.sleep(30)   # 서버가 다 뜬 뒤에
     while True:
-        for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart)):
+        for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
+                         ("walmart_samyang", refresh_samyang)):
             if _due(name):
                 _meta(f"other:{name}:try", _now())
                 fn()
@@ -333,17 +334,18 @@ def wm_ip(title):
 
 
 def wm_init():
-    x("""CREATE TABLE IF NOT EXISTS wm_rev(id TEXT, day TEXT, n INTEGER, ninc INTEGER, nunk INTEGER,
-          PRIMARY KEY(id, day))""")
-    x("CREATE TABLE IF NOT EXISTS wm_prod(id TEXT PRIMARY KEY, title TEXT)")
-    x("""CREATE TABLE IF NOT EXISTS wm_list(day TEXT, rank INTEGER, id TEXT, title TEXT, ratings INTEGER,
-          PRIMARY KEY(day, rank))""")
+    for t in ("wm", "sy"):   # wm = 블로키, sy = 삼양식품(불닭)
+        x(f"""CREATE TABLE IF NOT EXISTS {t}_rev(id TEXT, day TEXT, n INTEGER, ninc INTEGER, nunk INTEGER,
+              PRIMARY KEY(id, day))""")
+        x(f"CREATE TABLE IF NOT EXISTS {t}_prod(id TEXT PRIMARY KEY, title TEXT)")
+        x(f"""CREATE TABLE IF NOT EXISTS {t}_list(day TEXT, rank INTEGER, id TEXT, title TEXT, ratings INTEGER,
+              PRIMARY KEY(day, rank))""")
     _wm_load_seed()
 
 
-def _wm_put_rev(pid, day, n, ninc, nunk):
+def _wm_put_rev(pid, day, n, ninc, nunk, tbl="wm"):
     # 같은 날을 여러 번 받으면 큰 값을 남김(나중에 받은 쪽이 그날 리뷰를 더 많이 봤음)
-    x("""INSERT INTO wm_rev VALUES(?,?,?,?,?) ON CONFLICT(id, day) DO UPDATE SET
+    x(f"""INSERT INTO {tbl}_rev VALUES(?,?,?,?,?) ON CONFLICT(id, day) DO UPDATE SET
           n=MAX(n, excluded.n), ninc=MAX(ninc, excluded.ninc), nunk=MIN(nunk, excluded.nunk)""",
       (pid, day, n, ninc, nunk))
 
@@ -422,7 +424,7 @@ def parse_wm_reviews(text):
     return out
 
 
-def wm_apply_reviews(pid, rows, full_page=50):
+def wm_apply_reviews(pid, rows, full_page=50, tbl="wm"):
     """최신 리뷰 한 쪽을 반영. 쪽이 꽉 찼으면 가장 오래된 날은 잘렸을 수 있어 뺌."""
     if not rows:
         return 0
@@ -431,7 +433,7 @@ def wm_apply_reviews(pid, rows, full_page=50):
         days = days[1:]
     for day in days:
         r = [inc for d, inc in rows if d == day]
-        _wm_put_rev(pid, day, len(r), sum(r), 0)
+        _wm_put_rev(pid, day, len(r), sum(r), 0, tbl)
     return len(days)
 
 
@@ -443,7 +445,7 @@ WM_REVIEW_PAGES = 6     # 상품당 리뷰 최대 6쪽(60개) — 주 1번이라
 
 
 def _apish(path, **params):
-    key = f"other:walmart_blokees:credits:{dt.datetime.utcnow():%Y-%m}"
+    key = f"other:walmart_blokees:credits:{dt.datetime.utcnow():%Y-%m}"   # 블로키·불닭 같이 씀
     used = int(((q("SELECT value FROM meta WHERE key=?", (key,)) or [{"value": "0"}])[0]["value"]) or 0)
     if used >= APISH_MONTH_CAP:
         raise RuntimeError(f"이번 달 API.SH 사용 {used}회 — 무료 한도 보호로 멈춤")
@@ -455,14 +457,14 @@ def _apish(path, **params):
 
 
 def _apish_items(js):
-    """검색 응답 → [(상품번호, 이름, 리뷰 수)] 순서대로 (필드: id·name·review_count)."""
+    """검색 응답 → [(상품번호, 이름, 별점 수, 판매자)] 순서대로. 광고 상품은 뺌."""
     out, seen = [], set()
     for d in _walk(js):
         i = d.get("id") or d.get("us_item_id") or d.get("item_id")
         if i and d.get("name") and "review_count" in d and not d.get("sponsored") and str(i) not in seen:
             seen.add(str(i))
             n = d.get("review_count")
-            out.append((str(i), d["name"], int(n) if isinstance(n, (int, float)) else None))
+            out.append((str(i), d["name"], int(n) if isinstance(n, (int, float)) else None, d.get("seller") or ""))
     return out
 
 
@@ -470,7 +472,7 @@ _DATE_KEYS = ("submission_time", "submitted_at", "submission_date", "review_date
 
 
 def _apish_reviews(js):
-    """리뷰 응답 → [(날짜, 인센티브 여부)]. 날짜 칸 이름이 문서에 없어 흔한 이름을 차례로 봄."""
+    """리뷰 응답 → [(날짜, 인센티브 여부)]. 날짜는 리뷰의 date 칸(M/D/YYYY)."""
     out = []
     for d in _walk(js):
         if not isinstance(d, dict) or not any(k in d for k in ("rating", "text", "title", "review_text")):
@@ -486,79 +488,134 @@ def _apish_reviews(js):
     return out
 
 
-def refresh_walmart():
-    """월마트는 서버 직접 접속을 봇으로 막음 → 월마트 자료 대행 API(API.SH, 월 1,000회 무료) 키가 있을 때만 서버가 받음.
-    주 1번(일요일 밤) 받음: 목록 5쪽 + 별점 50개 넘는 상품 리뷰(지난 2주 치). 월 약 300~400회."""
+# ───────────── 삼양식품 불닭 (키워드 buldak 의 기타 지표) ─────────────
+SY_LINES = [("탱글", ("tangle",)), ("맥앤치즈", ("mac & cheese", "mac and cheese", "mac n cheese")),
+            ("소스", ("sauce",)), ("떡볶이", ("tteokbokki", "topokki", "rice cake")),
+            ("컵·큰사발", ("big bowl", " bowl", " cup")), ("봉지라면", ("pack", "ramen", "noodle"))]
+
+
+def sy_line(title):
+    t = " " + (title or "").lower() + " "
+    for k, keys in SY_LINES:
+        if any(w in t for w in keys):
+            return k
+    return "기타"
+
+
+# 브랜드별 설정 — 같은 코드로 받음
+WM_BRANDS = {
+    "walmart_blokees": {
+        "tbl": "wm", "q": "blokees", "pages": 5, "min_items": 40, "group": wm_ip,
+        "keep": lambda name, seller: "blokee" in name.lower(),
+        "track": lambda n: (n or 0) >= WM_MIN_RATINGS,   # 별점 50개 넘는 상품
+        "source": "https://www.walmart.com/browse/blokees/YnJhbmQ6Qmxva2Vlcwieie"},
+    "walmart_samyang": {
+        "tbl": "sy", "q": "samyang", "pages": 3, "min_items": 10, "group": sy_line,
+        # 월마트 직판만(외부 판매자의 묶음 상품은 중복이라 뺌)
+        "keep": lambda name, seller: seller == "Walmart.com" and "samyang" in name.lower(),
+        "track": lambda n: (n or 0) >= 1,                # 직판 상품 전부(신제품 포함)
+        "source": "https://www.walmart.com/search?q=samyang"},
+}
+WM_DEEP_PAGES = 120   # 처음 보는 상품은 리뷰 전체 기간을 거슬러 받음(10개씩, 최대 1,200개)
+
+
+def refresh_wm_brand(key):
+    """월마트는 서버 직접 접속을 봇으로 막음 → 월마트 자료 대행 API(API.SH, 월 1,000회 무료)로 받음.
+    주 1번(일요일 밤): 베스트셀러순 목록 + 추적 상품 리뷰(지난 2주 치, 처음 보는 상품은 전체 기간)."""
+    cfg, tbl = WM_BRANDS[key], WM_BRANDS[key]["tbl"]
     if not os.environ.get("KT_APISH_KEY"):
-        _meta("other:walmart_blokees:err", "")
+        _meta(f"other:{key}:err", "")
         return {"ok": False, "error": "KT_APISH_KEY 없음"}
     try:
         today = dt.datetime.utcnow().date().isoformat()
-        items = []
-        for p in range(1, 6):
-            got = [g for g in _apish_items(_apish("search", q="blokees", sort="best_seller", page=p))
-                   if "blokee" in g[1].lower()]
-            if not got:
-                break
-            items += [g for g in got if g[0] not in {i for i, _, _ in items}]
+        items, seen = [], set()
+        for p in range(1, cfg["pages"] + 1):
+            raw = _apish_items(_apish("search", q=cfg["q"], sort="best_seller", page=p))
             time.sleep(1)
-        if len(items) < 40:
+            if not raw:
+                break
+            for g in raw:
+                if cfg["keep"](g[1], g[3]) and g[0] not in seen:
+                    seen.add(g[0])
+                    items.append(g)
+        if len(items) < cfg["min_items"]:
             raise ValueError(f"상품 목록을 못 읽음({len(items)}개)")
-        for k, (i, name, n) in enumerate(items, 1):
-            x("INSERT OR REPLACE INTO wm_list VALUES(?,?,?,?,?)", (today, k, i, name, n))
-        track = [i for i, _, n in items if (n or 0) >= WM_MIN_RATINGS]   # 별점 50개 넘는 상품 전부
-        names = {i: name for i, name, _ in items}
+        x(f"DELETE FROM {tbl}_list WHERE day=?", (today,))
+        for k, (i, name, n, _) in enumerate(items, 1):
+            x(f"INSERT OR REPLACE INTO {tbl}_list VALUES(?,?,?,?,?)", (today, k, i, name, n))
+        track = [i for i, _, n, _ in items if cfg["track"](n)]
+        names = {i: name for i, name, _, _ in items}
+        known = {r["id"] for r in q(f"SELECT DISTINCT id FROM {tbl}_rev")}
         # 월마트는 리뷰를 며칠 늦게 올림 → 지난 2주 치까지 다시 훑어 늦게 붙은 리뷰도 채움
         cutoff = (dt.date.fromisoformat(today) - dt.timedelta(days=14)).isoformat()
-        done, nodate, calls = 0, 0, 0
+        done, nodate, calls, deep = 0, 0, 0, 0
         for pid in track:
+            first = pid not in known
+            deep += first
             rows, full = [], False
-            for pg in range(1, WM_REVIEW_PAGES + 1):
+            for pg in range(1, (WM_DEEP_PAGES if first else WM_REVIEW_PAGES) + 1):
                 got = _apish_reviews(_apish("reviews", url=pid, sort="submission-desc", page=pg))
                 calls += 1
                 time.sleep(1)
                 rows += got
                 full = len(got) >= 10
-                if not full or min(r[0] for r in got) < cutoff:
+                if not full or (not first and min(r[0] for r in got) < cutoff):
                     break
             if not rows:
                 nodate += 1
                 continue
-            if pid in names:
-                x("INSERT OR IGNORE INTO wm_prod VALUES(?,?)", (pid, names[pid]))
+            x(f"INSERT OR IGNORE INTO {tbl}_prod VALUES(?,?)", (pid, names.get(pid, pid)))
             # 마지막 쪽이 꽉 찼으면 가장 오래된 날은 잘렸을 수 있어 뺌
-            wm_apply_reviews(pid, rows, full_page=len(rows) if full else len(rows) + 1)
+            wm_apply_reviews(pid, rows, full_page=len(rows) if full else len(rows) + 1, tbl=tbl)
             done += 1
-        _meta("other:walmart_blokees:ok", f"{_now()}|{today}|{len(items)}|리뷰 {done}개 상품({calls}회), 날짜 못 읽음 {nodate}")
-        _meta("other:walmart_blokees:err", "")
-        return {"ok": True, "items": len(items), "reviews_ok": done, "reviews_nodate": nodate}
+        _meta(f"other:{key}:ok", f"{_now()}|{today}|{len(items)}|리뷰 {done}개 상품({calls}회, 처음 받은 상품 {deep}), 날짜 못 읽음 {nodate}")
+        _meta(f"other:{key}:err", "")
+        return {"ok": True, "items": len(items), "reviews_ok": done, "calls": calls, "reviews_nodate": nodate}
     except Exception as e:
-        _meta("other:walmart_blokees:err", f"{_now()}|{type(e).__name__}: {e}"[:300])
+        _meta(f"other:{key}:err", f"{_now()}|{type(e).__name__}: {e}"[:300])
         return {"ok": False, "error": str(e)[:200]}
 
 
-def walmart_data():
-    prod = {r["id"]: {"title": r["title"], "ip": wm_ip(r["title"])} for r in q("SELECT id, title FROM wm_prod")}
-    rev = [[r["id"], r["day"], r["n"], r["ninc"]] for r in q("SELECT id, day, n, ninc FROM wm_rev ORDER BY day")]
-    days = [r["day"] for r in q("SELECT DISTINCT day FROM wm_list ORDER BY day")]
-    daily = {}   # 날 → IP → [별점 합계, 상위 40 안 상품 수, 상품 수]
-    for r in q("SELECT day, rank, title, ratings FROM wm_list"):
-        a = daily.setdefault(r["day"], {}).setdefault(wm_ip(r["title"]), [0, 0, 0])
+def wm_brand_data(key):
+    cfg = WM_BRANDS[key]
+    tbl, grp = cfg["tbl"], cfg["group"]
+    prod = {r["id"]: {"title": r["title"], "ip": grp(r["title"])} for r in q(f"SELECT id, title FROM {tbl}_prod")}
+    rev = [[r["id"], r["day"], r["n"], r["ninc"]] for r in q(f"SELECT id, day, n, ninc FROM {tbl}_rev ORDER BY day")]
+    days = [r["day"] for r in q(f"SELECT DISTINCT day FROM {tbl}_list ORDER BY day")]
+    daily = {}   # 날 → 묶음(IP·제품군) → [별점 합계, 상위 40 안 상품 수, 상품 수]
+    for r in q(f"SELECT day, rank, title, ratings FROM {tbl}_list"):
+        a = daily.setdefault(r["day"], {}).setdefault(grp(r["title"]), [0, 0, 0])
         a[0] += r["ratings"] or 0
         a[1] += r["rank"] <= 40
         a[2] += 1
     last = days[-1] if days else None
-    top = [[r["rank"], r["id"], r["title"], wm_ip(r["title"]), r["ratings"]]
-           for r in q("SELECT rank, id, title, ratings FROM wm_list WHERE day=? ORDER BY rank", (last,))] if last else []
+    top = [[r["rank"], r["id"], r["title"], grp(r["title"]), r["ratings"]]
+           for r in q(f"SELECT rank, id, title, ratings FROM {tbl}_list WHERE day=? ORDER BY rank", (last,))] if last else []
     prev = {}
     if len(days) > 1:
-        prev = {r["id"]: r["ratings"] for r in q("SELECT id, ratings FROM wm_list WHERE day=?", (days[-2],))}
-    ok = (q("SELECT value FROM meta WHERE key='other:walmart_blokees:ok'") or [{"value": ""}])[0]["value"]
-    err = (q("SELECT value FROM meta WHERE key='other:walmart_blokees:err'") or [{"value": ""}])[0]["value"]
+        prev = {r["id"]: r["ratings"] for r in q(f"SELECT id, ratings FROM {tbl}_list WHERE day=?", (days[-2],))}
+    ok = (q("SELECT value FROM meta WHERE key=?", (f"other:{key}:ok",)) or [{"value": ""}])[0]["value"]
+    err = (q("SELECT value FROM meta WHERE key=?", (f"other:{key}:err",)) or [{"value": ""}])[0]["value"]
     return {"products": prod, "rev": rev, "days": days, "daily": daily, "top": top, "prev": prev,
-            "updated": ok.split("|")[0] if ok else (last or ""), "error": err, "status": ok,
-            "source": "https://www.walmart.com/browse/blokees/YnJhbmQ6Qmxva2Vlcwieie"}
+            "updated": ok.split("|")[0] if ok else (last or ""), "error": err, "status": ok, "source": cfg["source"]}
 
 
-REFRESH.update({"steam": refresh_steam, "roblox": refresh_roblox, "walmart_blokees": refresh_walmart})
-DATA.update({"steam": steam_data, "roblox": roblox_data, "walmart_blokees": walmart_data})
+def refresh_walmart():
+    return refresh_wm_brand("walmart_blokees")
+
+
+def walmart_data():
+    return wm_brand_data("walmart_blokees")
+
+
+def refresh_samyang():
+    return refresh_wm_brand("walmart_samyang")
+
+
+def samyang_data():
+    return wm_brand_data("walmart_samyang")
+
+
+REFRESH.update({"steam": refresh_steam, "roblox": refresh_roblox, "walmart_blokees": refresh_walmart,
+                "walmart_samyang": refresh_samyang})
+DATA.update({"steam": steam_data, "roblox": roblox_data, "walmart_blokees": walmart_data, "walmart_samyang": samyang_data})

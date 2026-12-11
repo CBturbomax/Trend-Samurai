@@ -630,6 +630,10 @@ def other_get(name: str):
 def other_refresh(name: str):
     if name not in other.REFRESH:
         raise HTTPException(404, "없는 지표")
+    if name.startswith("walmart_"):   # 오래 걸림(처음엔 리뷰 전체 기간) → 뒤에서 돌리고 바로 답함
+        import threading
+        threading.Thread(target=other.REFRESH[name], daemon=True).start()
+        return {"ok": True, "started": True}
     return other.REFRESH[name]()
 
 
