@@ -734,7 +734,7 @@ function jointChart(d){   // 묶음 크기 비교: 같이 요청해 받은 값(�
   return chart('joint-'+d.keyword,{daily:true,months:ks,cur:null,title:`구글 · 검색량 크기 비교 (전세계, 주간) · ${d.keyword} ${w}`,desc:'',source:'Google Trends',
     foot:`같이 요청해 같은 기준으로 받은 값(전체 최고=100)이라 선끼리 높이 비교가 돼요. 기준 검색어 '${r.anchor}' · ${r.at} 받음 · 작은 선은 0 근처로 깔릴 수 있음.`,series:ser})}
 function hasGrp(d){return !!(grpOf(d.keyword)[0]||PEERS[d.keyword])}
-function gscaleBar(d){if(!hasGrp(d))return '';const c=S.gscale||'shape';return `<div class="filters" style="margin:18px 0 -6px"><div class="toggle-group">${[['shape','흐름 비교 (선마다 자기 최고=100)'],['size','크기 비교 (같은 기준)']].map(([k,n])=>`<button class="toggle gscale ${c===k?'on':''}" data-r="${k}">${n}</button>`).join('')}</div></div>`}
+function gscaleBar(d){if(!hasGrp(d))return '';const c=S.gscale||'shape';return `<div class="filters" style="margin:18px 0 -6px"><div class="toggle-group">${[['shape','흐름 비교'],['size','크기 비교']].map(([k,n])=>`<button class="toggle gscale ${c===k?'on':''}" data-r="${k}">${n}</button>`).join('')}</div></div>`}
 function viewGoogle(d){return gscaleBar(d)+(hasGrp(d)&&S.gscale==='size'?jointChart(d):(peerChart(d)||famChart(d,'gw','fam-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`)||trendChart(d,'web')))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},allN=Object.keys(t);if(!allN.length)return '';
