@@ -960,7 +960,7 @@ function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별,
 /* ───── 월마트 블로키 (blokees 키워드의 기타 지표) ───── */
 const WIP=['트랜스포머','마블','쥬라기 월드','스타워즈'],WCOL={'트랜스포머':'#5B9BD5','마블':'#FFCB05','쥬라기 월드':'#7FC97F','스타워즈':'#ED7D31',
   '봉지라면':'#FFCB05','컵·큰사발':'#5B9BD5','소스':'#ED7D31','떡볶이':'#E377C2','맥앤치즈':'#7FC97F','탱글':'#B39DDB',
-  'PDRN 핑크':'#E377C2','제로 모공':'#5B9BD5','콜라겐':'#FFCB05','코직산·강황':'#ED7D31','비타민C':'#7FC97F','TXA':'#B39DDB','기타':'#8a96a3'};
+  'PDRN 핑크':'#E377C2','제로 모공':'#5B9BD5','콜라겐':'#FFCB05','코직산·강황':'#ED7D31','비타민C':'#7FC97F','TXA':'#B39DDB','기타':'#8a96a3','일반 리뷰':'#FFCB05','인센티브 리뷰':'#8a96a3'};
 const wcol=k=>WCOL[k]||'#8a96a3';
 function wlegend(keys){const h=S.wmHide||new Set();return `<div class="legend">${keys.map(k=>`<button class="lg wmlg ${h.has(k)?'off':''}" data-k="${esc(k)}" style="font-size:20px;font-weight:800;color:${wcol(k)}"><i style="background:${wcol(k)}"></i>${esc(k)}</button>`).join('')}</div>`}
 function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) · 겹치면 위로 쌓음
@@ -1082,12 +1082,14 @@ const MCN=[['zero pore pad','제로 모공 패드'],['zero pore','제로 모공'
 function mcname(t){const l=(t||'').toLowerCase(),m=MCN.find(([k])=>l.includes(k));return m?m[1]:(t||'').replace(/^medicube\s*/i,'').slice(0,28)}
 const WB={
   samyang:{g:'sy',title:'미국 월마트 삼양식품(불닭)',groups:SYG,name:syname,start:'2024-01',note:'월마트가 직접 파는 삼양 상품만 셈(외부 판매자의 묶음 상품은 중복이라 뺌).',src:'월마트 삼양 검색'},
-  medicube:{g:'mc',title:'미국 월마트 메디큐브',groups:['PDRN 핑크','제로 모공','콜라겐','코직산·강황','비타민C','TXA','기타'],name:mcname,note:'월마트가 직접 파는 메디큐브 상품만 셈. 월마트 매장 입점은 2026년 6월.',src:'월마트 메디큐브 검색'}};
+  medicube:{g:'mc',title:'미국 월마트 메디큐브',start:'2026-01',groups:['PDRN 핑크','제로 모공','콜라겐','코직산·강황','비타민C','TXA','기타'],name:mcname,note:'월마트가 직접 파는 메디큐브 상품만 셈. 월마트 매장 입점은 2026년 6월.',src:'월마트 메디큐브 검색'}};
 function wbrandBody(id,d,C){   // 월마트 브랜드 공통(불닭·메디큐브): 묶음 = 제품군
   const SYG=C.groups,syname=C.name;
   const P=d.products,gOf=pid=>(P[pid]||{}).ip||'기타',pi=v=>(v>0?'+':'')+Math.round(v)+'%';
   const mon={},monG={},wk={};SYG.forEach(k=>{monG[k]={};wk[k]={}});
   const wkOf=day=>{const t=new Date(day+'T00:00:00Z'),dw=(t.getUTCDay()+6)%7;return new Date(t.getTime()-dw*864e5).toISOString().slice(0,10)};
+  const INC={'일반 리뷰':{},'인센티브 리뷰':{}};
+  d.rev.forEach(([pid,day,n,ni])=>{const m0=day.slice(0,7);INC['일반 리뷰'][m0]=(INC['일반 리뷰'][m0]||0)+n-ni;INC['인센티브 리뷰'][m0]=(INC['인센티브 리뷰'][m0]||0)+ni});
   d.rev.forEach(([pid,day,n])=>{const k=gOf(pid),m=day.slice(0,7);mon[m]=(mon[m]||0)+n;if(!monG[k])return;monG[k][m]=(monG[k][m]||0)+n;const w=wkOf(day);wk[k][w]=(wk[k][w]||0)+n});
   // 시작 달: 설정값(불닭은 2023년까지 리뷰가 몇 개뿐이라 2024년 1월부터) 또는 첫 리뷰 달 — 전년비 계산엔 그 전 것도 씀
   const today=new Date().toISOString().slice(0,10),allM=[],st=C.start||(d.rev.length?d.rev[0][1].slice(0,7):today.slice(0,7));
@@ -1111,6 +1113,7 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(불닭·메디큐�
      <p class="desc">${C.note}<br>글 리뷰 = 상품 페이지에 글로 남긴 리뷰(날짜 있음). 별점만 남긴 평가는 날짜가 없어 월별 그래프에서 빠지고 아래 '별점 수'에만 들어감.<br>판매량을 대신하는 어림값 · 자체 집계(공식 수치 아님).</p></section>`
    +oPanel('월별 글 리뷰 수 — 전체','(단위: 개) · 이번 달은 오늘까지',obars(C.g,ms,mon,{}))
    +oPanel('전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼로 표시 · 전년 같은 달 리뷰 10개 이상일 때만 · 자체 계산(공식 수치 아님)',oline(C.g,ms,yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340}))
+   +oPanel('일반 리뷰 vs 인센티브 리뷰','(단위: 개) · 인센티브 리뷰 = 체험용 제품을 받고 쓴 리뷰(월마트 표시) · 막대 위는 합계',wlegend(['일반 리뷰','인센티브 리뷰'])+wstack(C.g+'5',ms,['일반 리뷰','인센티브 리뷰'].map(k=>({n:k,c:wcol(k),v:INC[k]})),{}))
    +oPanel('제품군별 월별 글 리뷰 수','(단위: 개) · 이번 달은 오늘까지 · 막대 안은 제품군별, 위는 합계',wlegend(SYG)+wstack(C.g+'1',ms,ser(MG),{}))
    +oPanel('최근 12주 주별 글 리뷰 수','(단위: 개) · 월요일 시작 주 · 막대 안은 제품군별, 위는 합계',wlegend(SYG)+wstack(C.g+'2',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
    +oPanel('제품별 글 리뷰 수 (전체 기간)','(단위: 개) · 괄호 안은 월마트 첫 리뷰 날짜',wlegend(SYG)+whbars(C.g+'3',prow,{x0:330,tip:r=>`글 리뷰 ${onum(r[1])}개<br>첫 리뷰 ${fst[r[4]]}`}))
