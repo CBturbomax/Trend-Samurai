@@ -28,7 +28,7 @@ from .db import q, x
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
 # 여러 지표를 한 탭에 보이려면 '+' 로 이음
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees+ship_blokees", "bandai": "ship_bandai", "buldak": "walmart_samyang+ship_samyang",
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees+ship_blokees", "bandai": "ship_bandai", "binggrae": "ship_binggrae", "buldak": "walmart_samyang+ship_samyang",
                "medicube": "walmart_medicube+ship_apr", "nissin": "walmart_nissin", "anker": "walmart_anker",
                "kbeauty": "ship_silicon2"}
 
@@ -723,6 +723,8 @@ SHIP = {
                     "https://www.importyeti.com/company/bandai-logipal-america"),
     "ship_blokees": ("blokees", "블로키 미국 해상 수입", "블로키 테크놀로지(캘리포니아 패서디나) 수입 — 미국 법인 첫 수입이 2026년 2월이라 그 전 기록 없음. 유통사 경유분은 빠짐",
                      "https://www.importyeti.com/company/blokees-technology"),
+    "ship_binggrae": ("binggrae", "빙그레 미국 해상 선적", "빙그레가 미국으로 보낸 선적 전체 — 누적 기준 아이스크림(메로나 등)이 약 2/3, 바나나맛우유 등 가공우유가 약 1/4. 아이스크림은 3~5월에 몰아 보내 겨울(12~2월) 선적은 우유 비중이 높음",
+                      "https://www.importyeti.com/supplier/binggrae"),
 }
 def _ship_checked():
     f = SHIP_DIR / "checked.txt"   # 매달 갱신 작업이 확인한 날짜를 적음
