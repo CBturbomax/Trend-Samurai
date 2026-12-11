@@ -720,7 +720,9 @@ SHIP = {
     "ship_silicon2": ("silicon2", "실리콘투 미국 해상 선적", "실리콘투가 보낸 미국 선적 전체 — 최근 12개월 약 96%가 자회사 스타일코리안",
                       "https://www.importyeti.com/supplier/silicon2"),
 }
-SHIP_CHECKED = "2026-12-11"
+def _ship_checked():
+    f = SHIP_DIR / "checked.txt"   # 매달 갱신 작업이 확인한 날짜를 적음
+    return f.read_text().strip() if f.exists() else ""
 
 
 def ship_init():
@@ -740,7 +742,7 @@ def _ship_data(oid):
     key, title, who, src = SHIP[oid]
     m = {r["month"]: [r["shipments"], r["teu"], r["tons"]]
          for r in q("SELECT month, shipments, teu, tons FROM ship_m WHERE key=? ORDER BY month", (key,))}
-    return {"title": title, "who": who, "source": src, "m": m, "checked": SHIP_CHECKED}
+    return {"title": title, "who": who, "source": src, "m": m, "checked": _ship_checked()}
 
 
 for _oid in SHIP:
