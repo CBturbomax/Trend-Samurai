@@ -28,7 +28,7 @@ from .db import q, x
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
 # 여러 지표를 한 탭에 보이려면 '+' 로 이음
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees", "buldak": "walmart_samyang+ship_samyang",
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees+ship_blokees", "bandai": "ship_bandai", "buldak": "walmart_samyang+ship_samyang",
                "medicube": "walmart_medicube+ship_apr", "nissin": "walmart_nissin", "anker": "walmart_anker",
                "kbeauty": "ship_silicon2"}
 
@@ -719,6 +719,10 @@ SHIP = {
                  "https://www.importyeti.com/company/apr-us"),
     "ship_silicon2": ("silicon2", "실리콘투 미국 해상 선적", "실리콘투가 보낸 미국 선적 전체 — 최근 12개월 약 96%가 자회사 스타일코리안",
                       "https://www.importyeti.com/supplier/silicon2"),
+    "ship_bandai": ("bandai", "반다이 미국 해상 수입", "반다이 로지팔 아메리카(일리노이 이타스카, 반다이남코 미국 물류 법인) 수입 — 건담 프라모델·피규어 등 장난감",
+                    "https://www.importyeti.com/company/bandai-logipal-america"),
+    "ship_blokees": ("blokees", "블로키 미국 해상 수입", "블로키 테크놀로지(캘리포니아 패서디나) 수입 — 미국 법인 첫 수입이 2026년 2월이라 그 전 기록 없음. 유통사 경유분은 빠짐",
+                     "https://www.importyeti.com/company/blokees-technology"),
 }
 def _ship_checked():
     f = SHIP_DIR / "checked.txt"   # 매달 갱신 작업이 확인한 날짜를 적음

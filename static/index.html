@@ -1149,7 +1149,7 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·
 const ymLab=m=>`${m.slice(2,4)}년 ${+m.slice(5)}월`;
 function shipBody(id,d){
   const g='sh_'+id,M=d.m,today=new Date().toISOString().slice(0,7),all=[];
-  for(let y=2024,m=1;`${y}-${String(m).padStart(2,'0')}`<=Object.keys(M).sort().pop();m++){if(m>12){y++;m=1}all.push(`${y}-${String(m).padStart(2,'0')}`)}
+  const k0=Object.keys(M).sort().find(k=>(M[k][2]||0)>0)||'2024-01',s0=k0>'2024-01'?k0:'2024-01';for(let y=+s0.slice(0,4),m=+s0.slice(5);`${y}-${String(m).padStart(2,'0')}`<=Object.keys(M).sort().pop();m++){if(m>12){y++;m=1}all.push(`${y}-${String(m).padStart(2,'0')}`)}
   const ms=visMonths(all),T=m=>(M[m]||[0,0,0])[2],big=Math.max(...all.map(T))>=3000,V={},yoy={};
   all.forEach(m=>{V[m]=big?T(m)/1000:T(m);const p=(+m.slice(0,4)-1)+m.slice(4);if(T(p)>=20)yoy[m]=(T(m)/T(p)-1)*100});
   const pi=v=>(v>0?'+':'')+Math.round(v)+'%',lm=all[all.length-1],ly=+lm.slice(0,4),lmo=+lm.slice(5);
