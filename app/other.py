@@ -27,7 +27,8 @@ from . import config as C
 from .db import q, x
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees", "buldak": "walmart_samyang"}
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees", "buldak": "walmart_samyang",
+               "medicube": "walmart_medicube"}
 
 
 def for_keyword(name):
@@ -136,7 +137,7 @@ def _loop():
     time.sleep(30)   # 서버가 다 뜬 뒤에
     while True:
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
-                         ("walmart_samyang", refresh_samyang)):
+                         ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube)):
             if _due(name):
                 _meta(f"other:{name}:try", _now())
                 fn()
@@ -334,7 +335,7 @@ def wm_ip(title):
 
 
 def wm_init():
-    for t in ("wm", "sy"):   # wm = 블로키, sy = 삼양식품(불닭)
+    for t in ("wm", "sy", "mc"):   # wm = 블로키, sy = 삼양식품(불닭), mc = 메디큐브
         x(f"""CREATE TABLE IF NOT EXISTS {t}_rev(id TEXT, day TEXT, n INTEGER, ninc INTEGER, nunk INTEGER,
               PRIMARY KEY(id, day))""")
         x(f"CREATE TABLE IF NOT EXISTS {t}_prod(id TEXT PRIMARY KEY, title TEXT)")
@@ -502,6 +503,19 @@ def sy_line(title):
     return "기타"
 
 
+# ───────────── 메디큐브 (키워드 medicube 의 기타 지표) ─────────────
+MC_LINES = [("PDRN 핑크", ("pdrn",)), ("제로 모공", ("zero",)), ("콜라겐", ("collagen",)),
+            ("코직산·강황", ("kojic", "turmeric")), ("비타민C", ("vita c", "vitamin c")), ("TXA", ("txa",))]
+
+
+def mc_line(title):
+    t = (title or "").lower()
+    for k, keys in MC_LINES:
+        if any(w in t for w in keys):
+            return k
+    return "기타"
+
+
 # 브랜드별 설정 — 같은 코드로 받음
 WM_BRANDS = {
     "walmart_blokees": {
@@ -515,6 +529,11 @@ WM_BRANDS = {
         "keep": lambda name, seller: seller == "Walmart.com" and "samyang" in name.lower(),
         "track": lambda n: (n or 0) >= 1,                # 직판 상품 전부(신제품 포함)
         "source": "https://www.walmart.com/search?q=samyang"},
+    "walmart_medicube": {
+        "tbl": "mc", "q": "medicube", "pages": 3, "min_items": 10, "group": mc_line,
+        "keep": lambda name, seller: seller == "Walmart.com" and "medicube" in name.lower(),
+        "track": lambda n: (n or 0) >= 1,
+        "source": "https://www.walmart.com/search?q=medicube"},
 }
 WM_DEEP_PAGES = 120   # 처음 보는 상품은 리뷰 전체 기간을 거슬러 받음(10개씩, 최대 1,200개)
 
@@ -530,22 +549,30 @@ def refresh_wm_brand(key):
         today = dt.datetime.utcnow().date().isoformat()
         items, seen = [], set()
         for p in range(1, cfg["pages"] + 1):
-            raw = _apish_items(_apish("search", q=cfg["q"], sort="best_seller", page=p))
+            js = _apish("search", q=cfg["q"], sort="best_seller", page=p)
+            raw = _apish_items(js)
             time.sleep(1)
-            if not raw:
-                break
             for g in raw:
                 if cfg["keep"](g[1], g[3]) and g[0] not in seen:
                     seen.add(g[0])
                     items.append(g)
+            if not raw or (isinstance(js, dict) and "next_page" in js and not js.get("next_page")):
+                break   # 다음 쪽이 없으면 더 부르지 않음(1회 아낌)
         if len(items) < cfg["min_items"]:
             raise ValueError(f"상품 목록을 못 읽음({len(items)}개)")
+        # 지난번 별점 수(오늘 전 가장 최근 기록) — 그대로면 새 리뷰가 없으니 리뷰를 안 부름
+        before = {}
+        for r in q(f"""SELECT l.id, l.ratings FROM {tbl}_list l JOIN (SELECT id, MAX(day) d FROM {tbl}_list
+                       WHERE day<? GROUP BY id) m ON l.id=m.id AND l.day=m.d""", (today,)):
+            before[r["id"]] = r["ratings"]
         x(f"DELETE FROM {tbl}_list WHERE day=?", (today,))
         for k, (i, name, n, _) in enumerate(items, 1):
             x(f"INSERT OR REPLACE INTO {tbl}_list VALUES(?,?,?,?,?)", (today, k, i, name, n))
-        track = [i for i, _, n, _ in items if cfg["track"](n)]
-        names = {i: name for i, name, _, _ in items}
         known = {r["id"] for r in q(f"SELECT DISTINCT id FROM {tbl}_rev")}
+        track = [i for i, _, n, _ in items if cfg["track"](n)
+                 and not (i in known and n is not None and before.get(i) == n)]   # 별점 수 그대로면 건너뜀
+        skipped = sum(1 for i, _, n, _ in items if cfg["track"](n)) - len(track)
+        names = {i: name for i, name, _, _ in items}
         # 월마트는 리뷰를 며칠 늦게 올림 → 지난 2주 치까지 다시 훑어 늦게 붙은 리뷰도 채움
         cutoff = (dt.date.fromisoformat(today) - dt.timedelta(days=14)).isoformat()
         done, nodate, calls, deep = 0, 0, 0, 0
@@ -568,7 +595,7 @@ def refresh_wm_brand(key):
             # 마지막 쪽이 꽉 찼으면 가장 오래된 날은 잘렸을 수 있어 뺌
             wm_apply_reviews(pid, rows, full_page=len(rows) if full else len(rows) + 1, tbl=tbl)
             done += 1
-        _meta(f"other:{key}:ok", f"{_now()}|{today}|{len(items)}|리뷰 {done}개 상품({calls}회, 처음 받은 상품 {deep}), 날짜 못 읽음 {nodate}")
+        _meta(f"other:{key}:ok", f"{_now()}|{today}|{len(items)}|리뷰 {done}개 상품({calls}회, 처음 받은 상품 {deep}), 별점 그대로라 건너뜀 {skipped}, 날짜 못 읽음 {nodate}")
         _meta(f"other:{key}:err", "")
         return {"ok": True, "items": len(items), "reviews_ok": done, "calls": calls, "reviews_nodate": nodate}
     except Exception as e:
@@ -616,6 +643,15 @@ def samyang_data():
     return wm_brand_data("walmart_samyang")
 
 
+def refresh_medicube():
+    return refresh_wm_brand("walmart_medicube")
+
+
+def medicube_data():
+    return wm_brand_data("walmart_medicube")
+
+
 REFRESH.update({"steam": refresh_steam, "roblox": refresh_roblox, "walmart_blokees": refresh_walmart,
-                "walmart_samyang": refresh_samyang})
-DATA.update({"steam": steam_data, "roblox": roblox_data, "walmart_blokees": walmart_data, "walmart_samyang": samyang_data})
+                "walmart_samyang": refresh_samyang, "walmart_medicube": refresh_medicube})
+DATA.update({"steam": steam_data, "roblox": roblox_data, "walmart_blokees": walmart_data, "walmart_samyang": samyang_data,
+             "walmart_medicube": medicube_data})
