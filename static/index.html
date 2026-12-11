@@ -267,7 +267,7 @@ svg .obar{fill:#5B9BD5}svg .obar.est{fill:#3a5a78}svg .obar.last{fill:#FFCB05}sv
 svg .opt{fill:#5B9BD5;stroke:#11171d;stroke-width:2}svg .opt.last{fill:#FFCB05}svg .opt.ohl{fill:#FFCB05;r:8}
 svg .olab.hide{display:none}svg .olab.hide.ohl{display:inline;fill:#FFCB05}
 svg .ohit{fill:transparent;cursor:pointer}
-svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}
+svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}svg .wseg.ohl{stroke:#fff;stroke-width:2.5}
 .wtbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}.wtbl th,.wtbl td{border-bottom:1px solid rgba(255,255,255,.06);padding:6px 8px;text-align:left}.wtbl td.n{text-align:right;font-variant-numeric:tabular-nums}.wtbl tr.mv td{background:rgba(255,203,5,.08)}
 @media(max-width:640px){.wtbl{font-size:11.5px}.wtbl th,.wtbl td{padding:4px 3px}}
 #otip{position:fixed;pointer-events:none;background:#0b0f13;border:1px solid var(--yellow);color:#fff;padding:8px 12px;font-size:14px;line-height:1.5;display:none;z-index:50;white-space:nowrap}
@@ -975,6 +975,32 @@ function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) ·
       s+=`<circle cx="${X(i)}" cy="${p.y}" r="${fin?6:4}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${x}"/><text x="${X(i)}" y="${ly}" text-anchor="middle" fill="${p.z.c}" font-size="${fs}" font-weight="800" stroke="#11171d" stroke-width="3" paint-order="stroke">${onum(p.v)}</text>`});
     s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${x}"/>`});
   return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
+function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값(묶음 색) + 맨 위 합계
+  const h=S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||om,val=(z,x)=>z.v[x]||0;
+  const tot=x=>ser.reduce((a,z)=>a+val(z,x),0);
+  OT[g]=x=>`<b>${o.tip?o.tip(x):lab(x)}</b> · 합계 ${onum(tot(x))}`+ser.slice().reverse().map(z=>val(z,x)?`<br><span style="color:${z.c}">${z.n} ${onum(val(z,x))}</span>`:'').join('');
+  const [ym,st]=nice(Math.max(4,...xs.map(tot)));let s='';
+  if(mob){const W=360,rh=24,T=22,L=46,R=40,H=T+n*rh+6,pw=W-L-R,X=v=>pw*v/ym;
+    for(let v=0;v<=ym+1e-9;v+=st*2)s+=`<line x1="${L+X(v)}" x2="${L+X(v)}" y1="${T-4}" y2="${H-4}" stroke="#fff" stroke-opacity=".07"/><text x="${L+X(v)}" y="${T-8}" text-anchor="middle" fill="#7d8996" font-size="11">${tick(v)}</text>`;
+    xs.forEach((x,i)=>{const y=T+i*rh;let cx=L;
+      if(i&&x.slice(0,4)!==xs[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
+      s+=`<text x="${L-6}" y="${y+rh*.68}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(x)}</text>`;
+      ser.forEach(z=>{const v=val(z,x),w=X(v);if(!v)return;s+=`<rect x="${cx}" y="${y+3}" width="${w}" height="${rh-6}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;cx+=w});
+      s+=`<text x="${cx+4}" y="${y+rh*.68}" fill="#fff" font-size="12.5" font-weight="800">${onum(tot(x))}</text><rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`});
+    return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
+  const W=1100,H=o.h||480,L=64,R=14,T=46,B=84,pw=W-L-R,ph=H-T-B,sl=pw/n,bw=sl*.74,Y=v=>ph*v/ym,narrow=sl<34;
+  for(let v=0;v<=ym+1e-9;v+=st){const y=T+ph-Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.06:.22}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#7d8996" font-size="14">${tick(v)}</text>`}
+  xs.forEach((x,i)=>{const x0=L+i*sl+(sl-bw)/2,cx=x0+bw/2;let y=T+ph;
+    if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-24}" y2="${H-B+70}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
+      s+=`<text x="${L+i*sl+6}" y="${T-28}" fill="#9aa7b4" font-size="14" font-weight="700">${x.slice(0,4)}</text>`}
+    ser.forEach(z=>{const v=val(z,x),hh=Y(v);if(!v)return;y-=hh;
+      s+=`<rect x="${x0}" y="${y}" width="${bw}" height="${hh}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;
+      if(hh>=15)s+=`<text x="${cx}" y="${y+hh/2+4.5}" text-anchor="middle" fill="#0f1419" font-size="${narrow?11.5:13}" font-weight="800">${onum(v)}</text>`});
+    const t=tot(x),last=i===n-1,ty=y-6-(narrow&&i%2?15:0);
+    if(t)s+=`<text x="${cx}" y="${ty}" text-anchor="middle" fill="${last?'#FFCB05':'#fff'}" font-size="${narrow?13:15.5}" font-weight="800">${onum(t)}</text>`;
+    const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(x)}</text>`
+     +`<rect x="${L+i*sl}" y="${T-24}" width="${sl}" height="${ph+24}" class="ohit" data-og="${g}" data-om="${x}"/>`});
+  return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
 function whbars(g,rows,o){   // 가로 막대: [이름, 값, 색, 꼬리글]
   const mob=oMobile(),mx=Math.max(...rows.map(r=>r[1]),1);let s='';OT[g]=k=>{const r=rows.find(r=>r[0]===k);return r?`<b>${esc(r[0])}</b><br>${o.tip?o.tip(r):onum(r[1])}`:k};
   if(mob){const W=360,rh=46,H=rows.length*rh+6,bw=230;rows.forEach((r,i)=>{const y=4+i*rh,w=Math.max(bw*r[1]/mx,r[1]?2:0);
@@ -1066,8 +1092,8 @@ function buldakBody(id,d){
      <p class="desc">월마트가 직접 파는 삼양 상품만 셈(외부 판매자의 묶음 상품은 중복이라 뺌).<br>글 리뷰 = 상품 페이지에 글로 남긴 리뷰(날짜 있음). 별점만 남긴 평가는 날짜가 없어 월별 그래프에서 빠지고 아래 '별점 수'에만 들어감.<br>판매량을 대신하는 어림값 · 자체 집계(공식 수치 아님).</p></section>`
    +oPanel('월별 글 리뷰 수 — 전체','(단위: 개) · 이번 달은 오늘까지',obars('sy',ms,mon,{}))
    +oPanel('전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼로 표시 · 전년 같은 달 리뷰 10개 이상일 때만 · 자체 계산(공식 수치 아님)',oline('sy',ms,yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340}))
-   +oPanel('제품군별 월별 글 리뷰 수','(단위: 개) · 이번 달은 오늘까지',wlegend(SYG)+wlines('sy1',ms,ser(MG),{}))
-   +oPanel('최근 12주 주별 글 리뷰 수','(단위: 개) · 월요일 시작 주',wlegend(SYG)+wlines('sy2',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
+   +oPanel('제품군별 월별 글 리뷰 수','(단위: 개) · 이번 달은 오늘까지 · 막대 안은 제품군별, 위는 합계',wlegend(SYG)+wstack('sy1',ms,ser(MG),{}))
+   +oPanel('최근 12주 주별 글 리뷰 수','(단위: 개) · 월요일 시작 주 · 막대 안은 제품군별, 위는 합계',wlegend(SYG)+wstack('sy2',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
    +oPanel('제품별 글 리뷰 수 (전체 기간)','(단위: 개) · 괄호 안은 월마트 첫 리뷰 날짜',wlegend(SYG)+whbars('sy3',prow,{x0:330,tip:r=>`글 리뷰 ${onum(r[1])}개<br>첫 리뷰 ${fst[r[4]]}`}))
    +oPanel('제품군별 월마트 별점 수 합계 — 주간','(단위: 개) · 직판 상품의 별점 수(누적)를 매주 기록 · 2026-12-11부터',wlegend(SYG)+wlines('sy4',days,ser(DR),{lab:x=>x.slice(5).replace('-','/'),tip:x=>x,h:420}))
    +oPanel(`월마트 직판 베스트셀러순 · ${lastDay||''}`,'별점 수 · 지난주 대비 증가',`<table class="wtbl"><tr><th>순위</th><th>상품</th><th>제품군</th><th style="text-align:right">별점 수</th><th style="text-align:right">지난주 대비</th></tr>${top.map(r=>`<tr><td class="n">${r[0]}</td><td>${esc(syname(r[2]))}</td><td style="color:${wcol(r[3])}">${esc(r[3])}</td><td class="n">${r[4]==null?'–':onum(r[4])}</td><td class="n">${prev[r[1]]!=null&&r[4]!=null?'+'+onum(r[4]-prev[r[1]]):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">월마트 삼양 검색</a>`);
