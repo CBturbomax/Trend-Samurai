@@ -917,7 +917,7 @@ async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading
 function otherBody(id){
   const d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}
   if(id==='roblox')return robloxBody(id,d);
-  if(id==='walmart_blokees')return walmartBody(id,d);
+  if(id==='walmart_blokees')return wbrandBody(id,d,WB.blokees);
   if(id==='walmart_samyang')return wbrandBody(id,d,WB.samyang);
   if(id==='walmart_medicube')return wbrandBody(id,d,WB.medicube);
   const all=d.months.filter(m=>m>='2023-01'),ms=visMonths(all),R=d.releases,yoy={};
@@ -1081,11 +1081,12 @@ function syname(t){const l=(t||'').toLowerCase(),f=(SYF.find(([k])=>l.includes(k
 const MCN=[['zero pore pad','제로 모공 패드'],['zero pore','제로 모공'],['zero exosome shot 7500','제로 엑소좀 샷 7500'],['zero exosome shot','제로 엑소좀 샷 2000'],['zero foam','제로 폼 클렌저'],['pdrn pink collagen gel mask','PDRN 핑크 콜라겐 젤 마스크'],['pdrn pink collagen capsule','PDRN 핑크 콜라겐 캡슐 크림'],['pdrn pink peptide serum','PDRN 핑크 펩타이드 세럼'],['pdrn pink peptide eye','PDRN 핑크 펩타이드 아이크림'],['pdrn pink niacinamide milky toner','PDRN 핑크 나이아신아마이드 토너'],['pdrn pink niacinamide whip','PDRN 핑크 휩 클렌저'],['pdrn pink caffeine','PDRN 핑크 카페인 나이트 마스크'],['pdrn','PDRN 핑크'],['collagen jelly cream','콜라겐 젤리 크림'],['collagen night wrapping','콜라겐 나이트 랩핑 마스크'],['collagen milky glow','콜라겐 밀키 글로우 랩핑 마스크'],['triple collagen cream','트리플 콜라겐 크림'],['triple collagen serum','트리플 콜라겐 세럼'],['red succinic','레드 숙신산 필링 패드'],['kojic acid turmeric brightening gel','코직산 강황 젤 마스크'],['kojic acid turmeric toner pad','코직산 강황 토너 패드'],['kojic acid turmeric night','코직산 강황 나이트 마스크'],['kojic acid turmeric niacinamide','코직산 강황 나이아신아마이드'],['kojic acid turmeric resurfacing','코직산 강황 리서페이싱'],['kojic','코직산 강황'],['deep vita c capsule','딥 비타C 캡슐 크림'],['deep vitamin c toner','딥 비타C 토너 패드'],['vita c','딥 비타C'],['txa niacinamide capsule','TXA 나이아신아마이드 캡슐 크림'],['txa','TXA'],['hypochlorous acid body peel','하이포아염소산 바디 필 샷'],['hypochlorous acid peel shot','하이포아염소산 필 샷'],['hypochlorous acid daily','하이포아염소산 데일리 클렌저'],['hypochlorous','하이포아염소산'],['blackhead','제로 모공 블랙헤드 클렌저'],['age-r','에이지알 기기'],['booster','부스터']];
 function mcname(t){const l=(t||'').toLowerCase(),m=MCN.find(([k])=>l.includes(k));return m?m[1]:(t||'').replace(/^medicube\s*/i,'').slice(0,28)}
 const WB={
+  blokees:{g:'wm',title:'미국 월마트 블로키',groups:['트랜스포머','마블','쥬라기 월드','스타워즈','기타'],gname:'IP',name:wname,listName:'월마트 블로키',listDesc:'베스트셀러순 상위 약 200개 상품',topN:40,note:'월마트에서 파는 블로키 상품 기준(별점 50개 넘는 상품은 글 리뷰까지 추적).',src:'월마트 블로키 페이지'},
   samyang:{g:'sy',title:'미국 월마트 삼양식품(불닭)',groups:SYG,name:syname,start:'2024-01',note:'월마트가 직접 파는 삼양 상품만 셈(외부 판매자의 묶음 상품은 중복이라 뺌).',src:'월마트 삼양 검색'},
   medicube:{g:'mc',title:'미국 월마트 메디큐브',start:'2026-01',groups:['PDRN 핑크','제로 모공','콜라겐','코직산·강황','비타민C','TXA','기타'],name:mcname,note:'월마트가 직접 파는 메디큐브 상품만 셈. 월마트 매장 입점은 2026년 6월.',src:'월마트 메디큐브 검색'}};
-function wbrandBody(id,d,C){   // 월마트 브랜드 공통(불닭·메디큐브): 묶음 = 제품군
-  const SYG=C.groups,syname=C.name;
-  const P=d.products,gOf=pid=>(P[pid]||{}).ip||'기타',pi=v=>(v>0?'+':'')+Math.round(v)+'%';
+function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·메디큐브): 묶음 = 제품군(블로키는 IP)
+  const SYG=C.groups,syname=C.name,GN=C.gname||'제품군',LN=C.listName||'월마트 직판',grp=k=>SYG.includes(k)?k:'기타';
+  const P=d.products,gOf=pid=>grp((P[pid]||{}).ip||'기타'),pi=v=>(v>0?'+':'')+Math.round(v)+'%';
   const mon={},monG={},wk={};SYG.forEach(k=>{monG[k]={};wk[k]={}});
   const wkOf=day=>{const t=new Date(day+'T00:00:00Z'),dw=(t.getUTCDay()+6)%7;return new Date(t.getTime()-dw*864e5).toISOString().slice(0,10)};
   const INC={'일반 리뷰':{},'인센티브 리뷰':{}};
@@ -1103,22 +1104,22 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(불닭·메디큐�
   const tot={},fst={};d.rev.forEach(([pid,day,n])=>{tot[pid]=(tot[pid]||0)+n;if(!fst[pid]||day<fst[pid])fst[pid]=day});
   const hid=S.wmHide||new Set();
   const prow=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]).filter(pid=>!hid.has(gOf(pid))).map(pid=>[syname(P[pid].title),tot[pid],wcol(gOf(pid)),` (${fst[pid].slice(2).replace(/-/g,'.')}~)`,pid]);
-  const days=d.days,DR={};SYG.forEach(k=>{DR[k]={};days.forEach(day=>{const a=(d.daily[day]||{})[k];if(a)DR[k][day]=a[0]})});
+  const days=d.days,DR={};SYG.forEach(k=>{DR[k]={}});days.forEach(day=>Object.entries(d.daily[day]||{}).forEach(([k,a])=>{const g=grp(k);if(DR[g])DR[g][day]=(DR[g][day]||0)+a[0]}));
   const lastDay=days[days.length-1],lm=allM[allM.length-1],pm=allM[allM.length-2]||lm;
   OT[C.g]=m=>`<b>${om(m)}</b>${m===lm?' (오늘까지)':''}<br>글 리뷰 ${onum(mon[m])}개`+(yoy[m]!=null?`<br>전년비 <b>${pi(yoy[m])}</b>`:'');
   const upd=d.updated?`자동 갱신 ${d.updated.slice(0,10)}`:'자동 갱신 대기 중',bad=d.error&&d.error.split('|')[1];
-  const top=d.top,prev=d.prev||{},sumR=top.reduce((s,r)=>s+(r[4]||0),0);
+  const top=d.top.slice(0,C.topN||d.top.length),prev=d.prev||{},sumR=d.top.reduce((s,r)=>s+(r[4]||0),0);
   return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}${C.title}</h2><span class="unit">출처: 월마트(API.SH 경유) · 매주 일요일 갱신 · ${upd}${bad?` · <span class="warn" title="${esc(d.error)}">지난 갱신 실패</span>`:''}</span></div>
-     <div class="okpi"><div><span>${om(pm)} 글 리뷰</span><strong class="y">${onum(mon[pm]||0)}개</strong></div><div><span>${om(pm)} 전년비</span><strong>${yoy[pm]!=null?pi(yoy[pm]):'–'}</strong></div><div><span>${lastDay?lastDay.slice(5).replace('-','/'):''} 월마트 직판 ${top.length}개 별점 합계</span><strong>${onum(sumR)}개</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
+     <div class="okpi"><div><span>${om(pm)} 글 리뷰</span><strong class="y">${onum(mon[pm]||0)}개</strong></div><div><span>${om(pm)} 전년비</span><strong>${yoy[pm]!=null?pi(yoy[pm]):'–'}</strong></div><div><span>${lastDay?lastDay.slice(5).replace("-","/"):""} ${LN} ${d.top.length}개 별점 합계</span><strong>${onum(sumR)}개</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
      <p class="desc">${C.note}<br>글 리뷰 = 상품 페이지에 글로 남긴 리뷰(날짜 있음). 별점만 남긴 평가는 날짜가 없어 월별 그래프에서 빠지고 아래 '별점 수'에만 들어감.<br>판매량을 대신하는 어림값 · 자체 집계(공식 수치 아님).</p></section>`
    +oPanel('월별 글 리뷰 수 — 전체','(단위: 개) · 이번 달은 오늘까지',obars(C.g,ms,mon,{}))
    +(ms.some(m=>yoy[m]!=null)?oPanel('전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼로 표시 · 전년 같은 달 리뷰 10개 이상일 때만 · 자체 계산(공식 수치 아님)',oline(C.g,ms,yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340})):'')
    +oPanel('일반 리뷰 vs 인센티브 리뷰','(단위: 개) · 인센티브 리뷰 = 체험용 제품을 받고 쓴 리뷰(월마트 표시) · 막대 위는 합계',wlegend(['일반 리뷰','인센티브 리뷰'])+wstack(C.g+'5',ms,['일반 리뷰','인센티브 리뷰'].map(k=>({n:k,c:wcol(k),v:INC[k]})),{}))
-   +oPanel('제품군별 월별 글 리뷰 수','(단위: 개) · 이번 달은 오늘까지 · 막대 안은 제품군별, 위는 합계',wlegend(SYG)+wstack(C.g+'1',ms,ser(MG),{}))
-   +oPanel('최근 12주 주별 글 리뷰 수','(단위: 개) · 월요일 시작 주 · 막대 안은 제품군별, 위는 합계',wlegend(SYG)+wstack(C.g+'2',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
+   +oPanel(`${GN}별 월별 글 리뷰 수`,`(단위: 개) · 이번 달은 오늘까지 · 막대 안은 ${GN}별, 위는 합계`,wlegend(SYG)+wstack(C.g+'1',ms,ser(MG),{}))
+   +oPanel('최근 12주 주별 글 리뷰 수',`(단위: 개) · 월요일 시작 주 · 막대 안은 ${GN}별, 위는 합계`,wlegend(SYG)+wstack(C.g+'2',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
    +oPanel('제품별 글 리뷰 수 (전체 기간)','(단위: 개) · 괄호 안은 월마트 첫 리뷰 날짜',wlegend(SYG)+whbars(C.g+'3',prow,{x0:330,tip:r=>`글 리뷰 ${onum(r[1])}개<br>첫 리뷰 ${fst[r[4]]}`}))
-   +oPanel('제품군별 월마트 별점 수 합계 — 주간','(단위: 개) · 직판 상품의 별점 수(누적)를 매주 기록 · 2026-12-11부터',wlegend(SYG)+wlines(C.g+'4',days,ser(DR),{lab:x=>x.slice(5).replace('-','/'),tip:x=>x,h:420}))
-   +oPanel(`월마트 직판 베스트셀러순 · ${lastDay||''}`,'별점 수 · 지난주 대비 증가',`<table class="wtbl"><tr><th>순위</th><th>상품</th><th>제품군</th><th style="text-align:right">별점 수</th><th style="text-align:right">지난주 대비</th></tr>${top.map(r=>`<tr><td class="n">${r[0]}</td><td>${esc(syname(r[2]))}</td><td style="color:${wcol(r[3])}">${esc(r[3])}</td><td class="n">${r[4]==null?'–':onum(r[4])}</td><td class="n">${prev[r[1]]!=null&&r[4]!=null?'+'+onum(r[4]-prev[r[1]]):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">${C.src}</a>`);
+   +oPanel(`${GN}별 월마트 별점 수 합계 — 주간`,`(단위: 개) · ${C.listDesc||'직판 상품'}의 별점 수(누적)를 매주 기록 · ${days[0]||''}부터`,wlegend(SYG)+wlines(C.g+'4',days,ser(DR),{lab:x=>x.slice(5).replace('-','/'),tip:x=>x,h:420}))
+   +oPanel(`${LN} 베스트셀러순 · ${lastDay||''}`,'별점 수 · 지난주 대비 증가',`<table class="wtbl"><tr><th>순위</th><th>상품</th><th>${GN}</th><th style="text-align:right">별점 수</th><th style="text-align:right">지난주 대비</th></tr>${top.map(r=>`<tr><td class="n">${r[0]}</td><td>${esc(syname(r[2]))}</td><td style="color:${wcol(grp(r[3]))}">${esc(r[3])}</td><td class="n">${r[4]==null?'–':onum(r[4])}</td><td class="n">${prev[r[1]]!=null&&r[4]!=null?'+'+onum(r[4]-prev[r[1]]):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">${C.src}</a>`);
 }
 function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)return;const g=h.dataset.og,m=h.dataset.om,tip=$('#otip');
   document.querySelectorAll('.ohl').forEach(n=>n.classList.remove('ohl'));
