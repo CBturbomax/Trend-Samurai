@@ -712,7 +712,7 @@ function multiChart(d,names,cid,title,kind){   // kind: gw·gy·gs(지수, 주�
   const ser=ds.map((x,i)=>{let pts=Object.fromEntries(ks.filter(k=>raw[i][k]!=null&&!(idx&&raw[i][k]===0)).map(k=>[k,raw[i][k]]));   // 지수 0 = 검색량이 너무 적어 못 잼 → 빈칸
     if(idx)pts=spikeNorm(pts);   // 보이는 기간 최고 = 100 (2026년 봄 일괄 급등 구간은 빼고)
     return{name:x.keyword,color:PAL[i%PAL.length],bold:!i,pts}});
-  const foot=idx?'검색어마다 보이는 기간 최고 = 100 (2026년 3~7월 급등은 구글 쪽 일괄 현상이라 빼고, 100에서 자름) — 선끼리 높이 비교는 안 되고 흐름만 비교. 범례를 눌러 끄고 켬.'
+  const foot=idx?'흐름 비교: 선마다 자기 최고 = 100이라 높이(검색량 크기)는 비교 안 됨 · 크기는 위 [크기 비교] 버튼 · 2026년 3~7월 일괄 급등과 혼자 튄 값은 빼고 100에서 자름 · 범례를 눌러 끄고 켬.'
     :kind==='pn'||kind==='tt'?'상대 지수라 선끼리 높이 비교는 조심. 범례를 눌러 끄고 켬.':'범례를 눌러 끄고 켬.';
   const o=kind==='rm'||kind==='fm'||kind==='am'?{months:ks,cur:null}:{daily:true,months:ks,cur:null};
   const desc=idx||kind==='pn'||kind==='tt'?'':kind==='yw'?'개/주':kind==='am'?'회/월':'개/월';
@@ -722,7 +722,8 @@ function multiChart(d,names,cid,title,kind){   // kind: gw·gy·gs(지수, 주�
 function famChart(d,kind,cid,title){const [f,w]=grpOf(d.keyword);return f?multiChart(d,f,cid,`${title} · ${d.keyword} ${w}`,kind):''}
 function peerChart(d){const p=PEERS[d.keyword];return p&&S.geo!=='JP'?multiChart(d,p,'peer-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`,'gw'):''}
 function jointChart(d){   // 묶음 크기 비교: 같이 요청해 받은 값(전체 최고=100) — 선끼리 높이 비교 가능
-  const [f,w]=grpOf(d.keyword);if(!f||S.geo!=='WW')return '';const names=[d.keyword,...f],key=names.join('|');
+  let [f,w]=grpOf(d.keyword);if(!f&&PEERS[d.keyword]){f=PEERS[d.keyword];w='비교'}if(!f)return '';
+  if(S.geo!=='WW')return '<div class="box dim">크기 비교는 전세계만 돼요.</div>';const names=[d.keyword,...f],key=names.join('|');
   const J=S.joint||(S.joint={});
   if(!J[key]||J[key].pending){if(!J['_'+key]){J['_'+key]=1;const kid=S.kid;
     const poll=()=>api('/api/joint?names='+encodeURIComponent(key)).then(r=>{J[key]=r;if(r.pending)setTimeout(poll,30000);if(S.kid===kid)render()}).catch(()=>{});poll()}
@@ -732,7 +733,8 @@ function jointChart(d){   // 묶음 크기 비교: 같이 요청해 받은 값(�
   const ser=names.map((nm,i)=>({name:nm,color:PAL[i%PAL.length],bold:!i,pts:Object.fromEntries(ks.filter(k=>(r.series[nm]||{})[k]!=null).map(k=>[k,r.series[nm][k]]))}));
   return chart('joint-'+d.keyword,{daily:true,months:ks,cur:null,title:`구글 · 검색량 크기 비교 (전세계, 주간) · ${d.keyword} ${w}`,desc:'',source:'Google Trends',
     foot:`같이 요청해 같은 기준으로 받은 값(전체 최고=100)이라 선끼리 높이 비교가 돼요. 기준 검색어 '${r.anchor}' · ${r.at} 받음 · 작은 선은 0 근처로 깔릴 수 있음.`,series:ser})}
-function viewGoogle(d){return jointChart(d)+(peerChart(d)||trendChart(d,'web'))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
+function hasGrp(d){return !!(grpOf(d.keyword)[0]||PEERS[d.keyword])}
+function viewGoogle(d){return (hasGrp(d)&&S.gscale==='size'?jointChart(d):(peerChart(d)||famChart(d,'gw','fam-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`)||trendChart(d,'web')))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},allN=Object.keys(t);if(!allN.length)return '';
   const hid=S.amzHide||(S.amzHide=new Set()),names=allN.filter(k=>!hid.has(k)),cIdx=Object.fromEntries(allN.map((k,j)=>[k,j]));
@@ -860,6 +862,7 @@ function render(){
    <select class="gsel" id="gCtr"><option value="">미분류</option>${CTRS.map(c=>`<option ${d.country===c?'selected':''}>${c}</option>`).join('')}</select></span></div>
    <div class="filters">${tg(d.other?[...TABS,['other',ICO.other+'기타 지표']]:TABS,'tab',S.tab,'tab')}</div>
    <div class="filters">${tg([['all','전체'],['3y','3년'],['1y','1년']],'rng',S.range,'r')}
+   ${S.tab==='google'&&hasGrp(d)?tg([['shape','흐름 비교'],['size','크기 비교']],'gscale',S.gscale||'shape','r'):''}
    ${['yt','google','year'].includes(S.tab)?tg([['WW','전세계'],['US','미국'],...(['yt','google'].includes(S.tab)&&d.ja?[['JP','일본']]:[])],'geo',(S.geo==='JP'&&!(['yt','google'].includes(S.tab)&&d.ja))?'WW':S.geo,'g'):''}
    <div class="actions"><button class="btn" id="btnRefresh">갱신</button>${d.full?'':'<button class="btn" id="btnFull">과거 데이터 받기</button>'}<button class="btn" id="btnCsv">CSV</button><button class="btn" id="btnHtml">리포트</button><button class="btn warn" id="btnDel">삭제</button></div></div></section>`+VIEW[S.tab](d);
 }
@@ -1254,6 +1257,7 @@ document.addEventListener('click',async e=>{
   else if(t.classList.contains('grpby')){S.groupBy=t.dataset.g;ls('kt_group',S.groupBy);renderSaved()}
   else if(t.classList.contains('tab')){S.tab=t.dataset.tab;render()}
   else if(t.classList.contains('rng')){S.range=t.dataset.r;render()}
+  else if(t.classList.contains('gscale')){S.gscale=t.dataset.r;render()}
   else if(t.classList.contains('unit')){S.unit=t.dataset.u;render()}
   else if(t.classList.contains('geo')){S.geo=t.dataset.g;render()}
   else if(t.classList.contains('pgeo')){S.pgeo=t.dataset.pg;render()}
