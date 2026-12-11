@@ -28,7 +28,7 @@ from .db import q, x
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
 OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees", "buldak": "walmart_samyang",
-               "medicube": "walmart_medicube"}
+               "medicube": "walmart_medicube", "nissin": "walmart_nissin", "anker": "walmart_anker"}
 
 
 def for_keyword(name):
@@ -137,7 +137,8 @@ def _loop():
     time.sleep(30)   # 서버가 다 뜬 뒤에
     while True:
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
-                         ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube)):
+                         ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube),
+                         ("walmart_nissin", refresh_nissin), ("walmart_anker", refresh_anker)):
             if _due(name):
                 _meta(f"other:{name}:try", _now())
                 fn()
@@ -335,7 +336,7 @@ def wm_ip(title):
 
 
 def wm_init():
-    for t in ("wm", "sy", "mc"):   # wm = 블로키, sy = 삼양식품(불닭), mc = 메디큐브
+    for t in ("wm", "sy", "mc", "ns", "ak"):   # 블로키·삼양식품(불닭)·메디큐브·닛신·앤커
         x(f"""CREATE TABLE IF NOT EXISTS {t}_rev(id TEXT, day TEXT, n INTEGER, ninc INTEGER, nunk INTEGER,
               PRIMARY KEY(id, day))""")
         x(f"CREATE TABLE IF NOT EXISTS {t}_prod(id TEXT PRIMARY KEY, title TEXT)")
@@ -516,6 +517,26 @@ def mc_line(title):
     return "기타"
 
 
+# ───────────── 닛신·앤커 (2027-01-01부터 받음) ─────────────
+NS_LINES = [("컵누들", ("cup noodles", "cup noodle")), ("탑라멘", ("top ramen",)), ("차우멘", ("chow mein",)),
+            ("핫앤스파이시", ("hot & spicy", "hot and spicy")), ("라오", ("raoh",))]
+AK_LINES = [("보조배터리", ("power bank", "battery pack", "powercore", "magnetic battery")), ("충전기", ("charger", "charging station")),
+            ("케이블", ("cable",)), ("오디오", ("soundcore", "earbuds", "headphones", "speaker"))]
+
+
+def _line_of(lines):
+    def f(title):
+        t = (title or "").lower()
+        for k, keys in lines:
+            if any(w in t for w in keys):
+                return k
+        return "기타"
+    return f
+
+
+ns_line, ak_line = _line_of(NS_LINES), _line_of(AK_LINES)
+
+
 # 브랜드별 설정 — 같은 코드로 받음
 WM_BRANDS = {
     "walmart_blokees": {
@@ -534,6 +555,16 @@ WM_BRANDS = {
         "keep": lambda name, seller: seller == "Walmart.com" and "medicube" in name.lower(),
         "track": lambda n: (n or 0) >= 1,
         "source": "https://www.walmart.com/search?q=medicube"},
+    "walmart_nissin": {
+        "tbl": "ns", "q": "nissin", "pages": 3, "min_items": 10, "group": ns_line, "start_after": "2027-01-01",
+        "keep": lambda name, seller: seller == "Walmart.com" and any(w in name.lower() for w in ("nissin", "cup noodles", "top ramen")),
+        "track": lambda n: (n or 0) >= 1,
+        "source": "https://www.walmart.com/search?q=nissin"},
+    "walmart_anker": {   # 상품이 1,000개 넘어 베스트셀러순 첫 쪽(약 40개)만 — 월마트 직판·앤커 직영몰
+        "tbl": "ak", "q": "anker", "pages": 1, "min_items": 10, "group": ak_line, "start_after": "2027-01-01",
+        "keep": lambda name, seller: seller in ("Walmart.com", "AnkerDirect") and "anker" in name.lower(),
+        "track": lambda n: (n or 0) >= 1,
+        "source": "https://www.walmart.com/search?q=anker"},
 }
 WM_DEEP_PAGES = 120   # 처음 보는 상품은 리뷰 전체 기간을 거슬러 받음(10개씩, 최대 1,200개)
 
@@ -542,6 +573,8 @@ def refresh_wm_brand(key):
     """월마트는 서버 직접 접속을 봇으로 막음 → 월마트 자료 대행 API(API.SH, 월 1,000회 무료)로 받음.
     주 1번(일요일 밤): 베스트셀러순 목록 + 추적 상품 리뷰(지난 2주 치, 처음 보는 상품은 전체 기간)."""
     cfg, tbl = WM_BRANDS[key], WM_BRANDS[key]["tbl"]
+    if cfg.get("start_after") and dt.datetime.utcnow().date().isoformat() < cfg["start_after"]:
+        return {"ok": False, "error": f"{cfg['start_after']}부터 받기 시작(무료 횟수 아끼려고)"}
     if not os.environ.get("KT_APISH_KEY"):
         _meta(f"other:{key}:err", "")
         return {"ok": False, "error": "KT_APISH_KEY 없음"}
@@ -651,7 +684,24 @@ def medicube_data():
     return wm_brand_data("walmart_medicube")
 
 
+def refresh_nissin():
+    return refresh_wm_brand("walmart_nissin")
+
+
+def nissin_data():
+    return {**wm_brand_data("walmart_nissin"), "start_after": WM_BRANDS["walmart_nissin"]["start_after"]}
+
+
+def refresh_anker():
+    return refresh_wm_brand("walmart_anker")
+
+
+def anker_data():
+    return {**wm_brand_data("walmart_anker"), "start_after": WM_BRANDS["walmart_anker"]["start_after"]}
+
+
 REFRESH.update({"steam": refresh_steam, "roblox": refresh_roblox, "walmart_blokees": refresh_walmart,
-                "walmart_samyang": refresh_samyang, "walmart_medicube": refresh_medicube})
+                "walmart_samyang": refresh_samyang, "walmart_medicube": refresh_medicube,
+                "walmart_nissin": refresh_nissin, "walmart_anker": refresh_anker})
 DATA.update({"steam": steam_data, "roblox": roblox_data, "walmart_blokees": walmart_data, "walmart_samyang": samyang_data,
-             "walmart_medicube": medicube_data})
+             "walmart_medicube": medicube_data, "walmart_nissin": nissin_data, "walmart_anker": anker_data})

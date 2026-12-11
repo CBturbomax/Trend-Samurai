@@ -923,6 +923,8 @@ function otherBody(id){
   if(id==='walmart_blokees')return wbrandBody(id,d,WB.blokees);
   if(id==='walmart_samyang')return wbrandBody(id,d,WB.samyang);
   if(id==='walmart_medicube')return wbrandBody(id,d,WB.medicube);
+  if(id==='walmart_nissin')return wbrandBody(id,d,WB.nissin);
+  if(id==='walmart_anker')return wbrandBody(id,d,WB.anker);
   const all=d.months.filter(m=>m>='2023-01'),ms=visMonths(all),R=d.releases,yoy={};
   all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(R[p])yoy[m]=(R[m]/R[p]-1)*100});
   const ams=visMonths(all.filter(m=>d.ai_count[m]!=null)),lm=all[all.length-1];
@@ -963,7 +965,9 @@ function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별,
 /* ───── 월마트 블로키 (blokees 키워드의 기타 지표) ───── */
 const WIP=['트랜스포머','마블','쥬라기 월드','스타워즈'],WCOL={'트랜스포머':'#5B9BD5','마블':'#FFCB05','쥬라기 월드':'#7FC97F','스타워즈':'#ED7D31',
   '봉지라면':'#FFCB05','컵·큰사발':'#5B9BD5','소스':'#ED7D31','떡볶이':'#E377C2','맥앤치즈':'#7FC97F','탱글':'#B39DDB',
-  'PDRN 핑크':'#E377C2','제로 모공':'#5B9BD5','콜라겐':'#FFCB05','코직산·강황':'#ED7D31','비타민C':'#7FC97F','TXA':'#B39DDB','기타':'#8a96a3','일반 리뷰':'#FFCB05','인센티브 리뷰':'#8a96a3'};
+  'PDRN 핑크':'#E377C2','제로 모공':'#5B9BD5','콜라겐':'#FFCB05','코직산·강황':'#ED7D31','비타민C':'#7FC97F','TXA':'#B39DDB','기타':'#8a96a3','일반 리뷰':'#FFCB05','인센티브 리뷰':'#8a96a3',
+  '컵누들':'#ED7D31','탑라멘':'#FFCB05','차우멘':'#5B9BD5','핫앤스파이시':'#E377C2','라오':'#7FC97F',
+  '보조배터리':'#FFCB05','충전기':'#5B9BD5','케이블':'#7FC97F','오디오':'#E377C2'};
 const wcol=k=>WCOL[k]||'#8a96a3';
 function wlegend(keys){const h=S.wmHide||new Set();return `<div class="legend">${keys.map(k=>`<button class="lg wmlg ${h.has(k)?'off':''}" data-k="${esc(k)}" style="font-size:20px;font-weight:800;color:${wcol(k)}"><i style="background:${wcol(k)}"></i>${esc(k)}</button>`).join('')}</div>`}
 function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) · 겹치면 위로 쌓음
@@ -1083,11 +1087,20 @@ function syname(t){const l=(t||'').toLowerCase(),f=(SYF.find(([k])=>l.includes(k
   return `${f?f+' ':''}${tg?'탱글 파스타':'불닭'}${tail}`}
 const MCN=[['zero pore pad','제로 모공 패드'],['zero pore','제로 모공'],['zero exosome shot 7500','제로 엑소좀 샷 7500'],['zero exosome shot','제로 엑소좀 샷 2000'],['zero foam','제로 폼 클렌저'],['pdrn pink collagen gel mask','PDRN 핑크 콜라겐 젤 마스크'],['pdrn pink collagen capsule','PDRN 핑크 콜라겐 캡슐 크림'],['pdrn pink peptide serum','PDRN 핑크 펩타이드 세럼'],['pdrn pink peptide eye','PDRN 핑크 펩타이드 아이크림'],['pdrn pink niacinamide milky toner','PDRN 핑크 나이아신아마이드 토너'],['pdrn pink niacinamide whip','PDRN 핑크 휩 클렌저'],['pdrn pink caffeine','PDRN 핑크 카페인 나이트 마스크'],['pdrn','PDRN 핑크'],['collagen jelly cream','콜라겐 젤리 크림'],['collagen night wrapping','콜라겐 나이트 랩핑 마스크'],['collagen milky glow','콜라겐 밀키 글로우 랩핑 마스크'],['triple collagen cream','트리플 콜라겐 크림'],['triple collagen serum','트리플 콜라겐 세럼'],['red succinic','레드 숙신산 필링 패드'],['kojic acid turmeric brightening gel','코직산 강황 젤 마스크'],['kojic acid turmeric toner pad','코직산 강황 토너 패드'],['kojic acid turmeric night','코직산 강황 나이트 마스크'],['kojic acid turmeric niacinamide','코직산 강황 나이아신아마이드'],['kojic acid turmeric resurfacing','코직산 강황 리서페이싱'],['kojic','코직산 강황'],['deep vita c capsule','딥 비타C 캡슐 크림'],['deep vitamin c toner','딥 비타C 토너 패드'],['vita c','딥 비타C'],['txa niacinamide capsule','TXA 나이아신아마이드 캡슐 크림'],['txa','TXA'],['hypochlorous acid body peel','하이포아염소산 바디 필 샷'],['hypochlorous acid peel shot','하이포아염소산 필 샷'],['hypochlorous acid daily','하이포아염소산 데일리 클렌저'],['hypochlorous','하이포아염소산'],['blackhead','제로 모공 블랙헤드 클렌저'],['age-r','에이지알 기기'],['booster','부스터']];
 function mcname(t){const l=(t||'').toLowerCase(),m=MCN.find(([k])=>l.includes(k));return m?m[1]:(t||'').replace(/^medicube\s*/i,'').slice(0,28)}
+const NSF=[['teriyaki chicken','데리야키 치킨'],['teriyaki beef','데리야키 비프'],['teriyaki','데리야키'],['hot wings lemon pepper','핫윙 레몬페퍼'],['hot wings','핫윙'],['protein','단백질'],['stir fry','볶음면'],['shrimp','새우'],['chicken','치킨'],['beef','비프'],['chili','칠리'],['soy sauce','간장'],['tonkotsu','돈코츠'],['spicy','스파이시'],['original','오리지널'],['garlic','갈릭'],['lime','라임']];
+function nsname(t){const l=(t||'').toLowerCase(),ln=(NS_LN.find(([k,ks])=>ks.some(w=>l.includes(w)))||['닛신'])[0],f=(NSF.find(([k])=>l.includes(k))||[,''])[1],cnt=(l.match(/\((\d+)\s*pack\)|(\d+)\s*(?:pack|ct|count)\b/)||[]).slice(1).find(Boolean);return `${ln}${f?' '+f:''}${cnt?' '+cnt+'개입':''}`}
+const NS_LN=[['컵누들',['cup noodles','cup noodle']],['탑라멘',['top ramen']],['차우멘',['chow mein']],['핫앤스파이시',['hot & spicy','hot and spicy']],['라오',['raoh']]];
+function akname(t){const l=(t||'').toLowerCase(),mah=(l.match(/([\d,]+)\s*mah/)||[])[1],w=(l.match(/(\d+)\s*w\b/)||[])[1],ft=(l.match(/(\d+)\s*(?:ft|feet)\b/)||[])[1],mag=l.includes('maggo')||l.includes('magnetic')?'맥고 ':'';
+  const kind=/power bank|battery pack|magnetic battery/.test(l)?'보조배터리':/charger|charging station/.test(l)?'충전기':/cable/.test(l)?'케이블':/earbud/.test(l)?'사운드코어 이어폰':/headphone/.test(l)?'사운드코어 헤드폰':/speaker/.test(l)?'사운드코어 스피커':'기타';
+  return `${mag}${kind}${mah?' '+mah+'mAh':''}${w?' '+w+'W':''}${ft?' '+ft+'ft':''}`}
 const WB={
+  nissin:{g:'ns',title:'미국 월마트 닛신',groups:['컵누들','탑라멘','차우멘','핫앤스파이시','라오','기타'],name:nsname,start:'2025-01',note:'월마트가 직접 파는 닛신 상품만 셈(외부 판매자의 묶음 상품은 뺌).',src:'월마트 닛신 검색'},
+  anker:{g:'ak',title:'미국 월마트 앤커',groups:['보조배터리','충전기','케이블','오디오','기타'],name:akname,start:'2025-01',listName:'월마트 앤커 상위 40',listDesc:'베스트셀러순 상위 약 40개 상품(월마트 직판·앤커 직영몰)',note:'상품이 1,000개 넘어 베스트셀러순 상위 약 40개만 셈(월마트 직판·앤커 직영몰).',src:'월마트 앤커 검색'},
   blokees:{g:'wm',title:'미국 월마트 블로키',groups:['트랜스포머','마블','쥬라기 월드','스타워즈','기타'],gname:'IP',name:wname,listName:'월마트 블로키',listDesc:'베스트셀러순 상위 약 200개 상품',topN:40,note:'월마트에서 파는 블로키 상품 기준(별점 50개 넘는 상품은 글 리뷰까지 추적).',src:'월마트 블로키 페이지'},
   samyang:{g:'sy',title:'미국 월마트 삼양식품(불닭)',groups:SYG,name:syname,start:'2024-01',note:'월마트가 직접 파는 삼양 상품만 셈(외부 판매자의 묶음 상품은 중복이라 뺌).',src:'월마트 삼양 검색'},
   medicube:{g:'mc',title:'미국 월마트 메디큐브',start:'2026-01',groups:['PDRN 핑크','제로 모공','콜라겐','코직산·강황','비타민C','TXA','기타'],name:mcname,note:'월마트가 직접 파는 메디큐브 상품만 셈. 월마트 매장 입점은 2026년 6월.',src:'월마트 메디큐브 검색'}};
-function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·메디큐브): 묶음 = 제품군(블로키는 IP)
+function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·메디큐브·닛신·앤커): 묶음 = 제품군(블로키는 IP)
+  if(!d.rev.length&&!d.top.length)return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}${C.title}</h2></div><div class="box dim" style="font-size:20px;padding:30px">${d.start_after?d.start_after.replace(/-/g,'.')+' 이후 첫 일요일 밤에 첫 자료를 받아요.':'아직 받은 자료가 없어요.'}<br>처음 받을 때 과거 리뷰까지 한 번에 채워요.</div></section>`;
   const SYG=C.groups,syname=C.name,GN=C.gname||'제품군',LN=C.listName||'월마트 직판',grp=k=>SYG.includes(k)?k:'기타';
   const P=d.products,gOf=pid=>grp((P[pid]||{}).ip||'기타'),pi=v=>(v>0?'+':'')+Math.round(v)+'%';
   const mon={},monG={},wk={};SYG.forEach(k=>{monG[k]={};wk[k]={}});
