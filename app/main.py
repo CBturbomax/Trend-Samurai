@@ -1428,6 +1428,13 @@ def tg_chart_preview(kid: int, which: int = 0):
     return Response(pngs[min(which, len(pngs) - 1)], media_type="image/png")
 
 
+@app.get("/api/joint")
+def joint_get(names: str, g: str = "web"):
+    """묶음 크기 비교(같이 요청해 같은 기준으로). 처음엔 pending — 1~3분 뒤 다시."""
+    from . import joint
+    return joint.get([n for n in names.split("|") if n], g)
+
+
 # ── 추가 후보 ──────────────────────────────────────────
 @app.get("/cands")
 def cands_page():

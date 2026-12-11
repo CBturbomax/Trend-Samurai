@@ -721,7 +721,18 @@ function multiChart(d,names,cid,title,kind){   // kind: gw·gy·gs(지수, 주�
 // 하위 라인(FAMILY)이 있으면 부모 키워드 화면의 모든 탭에서 한 차트로 겹쳐 보여 줌
 function famChart(d,kind,cid,title){const [f,w]=grpOf(d.keyword);return f?multiChart(d,f,cid,`${title} · ${d.keyword} ${w}`,kind):''}
 function peerChart(d){const p=PEERS[d.keyword];return p&&S.geo!=='JP'?multiChart(d,p,'peer-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`,'gw'):''}
-function viewGoogle(d){return (peerChart(d)||trendChart(d,'web'))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
+function jointChart(d){   // 묶음 크기 비교: 같이 요청해 받은 값(전체 최고=100) — 선끼리 높이 비교 가능
+  const [f,w]=grpOf(d.keyword);if(!f||S.geo!=='WW')return '';const names=[d.keyword,...f],key=names.join('|');
+  const J=S.joint||(S.joint={});
+  if(!J[key]||J[key].pending){if(!J['_'+key]){J['_'+key]=1;const kid=S.kid;
+    const poll=()=>api('/api/joint?names='+encodeURIComponent(key)).then(r=>{J[key]=r;if(r.pending)setTimeout(poll,30000);if(S.kid===kid)render()}).catch(()=>{});poll()}
+    return '<div class="box dim">구글 · 크기 비교: 같은 기준으로 다시 받는 중(1~3분, 첫 번만)</div>'}
+  const r=J[key];let ks=[...new Set(Object.values(r.series).flatMap(s=>Object.keys(s)))].sort();
+  const n=S.range==='1y'?53:S.range==='3y'?157:ks.length;ks=ks.slice(-n);if(ks.length<2)return '';
+  const ser=names.map((nm,i)=>({name:nm,color:PAL[i%PAL.length],bold:!i,pts:Object.fromEntries(ks.filter(k=>(r.series[nm]||{})[k]!=null).map(k=>[k,r.series[nm][k]]))}));
+  return chart('joint-'+d.keyword,{daily:true,months:ks,cur:null,title:`구글 · 검색량 크기 비교 (전세계, 주간) · ${d.keyword} ${w}`,desc:'',source:'Google Trends',
+    foot:`같이 요청해 같은 기준으로 받은 값(전체 최고=100)이라 선끼리 높이 비교가 돼요. 기준 검색어 '${r.anchor}' · ${r.at} 받음 · 작은 선은 0 근처로 깔릴 수 있음.`,series:ser})}
+function viewGoogle(d){return jointChart(d)+(peerChart(d)||trendChart(d,'web'))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},allN=Object.keys(t);if(!allN.length)return '';
   const hid=S.amzHide||(S.amzHide=new Set()),names=allN.filter(k=>!hid.has(k)),cIdx=Object.fromEntries(allN.map((k,j)=>[k,j]));
