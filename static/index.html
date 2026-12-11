@@ -877,7 +877,7 @@ function oMobile(){return innerWidth<640}
 function obars(g,ms,vals,o){
   const est=o.est||{},n=ms.length,lab=o.lab||om;
   if(oMobile()){   // 폰: 세로로 긴 가로 막대(달마다 한 줄, 글씨 크게)
-    const W=360,rh=20,T=6,L=48,R=56,H=T+n*rh+8,pw=W-L-R,mx=Math.max(...ms.map(m=>vals[m]||0));let s='';
+    const W=360,rh=20,T=6,L=o.lab?66:48,R=56,H=T+n*rh+8,pw=W-L-R,mx=Math.max(...ms.map(m=>vals[m]||0));let s='';
     ms.forEach((m,i)=>{const y=T+i*rh,v=vals[m],w=pw*v/mx,last=i===n-1;
       if(i&&m.slice(0,4)!==ms[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${y-1}" y2="${y-1}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
       s+=`<text x="${L-6}" y="${y+rh*.7}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(m)}</text>`
@@ -905,19 +905,27 @@ function oline(g,ms,vals,o){
   const pts=ms.map((m,i)=>vals[m]==null?null:[X(i),Y(vals[m])]);
   s+=`<polyline points="${pts.filter(Boolean).map(p=>p.join(',')).join(' ')}" fill="none" stroke="#5B9BD5" stroke-width="${mob?2.2:3}" stroke-linejoin="round"/>`;
   const lab=o.lab||om,q=m=>/-(03|06|09|12)$/.test(m),pick=o.all?(mob?(m,i,l)=>l||i%2===0:()=>true):mob?(m,i,l)=>l||/-(06|12)$/.test(m):(m,i,l)=>l||(i>0&&q(m));
-  ms.forEach((m,i)=>{const v=vals[m];if(v==null)return;const last=i===n-1,x=X(i),y=Y(v),show=pick(m,i,last),clip=v>hi||v<lo,edge=x>W-R-(mob?30:50);
-    s+=`<circle cx="${x}" cy="${y}" r="${(mob?3.5:5)+(show?(mob?1:2):0)}" class="opt${last?' last':''}" data-og="${g}" data-om="${m}"/>`
-     +`<text x="${edge?x+6:x}" y="${y-(mob?11:14)}" text-anchor="${edge?'end':'middle'}" font-size="${mob?12:19}" font-weight="800" fill="${last?'#FFCB05':'#fff'}" class="olab${show?'':' hide'}" data-og="${g}" data-om="${m}">${clip?(v>hi?'▲':'▼'):''}${o.f(v)}</text>`;
+  const fs=mob?12:n>30?13.5:n>22?15.5:19,placed=[];
+  ms.forEach((m,i)=>{const v=vals[m],x=X(i);
     if(!mob){const lx=x+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(m)}</text>`}
     else if(o.lab&&i%3===0)s+=`<text x="${x}" y="${H-B+16}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${lab(m)}</text>`;
     else if(!o.lab&&/-(06|12)$/.test(m))s+=`<text x="${x}" y="${H-B+16}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${+m.slice(5)}월</text>`;
-    s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${m}"/>`});
+    s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${m}"/>`;
+    if(v==null)return;
+    const last=i===n-1,y=Y(v),show=pick(m,i,last),clip=v>hi||v<lo,txt=(clip?(v>hi?'▲':'▼'):'')+o.f(v),lw=txt.length*fs*.6,edge=x>W-R-lw/2;
+    // 숫자끼리 겹치면 점 위→아래→한 칸 더 위→한 칸 더 아래 순으로 비켜 놓음(숫자는 빼지 않음)
+    let dy=-(mob?11:14);if(show)for(const c of [-(mob?11:14),fs+8,-(mob?11:14)-fs-2,2*fs+10]){const ty=y+c;if(!placed.some(p=>Math.abs(p.x-x)<(p.w+lw)/2+2&&Math.abs(p.y-ty)<fs)){dy=c;break}}
+    if(show)placed.push({x,y:y+dy,w:lw});
+    s+=`<circle cx="${x}" cy="${y}" r="${(mob?3.5:5)+(show?(mob?1:2):0)}" class="opt${last?' last':''}" data-og="${g}" data-om="${m}"/>`
+     +`<text x="${edge?x+6:x}" y="${y+dy}" text-anchor="${edge?'end':'middle'}" font-size="${fs}" font-weight="800" fill="${last?'#FFCB05':'#fff'}" class="olab${show?'':' hide'}" data-og="${g}" data-om="${m}">${txt}</text>`});
   return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
 function oPanel(title,unit,body,src){return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${title}</h2><span class="unit">${unit}</span></div>${body}${src?`<p class="desc" style="text-align:right;margin-top:6px">${src}</p>`:''}</section>`}
 async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading===id&&!force)return;S.otherLoading=id;
   try{S.otherData[id]=await api('/api/other/'+id)}catch(e){S.otherErr=e.message}S.otherLoading=null;
   if(S.tab==='other')render()}
 function otherBody(id){
+  if(id.includes('+'))return id.split('+').map(otherBody).join('');
+  if(id.startsWith('ship_')){const d0=(S.otherData||{})[id];if(!d0){loadOther(id);return `<section class="panel"><div class="box dim">불러오는 중…</div></section>`}return shipBody(id,d0)}
   const d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}
   if(id==='roblox')return robloxBody(id,d);
   if(id==='walmart_blokees')return wbrandBody(id,d,WB.blokees);
@@ -1136,6 +1144,22 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·
    +oPanel('제품별 글 리뷰 수 (전체 기간)','(단위: 개) · 괄호 안은 월마트 첫 리뷰 날짜',wlegend(SYG)+whbars(C.g+'3',prow,{x0:330,tip:r=>`글 리뷰 ${onum(r[1])}개<br>첫 리뷰 ${fst[r[4]]}`}))
    +oPanel(`${GN}별 월마트 별점 수 합계 — 주간`,`(단위: 개) · ${C.listDesc||'직판 상품'}의 별점 수(누적)를 매주 기록 · ${days[0]||''}부터`,wlegend(SYG)+wlines(C.g+'4',days,ser(DR),{lab:x=>x.slice(5).replace('-','/'),tip:x=>x,h:420}))
    +oPanel(`${LN} 베스트셀러순 · ${lastDay||''}`,'별점 수 · 지난주 대비 증가',`<table class="wtbl"><tr><th>순위</th><th>상품</th><th>${GN}</th><th style="text-align:right">별점 수</th><th style="text-align:right">지난주 대비</th></tr>${top.map(r=>`<tr><td class="n">${r[0]}</td><td>${esc(syname(r[2]))}</td><td style="color:${wcol(grp(r[3]))}">${esc(r[3])}</td><td class="n">${r[4]==null?'–':onum(r[4])}</td><td class="n">${prev[r[1]]!=null&&r[4]!=null?'+'+onum(r[4]-prev[r[1]]):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">${C.src}</a>`);
+}
+/* ───── 미국 해상 수입 (임포트예티, 사람이 조회한 값) ───── */
+const ymLab=m=>`${m.slice(2,4)}년 ${+m.slice(5)}월`;
+function shipBody(id,d){
+  const g='sh_'+id,M=d.m,today=new Date().toISOString().slice(0,7),all=[];
+  for(let y=2024,m=1;`${y}-${String(m).padStart(2,'0')}`<=Object.keys(M).sort().pop();m++){if(m>12){y++;m=1}all.push(`${y}-${String(m).padStart(2,'0')}`)}
+  const ms=visMonths(all),T=m=>(M[m]||[0,0,0])[2],big=Math.max(...all.map(T))>=3000,V={},yoy={};
+  all.forEach(m=>{V[m]=big?T(m)/1000:T(m);const p=(+m.slice(0,4)-1)+m.slice(4);if(T(p)>=20)yoy[m]=(T(m)/T(p)-1)*100});
+  const pi=v=>(v>0?'+':'')+Math.round(v)+'%',lm=all[all.length-1],ly=+lm.slice(0,4),lmo=+lm.slice(5);
+  const sum=y=>{let t=0;for(let i=1;i<=lmo;i++)t+=T(`${y}-${String(i).padStart(2,'0')}`);return t},a=sum(ly),b=sum(ly-1);
+  OT[g]=m=>{const r=M[m]||[0,0,0];return `<b>${ymLab(m)}</b><br>중량 ${onum(r[2])}톤 · 선적 ${onum(r[0])}건 · ${onum(r[1])}TEU`+(yoy[m]!=null?`<br>전년비 <b>${pi(yoy[m])}</b>`:'')};
+  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}${esc(d.title)}</h2><span class="unit">출처: 미국 세관 공개 선적 자료(임포트예티) · 마지막 확인 ${d.checked} · 배로 온 화물만</span></div>
+     <div class="okpi"><div><span>${ly}년 1~${lmo}월 수입 중량</span><strong class="y">${onum(a)}톤</strong></div><div><span>작년 같은 기간</span><strong>${onum(b)}톤</strong></div><div><span>전년비</span><strong>${b?pi((a/b-1)*100):'–'}</strong></div></div>
+     <p class="desc">${esc(d.who)}<br>최근 1~2개월은 세관 자료가 늦게 붙어 더 늘 수 있어요 · 자체 집계(공식 수치 아님)</p></section>`
+   +oPanel('월별 해상 수입 중량',`(단위: ${big?'천 톤':'톤'}) · 선하증권 총중량(포장 포함)`,obars(g,ms,V,{lab:ymLab}))
+   +oPanel('전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼로 표시 · 작년 같은 달 20톤 이상일 때만 · 자체 계산(공식 수치 아님)',oline(g,ms,yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,lab:ymLab,h:440,mh:340}),`<a href="${d.source}" target="_blank" style="color:#9ecbff">임포트예티</a>`);
 }
 function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)return;const g=h.dataset.og,m=h.dataset.om,tip=$('#otip');
   document.querySelectorAll('.ohl').forEach(n=>n.classList.remove('ohl'));

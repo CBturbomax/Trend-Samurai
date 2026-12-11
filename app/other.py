@@ -27,8 +27,10 @@ from . import config as C
 from .db import q, x
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees", "buldak": "walmart_samyang",
-               "medicube": "walmart_medicube", "nissin": "walmart_nissin", "anker": "walmart_anker"}
+# 여러 지표를 한 탭에 보이려면 '+' 로 이음
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees", "buldak": "walmart_samyang+ship_samyang",
+               "medicube": "walmart_medicube+ship_apr", "nissin": "walmart_nissin", "anker": "walmart_anker",
+               "kbeauty": "ship_silicon2"}
 
 
 def for_keyword(name):
@@ -50,6 +52,7 @@ def init():
     _load_seed()
     _load_roblox_seed()
     wm_init()
+    ship_init()
 
 
 def _now():
@@ -705,3 +708,40 @@ REFRESH.update({"steam": refresh_steam, "roblox": refresh_roblox, "walmart_bloke
                 "walmart_nissin": refresh_nissin, "walmart_anker": refresh_anker})
 DATA.update({"steam": steam_data, "roblox": roblox_data, "walmart_blokees": walmart_data, "walmart_samyang": samyang_data,
              "walmart_medicube": medicube_data, "walmart_nissin": nissin_data, "walmart_anker": anker_data})
+
+
+# ───────────── 미국 해상 수입(임포트예티, 사람이 조회한 값) ─────────────
+SHIP_DIR = C.ROOT / "seed" / "other" / "importyeti"
+SHIP = {
+    "ship_samyang": ("samyang", "삼양식품 미국 해상 수입", "삼양 아메리카(캘리포니아 브레아) 수입 — 최근 12개월 삼양식품 미국 선적의 약 95%",
+                     "https://www.importyeti.com/company/samyang-america"),
+    "ship_apr": ("apr", "에이피알 미국 해상 수입", "APR US(캘리포니아 어바인) 수입 — 2026년은 거의 전부 메디큐브·에이프릴스킨. 월마트·코스트코 직수입·항공 화물은 빠져 최소치",
+                 "https://www.importyeti.com/company/apr-us"),
+    "ship_silicon2": ("silicon2", "실리콘투 미국 해상 선적", "실리콘투가 보낸 미국 선적 전체 — 최근 12개월 약 96%가 자회사 스타일코리안",
+                      "https://www.importyeti.com/supplier/silicon2"),
+}
+SHIP_CHECKED = "2026-12-11"
+
+
+def ship_init():
+    x("""CREATE TABLE IF NOT EXISTS ship_m(key TEXT, month TEXT, shipments INTEGER, teu INTEGER, tons INTEGER,
+          PRIMARY KEY(key, month))""")
+    import csv
+    for _, (key, *_rest) in SHIP.items():
+        f = SHIP_DIR / f"{key}.csv"
+        if f.exists():
+            with f.open(encoding="utf-8") as fh:
+                for r in csv.DictReader(fh):   # seed 가 정본 — 다시 확인할 때마다 파일을 고쳐 덮어씀
+                    x("INSERT OR REPLACE INTO ship_m VALUES(?,?,?,?,?)",
+                      (key, r["month"], int(r["shipments"]), int(r["teu"]), int(r["tons"])))
+
+
+def _ship_data(oid):
+    key, title, who, src = SHIP[oid]
+    m = {r["month"]: [r["shipments"], r["teu"], r["tons"]]
+         for r in q("SELECT month, shipments, teu, tons FROM ship_m WHERE key=? ORDER BY month", (key,))}
+    return {"title": title, "who": who, "source": src, "m": m, "checked": SHIP_CHECKED}
+
+
+for _oid in SHIP:
+    DATA[_oid] = (lambda o: (lambda: _ship_data(o)))(_oid)
