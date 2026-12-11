@@ -659,7 +659,7 @@ const PEER_GROUPS=[
 const PEERS={};   // 키워드 → 같이 볼 키워드들(여러 묶음이면 합침, 하위 라인 포함)
 PEER_GROUPS.forEach(g=>g.names.forEach(n=>g.names.forEach(x=>{if(x!==n)(PEERS[n]||(PEERS[n]=[])).includes(x)||PEERS[n].push(x)})));
 // 한 브랜드의 하위 라인(세이코5·프레사지 등)은 따로 두지 않고 부모 키워드 안에서 한 차트로
-const FAMILY={seiko:['seiko 5','seiko presage','grand seiko'],casio:['g-shock'],arcteryx:['veilance'],prada:['miu miu'],glock:['smith & wesson','ruger','sig sauer','suppressor']};
+const FAMILY={seiko:['seiko 5','seiko presage','grand seiko'],casio:['g-shock'],arcteryx:['veilance'],prada:['miu miu'],glock:['smith & wesson','ruger','sig sauer','suppressor'],kbeauty:['kbeauty brasil','kbeauty latam']};
 // 맞수 브랜드: 모든 탭에서 한 차트로 겹쳐 비교(하위 라인과 달리 목록에선 따로 둠)
 const RIVAL_GROUPS=[['lululemon','alo yoga','vuori']];
 const RIVALS={};RIVAL_GROUPS.forEach(g=>g.forEach(n=>RIVALS[n]=g.filter(x=>x!==n)));
