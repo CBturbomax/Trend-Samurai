@@ -71,12 +71,14 @@ def tune():
         elif r < 0.25:
             _set_gap("arctic", GAPS["arctic"] * 1.2, f"최근 5분 성공 {r:.0%}")
     # 구글 트렌드: 새로 막혔으면 느리게, 1시간 동안 막힘 없이 5번 넘게 성공하면 25% 당김
+    # (예전엔 '1시간에 5번'이라 간격이 12분을 넘으면 영영 못 당겨 최대 20분에 갇혔음 → 간격의 4배 창에서 3번 연속 성공이면 당김)
     n_new, ok_new = _since("trends", t0)
-    n_h, ok_h = _window("trends", 3600)
+    span = max(3600, 4 * GAPS["trends"])
+    n_h, ok_h = _window("trends", span)
     if n_new > ok_new:
         _set_gap("trends", GAPS["trends"] * 1.5, "방금 구글이 막음")
-    elif n_h >= 5 and ok_h == n_h:
-        _set_gap("trends", GAPS["trends"] * 0.75, f"최근 1시간 {n_h}번 연속 성공")
+    elif n_h >= 3 and ok_h == n_h:
+        _set_gap("trends", GAPS["trends"] * 0.75, f"최근 {int(span / 60)}분 {n_h}번 연속 성공")
     # 유튜브: 403 등 실패가 15% 넘으면 느리게, 20번 넘게 전부 성공하면 조금 당김
     n, ok = _since("youtube", t0)
     if n >= 8:   # 간격이 길면 5분에 20번도 못 하므로 '전부 성공'이 아니라 비율로 판단

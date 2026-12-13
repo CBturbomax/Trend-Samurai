@@ -808,6 +808,27 @@ def _totals_listing(job, budget=240):
     _set(job, "done", "" if n else "글 없음(직접 셈)")
 
 
+def _trends_pause(job, why):
+    """구글이 막았을 때(429·엉터리 표본): 트렌드 작업 전체를 쉬게 함. 연달아 막히면 40분→80분→160분→…최대 6시간.
+    쉬는 동안엔 요청을 하나도 안 보냄(다시 열릴 때 한 건만 보내 보고, 되면 그때부터 간격 지키며 이어 감)."""
+    autotune.record("trends", False)
+    r = q("SELECT value FROM meta WHERE key='trends_blocks'")
+    n = int(r[0]["value"]) + 1 if r else 1
+    x("INSERT OR REPLACE INTO meta VALUES('trends_blocks',?,?)", (str(n), time.time()))
+    wait = min(2400 * 2 ** (n - 1), 6 * 3600)
+    x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status IN ('queued','hold')", (time.time() + wait,))
+    autotune.note(f"구글 트렌드 {why} · 트렌드 전체 {int(wait / 60)}분 쉬기 ({n}번 연속)")
+    return _set(job, "queued", f"구글이 {why} · {int(wait / 60)}분 뒤 재시도", time.time() + wait, job["tries"] + 1)
+
+
+def _trends_ok():
+    autotune.record("trends", True)
+    r = q("SELECT value FROM meta WHERE key='trends_blocks'")
+    if r and r[0]["value"] != "0":
+        x("INSERT OR REPLACE INTO meta VALUES('trends_blocks','0',?)", (time.time(),))
+        autotune.note("구글 트렌드 다시 받아짐")
+
+
 def do_trends(job):
     kid = job["keyword_id"]
     terms = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))][:5]
@@ -822,12 +843,8 @@ def do_trends(job):
     try:
         data = trends.fetch_weekly(terms, gprop, geo) if weekly else trends.fetch(terms, gprop, geo, C.START_DATE, today().isoformat())
     except trends.TrendsBlocked as e:
-        autotune.record("trends", False)
-        # 구글이 429로 막으면 계속 두드릴수록 오래 막힘 → 트렌드 작업 전체를 30분, 1시간, 2시간… 뒤로 미룸
-        t = job["tries"] + 1
-        wait = 2400 if t < 3 else 5400   # 막히면 40분(계속이면 90분) 쉬고 재개 — 너무 길게 쉬면 400건이 안 끝남
-        x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status IN ('queued','hold')", (time.time() + wait,))
-        return _set(job, "queued", f"구글이 요청 과다(429)로 잠시 막음 · {int(wait/60)}분 뒤 재시도 ({t}회째)", time.time() + wait, t)
+        # 구글이 429로 막으면 계속 두드릴수록 오래 막힘 → 트렌드 작업 전체를 40분, 80분, 160분… 최대 6시간 뒤로 미룸
+        return _trends_pause(job, "요청 과다(429)로 잠시 막음")
     if weekly:   # 주간: 표기별 값을 합쳐 키워드 하나의 주간 선으로 저장
         tot = {}
         for term, pts in data.items():
@@ -842,9 +859,11 @@ def do_trends(job):
         new_z = zf([tot[w][0] for w in sorted(tot)])
         old_v = [r["value"] for r in q("SELECT value FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? ORDER BY week", (kid, job["gprop"], job["geo"]))]
         if tot and new_z >= 0.5 and len(old_v) > 100 and zf(old_v) < 0.2:
-            t = job["tries"] + 1
-            if t < 4:
-                return _set(job, "queued", f"구글이 엉터리 표본(0이 {new_z:.0%})을 줌 · 예전 값 유지, 6시간 뒤 다시", time.time() + 6 * 3600, t)
+            # 이것도 '막힘'이다. 예전엔 이 작업만 6시간 미루고 다음 트렌드 작업을 쉬지 않고 바로 보냈음
+            # → 6시간마다 140건을 몰아 보내 구글이 계속 막아 둠(12/11부터 사흘 넘게 멈춤). 이제 트렌드 작업 전체를 쉬게 함.
+            if job["tries"] + 1 < 4:
+                return _trends_pause(job, f"엉터리 표본(0이 {new_z:.0%})을 줌 · 예전 값 유지")
+            autotune.record("trends", False)
             return _set(job, "done", f"구글이 계속 엉터리 표본(0이 {new_z:.0%}) · 예전 값 유지")
         x("BEGIN")
         x("DELETE FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", (kid, job["gprop"], job["geo"]))
@@ -853,7 +872,7 @@ def do_trends(job):
         x("COMMIT")
         _set(job, "done", "" if tot else "데이터 없음(검색량 부족)")
         x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued' AND next_at<?", (time.time() + autotune.gap("trends"),) * 2)
-        autotune.record("trends", True)
+        _trends_ok()
         return
     batch = f"{kid}:{job['gprop']}:{job['geo']}"
     x("BEGIN")
@@ -866,7 +885,7 @@ def do_trends(job):
     _set(job, "done", "" if any(data.values()) else "데이터 없음(검색량 부족)")
     # 구글 트렌드는 연달아 부르면 막힘 → 다음 트렌드 요청은 1분 뒤에
     x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued' AND next_at<?", (time.time() + autotune.gap("trends"),) * 2)
-    autotune.record("trends", True)   # 성공 뒤 3분 간격(구글 차단 방지)
+    _trends_ok()   # 성공 뒤 3분 간격(구글 차단 방지)
 
 
 def do_discover(job):
