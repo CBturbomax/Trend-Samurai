@@ -15,8 +15,8 @@ from .db import q, x
 STATS = collections.defaultdict(lambda: collections.deque(maxlen=3000))   # source → (시각, 성공여부)
 LOG = collections.deque(maxlen=60)
 PAUSE = {}   # source → 이 시각까지 쉼
-BOUNDS = {"arctic": (1.5, 4.0), "trends": (150.0, 1200.0), "youtube": (2.5, 15.0)}
-GAPS = {"arctic": C.ARCTIC_GAP, "trends": 180.0, "youtube": C.YT_WEB_GAP}
+BOUNDS = {"arctic": (1.5, 4.0), "trends": (300.0, 1200.0), "youtube": (2.5, 15.0)}
+GAPS = {"arctic": C.ARCTIC_GAP, "trends": 360.0, "youtube": C.YT_WEB_GAP}
 NAMES = {"arctic": "레딧", "trends": "구글 트렌드", "youtube": "유튜브", "tiktok": "틱톡", "pinterest": "핀터레스트"}
 
 
@@ -126,7 +126,7 @@ def start():
             GAPS[src] = min(hi, max(lo, float(r[0]["value"])))
     for src, (lo, hi) in BOUNDS.items():   # 저장값이 없어도 허용 범위 안으로
         GAPS[src] = min(hi, max(lo, GAPS[src]))
-    GAPS["trends"] = min(GAPS["trends"], 180.0)   # 예전 버그로 부풀었던 값은 3분으로 되돌림
+    GAPS["trends"] = min(GAPS["trends"], 360.0)   # 재시작하면 6분 간격부터(최소 5분 — 12/14 실측: 간격이 2.5~3분까지 당겨질 때마다 곧바로 막힘)
     C.ARCTIC_GAP, C.YT_WEB_GAP = GAPS["arctic"], GAPS["youtube"]
     note(f"시작: 레딧 {GAPS['arctic']:g}초 · 유튜브 {GAPS['youtube']:g}초 · 구글 {GAPS['trends']:g}초 간격")
     threading.Thread(target=_loop, daemon=True, name="autotune").start()

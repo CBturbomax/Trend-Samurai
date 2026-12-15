@@ -148,6 +148,9 @@ async def lifespan(app):
     x("UPDATE jobs SET status='queued', next_at=0, tries=0 WHERE kind='yt' AND status='hold'")
     # 구글 트렌드: 새로 켜지면 밀어 둔 대기분을 바로 한 건 보내 봄(막혀 있으면 첫 건에서 다시 전체가 쉼)
     x("UPDATE jobs SET next_at=0, tries=0 WHERE kind='trends' AND status IN ('queued','hold')")
+    # 구글 대기분은 비우고 아래 enqueue_keyword 가 '지금 꼭 필요한 것'만 다시 넣음(주기 규칙을 바꿔도 묵은 대기분이 줄을 막지 않게).
+    # 손으로 앞당긴 것(-20)은 남김. 'running' 은 재시작 때 없음.
+    x("DELETE FROM jobs WHERE kind='trends' AND status IN ('queued','hold') AND priority>-20")
     x("INSERT OR REPLACE INTO meta VALUES('trends_blocks','0',?)", (time.time(),))   # 유튜브 보류분은 재시작 때 다시
     # 레딧 글: 해마다 따로 묻던 대기 작업을 지우고 여러 해를 한 번에 묻는 작업으로 다시 넣음
     x("DELETE FROM jobs WHERE kind='mention' AND term NOT LIKE 'c:%' AND status='queued' AND tries=0 "

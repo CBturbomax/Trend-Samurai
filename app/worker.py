@@ -148,19 +148,27 @@ def _enqueue_keyword(kid, refresh=False):
         if s["kind"] == "own" and not q(
                 "SELECT 1 FROM sub_monthly WHERE sub=? AND updated_at>? LIMIT 1", (s["name"], fresh)):
             _add(kid, "totals", 0, sub=s["name"])
-    # 구글은 시간당 10~15건만 받아 줌 → 자주 볼 것만 자주: 전세계 주간 5일, 미국 주간·쇼핑 14일, 월별(5년) 30일
+    # 구글은 이 서버(Railway)에서 하루 수십 건만 받아 줌(12/11~ 실측) → 꼭 필요한 것만:
+    #  전세계 주간(구글·유튜브) = 새 주가 끝나 그 주 값이 아직 확정으로 없을 때만(주 1번),
+    #  미국 주간·쇼핑 = 28일, 월별(2019~) = 90일. (예전: 전세계 5일·미국 14일·월별 30일 → 하루 약 150건 필요, 줄이 영영 안 줄었음)
     def ago(days):
         return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).isoformat(timespec="seconds")
     for gprop, geo in C.TRENDS_COMBOS:
         g, r = gprop or "web", geo or "WW"
-        if not q("SELECT 1 FROM trends WHERE batch=? AND updated_at>? LIMIT 1", (f"{kid}:{g}:{r}", ago(30))):
+        if not q("SELECT 1 FROM trends WHERE batch=? AND updated_at>? LIMIT 1", (f"{kid}:{g}:{r}", ago(90))) \
+                and not _trends_none(kid, g, r, "M"):
             _add(kid, "trends", 6, gprop=g, geo=r)
-        lastw = q("SELECT MAX(week) w FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", (kid, g, r))[0]["w"]
-        behind = r == "WW" and (not lastw or lastw < last_done_week())   # 받긴 했어도 지난주가 빠졌으면(덜 끝난 주를 뺀 경로로 받은 경우) 다시
-        if behind or not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? AND updated_at>? LIMIT 1", (kid, g, r, ago(5 if r == "WW" else 14))):
+        if r == "WW":   # 지난주(끝난 주) 값이 확정으로 들어와 있으면 안 받음. 혹시 몰라 14일 넘으면 다시
+            fin = q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? AND week=? AND partial=0 AND updated_at>? LIMIT 1",
+                    (kid, g, r, last_done_week(), ago(14)))
+            need = not fin
+        else:
+            need = not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? AND updated_at>? LIMIT 1", (kid, g, r, ago(28)))
+        if need and not _trends_none(kid, g, r, "W"):
             _add(kid, "trends", {"web": 0, "youtube": 1}[g] if r == "WW" else 3, gprop=g, geo=r, month="W")
     # 구글 쇼핑 검색(전세계, 주간): 구매 의도에 가까운 검색
-    if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='froogle' AND geo='WW' AND updated_at>? LIMIT 1", (kid, ago(14))):
+    if not q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='froogle' AND geo='WW' AND updated_at>? LIMIT 1", (kid, ago(28))) \
+            and not _trends_none(kid, "froogle", "WW", "W"):
         _add(kid, "trends", 4, gprop="froogle", geo="WW", month="W")
     # 아마존 미국 검색량(Momentum 무료 도구, 월별): 지난달 값이 아직 없을 때만(보통 월초에 올라옴) 하루 한 번 확인. 받으면 다음 달까지 안 봄
     lm = q("SELECT MAX(week) w FROM trends_w WHERE keyword_id=? AND gprop='amazon'", (kid,))[0]["w"]
@@ -808,6 +816,16 @@ def _totals_listing(job, budget=240):
     _set(job, "done", "" if n else "글 없음(직접 셈)")
 
 
+def _trends_none(kid, g, r, m):
+    """검색량이 없어 구글이 빈 값을 준 조합: 7일 동안은 다시 안 물음(예전엔 매일 같은 빈 요청을 보냈음)."""
+    return bool(q("SELECT 1 FROM meta WHERE key=? AND updated_at>?", (f"tr_none:{kid}:{g}:{r}:{m}", time.time() - 7 * 86400)))
+
+
+def _trends_gap():
+    """구글에 한 번 물은 뒤엔(결과가 어떻든) 다음 트렌드 요청을 간격만큼 뒤로."""
+    x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued' AND next_at<?", (time.time() + autotune.gap("trends"),) * 2)
+
+
 def _trends_pause(job, why):
     """구글이 막았을 때(429·엉터리 표본): 트렌드 작업 전체를 쉬게 함. 연달아 막히면 40분→80분→160분→…최대 6시간.
     쉬는 동안엔 요청을 하나도 안 보냄(다시 열릴 때 한 건만 보내 보고, 되면 그때부터 간격 지키며 이어 감)."""
@@ -864,14 +882,17 @@ def do_trends(job):
             if job["tries"] + 1 < 4:
                 return _trends_pause(job, f"엉터리 표본(0이 {new_z:.0%})을 줌 · 예전 값 유지")
             autotune.record("trends", False)
-            return _set(job, "done", f"구글이 계속 엉터리 표본(0이 {new_z:.0%}) · 예전 값 유지")
+            _set(job, "done", f"구글이 계속 엉터리 표본(0이 {new_z:.0%}) · 예전 값 유지")
+            return _trends_gap()   # 예전엔 여기서 간격 없이 다음 요청을 바로 보내 또 막혔음
         x("BEGIN")
         x("DELETE FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", (kid, job["gprop"], job["geo"]))
         for w, (v, p_) in tot.items():
             x("INSERT INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, job["gprop"], job["geo"], w, v, p_, now_iso()))
         x("COMMIT")
         _set(job, "done", "" if tot else "데이터 없음(검색량 부족)")
-        x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued' AND next_at<?", (time.time() + autotune.gap("trends"),) * 2)
+        if not tot:
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"tr_none:{kid}:{job['gprop']}:{job['geo']}:W", "1", time.time()))
+        _trends_gap()
         _trends_ok()
         return
     batch = f"{kid}:{job['gprop']}:{job['geo']}"
@@ -883,9 +904,10 @@ def do_trends(job):
               (batch, term, job["gprop"], job["geo"], m, v, int(partial), now_iso()))
     x("COMMIT")
     _set(job, "done", "" if any(data.values()) else "데이터 없음(검색량 부족)")
-    # 구글 트렌드는 연달아 부르면 막힘 → 다음 트렌드 요청은 1분 뒤에
-    x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued' AND next_at<?", (time.time() + autotune.gap("trends"),) * 2)
-    _trends_ok()   # 성공 뒤 3분 간격(구글 차단 방지)
+    if not any(data.values()):
+        x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"tr_none:{kid}:{job['gprop']}:{job['geo']}:M", "1", time.time()))
+    _trends_gap()   # 구글 트렌드는 연달아 부르면 막힘 → 다음 요청은 간격(5분~) 뒤에
+    _trends_ok()
 
 
 def do_discover(job):
