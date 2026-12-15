@@ -753,3 +753,34 @@ def _ship_data(oid):
 
 for _oid in SHIP:
     DATA[_oid] = (lambda o: (lambda: _ship_data(o)))(_oid)
+
+
+# ───────────── 신고가 알림용 시계열 (12/15) ─────────────
+# 기타 지표도 '마지막 완료 기간이 지난 최고를 넘으면' 텔레그램 신고가 알림을 보냄.
+# 이름은 사이트 '신고가 기록'·텔레그램에 그대로 나옴. 판단 규칙은 main._highs 와 같음.
+WM_START = {"walmart_samyang": "2024-01", "walmart_medicube": "2026-01", "walmart_nissin": "2025-01", "walmart_anker": "2025-01"}
+HIGH_NAMES = ("월마트 글 리뷰", "미국 해상 수입", "스팀 신작 수", "스팀 AI 게임 수", "스팀 AI 비중",
+              "로블록스 신작(월)", "로블록스 신규 게임", "로블록스 브레이크아웃", "로블록스 평균 동접")
+
+
+def _om(metric, skip_est=False):
+    return {r["month"]: r["value"] for r in q("SELECT month, value, est FROM other_monthly WHERE metric=? ORDER BY month", (metric,))
+            if r["value"] is not None and not (skip_est and r["est"])}
+
+
+def high_series(oid):
+    """[(지표 이름, {기간: 값}, 최소 기간 수, 전고점 하한)] — 전고점이 하한보다 작으면 숫자가 너무 작아 신고가로 안 봄."""
+    if oid in WM_BRANDS:   # 월별 글 리뷰 수(판매량 어림값) — 화면 '월별 글 리뷰 수'와 같음
+        tbl, st = WM_BRANDS[oid]["tbl"], WM_START.get(oid, "")
+        pts = {r["m"]: r["n"] for r in q(f"SELECT substr(day,1,7) AS m, SUM(n) AS n FROM {tbl}_rev GROUP BY m") if r["m"] >= st}
+        return [("월마트 글 리뷰", pts, 12, 10)]
+    if oid in SHIP:        # 월별 해상 수입 중량(톤) — 화면 '월별 해상 수입 중량'과 같음
+        key = SHIP[oid][0]
+        return [("미국 해상 수입", {r["month"]: r["tons"] for r in q("SELECT month, tons FROM ship_m WHERE key=?", (key,))}, 12, 20)]
+    if oid == "steam":
+        return [("스팀 신작 수", _om("steam_releases"), 12, 0), ("스팀 AI 게임 수", _om("steam_ai_count"), 12, 0),
+                ("스팀 AI 비중", _om("steam_ai_share"), 12, 0)]
+    if oid == "roblox":    # 오프패스 월평균은 진행 중인 달(est=1)을 뺌, 로워처는 끝난 주만 들어옴
+        return [("로블록스 신작(월)", _om("rbx_offpath", True), 12, 0), ("로블록스 신규 게임", _om("rbx_rw_new"), 12, 0),
+                ("로블록스 브레이크아웃", _om("rbx_rw_brk"), 12, 0), ("로블록스 평균 동접", _om("rbx_rw_ccu"), 12, 0)]
+    return []

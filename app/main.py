@@ -1179,7 +1179,23 @@ def keyword_alerts(d):
     if (d.get("tiktok_src") or {}).get("unit") == "exolyt":   # 해시태그 월별(마지막 달은 진행 중이라 빼고 비교)
         cm = d["cur_month"] + "-01"
         out.append(_highs("틱톡 조회수", tt, cm, 12))
+    for name, pts, n, floor in _other_series(d):   # 기타 지표(월마트·해상 수입·스팀·로블록스, 12/15)
+        a = _highs(name, pts, d["cur_month"], n)
+        if a and a.get("prev", floor) >= floor:
+            out.append(a)
     return [a for a in out if a]
+
+
+def _other_series(d):
+    """키워드의 기타 지표 탭에 걸린 시계열. 진행 중인 달은 _highs/all_series 에서 뺌."""
+    out = []
+    for oid in (d.get("other") or "").split("+"):
+        if oid:
+            try:
+                out += other.high_series(oid)
+            except Exception as e:   # 표가 아직 없거나 DB가 바쁠 때 → 그 지표만 건너뜀
+                print("other highs:", oid, e, flush=True)
+    return out
 
 
 def _wk_mom(pts):
@@ -1322,6 +1338,16 @@ def tg_job():
                 items.append((r["id"], r["keyword"], a["metric"], a["at"]))
         first = not q("SELECT 1 FROM high_log LIMIT 1")
         now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        if not first and not q("SELECT 1 FROM meta WHERE key='tg_other_init'"):
+            # 기타 지표를 알림에 처음 넣을 때(12/15): 이미 떠 있던 신고가는 '본 것'으로만(한꺼번에 몰려 오지 않게)
+            om = [i for i in items if i[2] in other.HIGH_NAMES]
+            for kid, kw, m, at in om:
+                x("INSERT OR IGNORE INTO high_log VALUES(?,?,?,?,?,?,1)", (f"{kid}|{m}|{at}", kid, kw, m, at, _period_end(at, m)))
+            raw = tg._meta("tg_seen")
+            if raw is not None:
+                tg._put("tg_seen", json.dumps(sorted(set(json.loads(raw)) | {f"{k}|{m}|{a}" for _, k, m, a in om}), ensure_ascii=False))
+            x("INSERT OR REPLACE INTO meta VALUES('tg_other_init',?,?)", (str(len(om)), time.time()))
+            print(f"tg: 기타 지표 신고가 {len(om)}건은 이미 떠 있던 것으로 표시", flush=True)
         for kid, kw, m, at in items:
             if first:   # 처음 켤 때 이미 있던 신고가: 기간이 끝난 날로 추정
                 x("INSERT OR IGNORE INTO high_log VALUES(?,?,?,?,?,?,1)", (f"{kid}|{m}|{at}", kid, kw, m, at, _period_end(at, m)))
@@ -1389,10 +1415,14 @@ def all_series(d):
     if tt and (unit == "views" and d["keyword"] not in TT_MIXED or unit == "exolyt"):
         tt.pop(cur + "-01", None)
         out["틱톡 조회수"] = {k: v for k, v in tt.items() if v}   # 0 = 그 주 못 받음(빈 값) → 빼야 톱니 모양이 안 생김
+    for name, pts, _n, _f in _other_series(d):
+        p = {k: v for k, v in pts.items() if k != cur and v is not None}
+        if p and name not in out:
+            out[name] = p
     return {m: p for m, p in out.items() if len(p) >= 8 and max(p.values()) > 0}
 
 
-ORDER = ["구글 검색", "유튜브 검색", "틱톡 조회수", "레딧 글 수", "핀터레스트 검색", "아마존 검색"]
+ORDER = ["구글 검색", "유튜브 검색", "틱톡 조회수", "레딧 글 수", "핀터레스트 검색", "아마존 검색", *other.HIGH_NAMES]
 
 
 def high_charts(kid, metrics):

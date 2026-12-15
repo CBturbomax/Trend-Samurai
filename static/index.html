@@ -1213,14 +1213,15 @@ function savedHtml(){
   const list=f?all.filter(k=>k.name.includes(f)):S.cat==='전체'?all:groups[S.cat]||[];
   const selIn=g=>groups[g].filter(k=>S.sel.includes(k.id)).length;
   const al=S.alerts||[],nh=al.filter(r=>r.highs).length;
-  const MET=['구글 검색','유튜브 검색','레딧 글 수','틱톡 조회수','핀터레스트 검색','아마존 검색'];
-  const MC={'구글 검색':{c:'#4285F4',i:ICO.google,t:'검색'},'유튜브 검색':{c:'#FF0000',i:ICO.yt,t:'검색'},'레딧 글 수':{c:'#FF4500',i:ICO.reddit,t:'글'},'틱톡 조회수':{c:'#25F4EE',i:ICO.tiktok,t:'조회'},'핀터레스트 검색':{c:'#E60023',i:ICO.pin,t:'검색'},'아마존 검색':{c:'#FF9900',i:ICO.amz,t:'검색'}};
-  const MT={'구글 검색':'google','유튜브 검색':'yt','레딧 글 수':'reddit','틱톡 조회수':'tiktok','핀터레스트 검색':'pin','아마존 검색':'amz'};
+  const MET=['구글 검색','유튜브 검색','레딧 글 수','틱톡 조회수','핀터레스트 검색','아마존 검색','기타 지표'];
+  const MC={'구글 검색':{c:'#4285F4',i:ICO.google,t:'검색'},'유튜브 검색':{c:'#FF0000',i:ICO.yt,t:'검색'},'레딧 글 수':{c:'#FF4500',i:ICO.reddit,t:'글'},'틱톡 조회수':{c:'#25F4EE',i:ICO.tiktok,t:'조회'},'핀터레스트 검색':{c:'#E60023',i:ICO.pin,t:'검색'},'아마존 검색':{c:'#FF9900',i:ICO.amz,t:'검색'},'기타 지표':{c:'#FFCB05',i:ICO.other,t:'기타'}};
+  const MT={'구글 검색':'google','유튜브 검색':'yt','레딧 글 수':'reddit','틱톡 조회수':'tiktok','핀터레스트 검색':'pin','아마존 검색':'amz','기타 지표':'other'};
+  const OM=m=>MC[m]?m:'기타 지표';   // 월마트·해상 수입·스팀·로블록스는 '기타 지표' 한 칸에(신고가가 있으면 신고가)
   const cell=(a,m)=>!a?`<td class="mx-n" data-t="${MT[m]}">·</td>`:a.kind==='high'?`<td class="mx-h" data-t="${MT[m]}">신고가</td>`:`<td class="mx-p" data-t="${MT[m]}">${a.pct}%</td>`;
   const abox=al.length?`<section class="alerts"><div class="al-head"><h3>신고가 모니터</h3><span class="al-k1">${nh}</span><span class="al-l">신고가</span><span class="al-k2">${al.length-nh}</span><span class="al-l">근접 (최고 대비 95%↑)</span></div>
    <div class="al-row"><div class="al-wrap"><table class="mx"><colgroup><col class="c-k"><col class="c-c">${MET.map(()=>'<col class="c-m">').join('')}</colgroup>
    <thead><tr><th>키워드</th><th>분류</th>${MET.map(m=>`<th class="mh" title="${m}" style="--pc:${MC[m].c}">${MC[m].i}</th>`).join('')}</tr></thead>
-   <tbody>${al.map(r=>{const by=Object.fromEntries(r.alerts.map(a=>[a.metric,a]));const at=r.alerts.map(a=>a.at.slice(0,7)).sort().pop();
+   <tbody>${al.map(r=>{const by={};r.alerts.forEach(a=>{const k=OM(a.metric),b=by[k];if(!b||a.kind==='high'&&b.kind!=='high'||a.kind===b.kind&&a.pct>b.pct)by[k]=a});const at=r.alerts.map(a=>a.at.slice(0,7)).sort().pop();
      const first=MET.find(m=>by[m]&&by[m].kind==='high')||MET.find(m=>by[m]);
      return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}</tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
   return abox+`<div class="filters"><label class="search-box kw-search"><input type="text" id="kwFilter" placeholder="찾기" value="${esc(S.kwq)}"></label></div>
@@ -1236,8 +1237,8 @@ function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최�
   const day=r=>{if(r.est)return per(r.at,r.metric);const d=new Date(r.seen_at);return `${d.getMonth()+1}/${d.getDate()}`};
   let last='',out='';
   L.forEach(r=>{const dd=day(r);if(dd!==last){last=dd;out+=`<div class="lg-day">${dd}</div>`}
-    const c=MC[r.metric]||{c:'#888',i:'',t:''};
-    out+=`<div class="lg-i" data-id="${r.keyword_id}" data-t="${MT[r.metric]||'google'}" title="${esc(r.metric)} · ${esc(r.at)}"><span class="lg-k">${esc(r.keyword)}</span><span class="lg-m" title="${esc(r.metric)}">${c.i}</span><span class="lg-p">${per(r.at,r.metric)}</span></div>`});
+    const c=MC[r.metric]||MC['기타 지표'];
+    out+=`<div class="lg-i" data-id="${r.keyword_id}" data-t="${MT[r.metric]||'other'}" title="${esc(r.metric)} · ${esc(r.at)}"><span class="lg-k">${esc(r.keyword)}</span><span class="lg-m" title="${esc(r.metric)}">${c.i}</span><span class="lg-p">${per(r.at,r.metric)}</span></div>`});
   return `<aside class="al-log"><h4>신고가 기록 · 최신 순</h4>${out}</aside>`;
 }
 function renderSaved(){const a=document.activeElement,typing=a&&a.id==='kwFilter',pos=typing?a.selectionStart:0;$('#savedBox').innerHTML=S.ks.length?savedHtml():'';if(typing){const i=$('#kwFilter');i.focus();i.setSelectionRange(pos,pos)}}
