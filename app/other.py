@@ -29,7 +29,7 @@ from . import amazon
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
 # 여러 지표를 한 탭에 보이려면 '+' 로 이음
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "amazon_blokees+walmart_blokees+ship_blokees", "bandai": "ship_bandai", "binggrae": "ship_binggrae", "buldak": "walmart_samyang+ship_samyang",
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees+ship_blokees", "bandai": "ship_bandai", "binggrae": "ship_binggrae", "buldak": "walmart_samyang+ship_samyang",
                "medicube": "walmart_medicube+ship_apr", "nissin": "walmart_nissin", "anker": "walmart_anker",
                "kbeauty": "ship_silicon2"}
 

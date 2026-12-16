@@ -753,7 +753,7 @@ function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
    <div class="legend">${rows.map(r=>`<button class="lg amzlg ${hid.has(r.k)?'off':''}" data-k="${esc(r.k)}"><i style="background:${col(r.j)}"></i>${esc(r.k)}</button>`).join('')}</div>
    <div class="chart-box"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>
    <div class="table-wrap"><table class="data-table"><thead><tr><th>검색어</th><th>${lm}</th><th>1년 전</th><th>증감</th></tr></thead><tbody>${rows.map(r=>`<tr><td><i style="display:inline-block;width:10px;height:10px;background:${col(r.j)};margin-right:6px"></i>${esc(r.k)}</td><td>${fmt(Math.round(r.v))}</td><td>${r.p?fmt(Math.round(r.p)):'-'}</td><td>${r.p?((r.v/r.p-1)*100).toFixed(0)+'%':'신규'}</td></tr>`).join('')}</tbody></table></div></section>`}
-function viewAmz(d){return (famChart(d,'am','fam-am','아마존 · 검색량 (미국, 월별 추정)')||amzChart(d))+amzTerms(d)}
+function viewAmz(d){return (d.keyword==='blokees'?azSales():'')+(famChart(d,'am','fam-am','아마존 · 검색량 (미국, 월별 추정)')||amzChart(d))+amzTerms(d)}
 const amzPts=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='amazon'&&t.geo==='US');return w?Object.fromEntries(Object.entries(w.points).map(([k,v])=>[k.slice(0,7),v[0]])):{}};
 const PGEO=[['US','미국'],['CA','캐나다'],['GB','영국'],['DE','독일'],['FR','프랑스'],['IT','이탈리아'],['ES','스페인'],['BR','브라질'],['MX','멕시코'],['AR','아르헨티나'],['CO','콜롬비아'],['KR','한국'],['IN','인도'],['ID','인도네시아'],['PH','필리핀']],PGN=Object.fromEntries(PGEO);
 const PGC={US:'#2F6FED',CA:'#E06C75',GB:'#D9534F',DE:'#17A2B8',FR:'#C99A2E',IT:'#8E44AD',ES:'#E83E8C',BR:'#2EA043',MX:'#9CCC65',AR:'#4DD0E1',CO:'#FFB74D',KR:'#C792EA',IN:'#FF8A65',ID:'#B0BEC5',PH:'#F48FB1'};
@@ -922,7 +922,8 @@ function oline(g,ms,vals,o){
 function oPanel(title,unit,body,src){return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${title}</h2><span class="unit">${unit}</span></div>${body}${src?`<p class="desc" style="text-align:right;margin-top:6px">${src}</p>`:''}</section>`}
 async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading===id&&!force)return;S.otherLoading=id;
   try{S.otherData[id]=await api('/api/other/'+id)}catch(e){S.otherErr=e.message}S.otherLoading=null;
-  if(S.tab==='other')render()}
+  if(S.tab==='other'||S.tab==='amz')render()}
+function azSales(){const id='amazon_blokees',d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}return amazonBody(id,d)}
 function otherBody(id){
   if(id.includes('+'))return id.split('+').map(otherBody).join('');
   if(id.startsWith('ship_')){const d0=(S.otherData||{})[id];if(!d0){loadOther(id);return `<section class="panel"><div class="box dim">불러오는 중…</div></section>`}return shipBody(id,d0)}
@@ -1148,7 +1149,7 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·
 }
 /* ───── 아마존 블로키 (키파 판매 순위 이력 → 월 판매 추정, app/amazon.py) ───── */
 function amazonBody(id,d){
-  const head=(msg)=>`<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}아마존 미국 블로키 판매</h2></div><div class="box dim" style="font-size:20px;padding:30px">${msg}</div></section>`;
+  const head=(msg)=>`<section class="panel chart-panel" style="--acc:#FF9900"><div class="panel-head"><h2>${ICO.amz}아마존 미국 블로키 판매</h2></div><div class="box dim" style="font-size:20px;padding:30px">${msg}</div></section>`;
   if(!d.has_token)return head('Apify 키(레일웨이 변수 APIFY_TOKEN)를 넣으면 지난 판매 이력을 받아요.');
   if(!d.n_hist)return head(d.error&&d.error.split('|')[1]?'지난 이력 받기 실패: '+esc(d.error.split('|').slice(1).join(' ')):'지난 판매 이력을 받는 중이에요(처음 한 번 30분쯤).');
   const today=new Date().toISOString().slice(0,7),all=d.months.filter(m=>(d.ranked[m]||0)>0),ms=visMonths(all),lm=all[all.length-1];
@@ -1162,7 +1163,7 @@ function amazonBody(id,d){
   const fit=d.fit,note=fit?`판매량 = 키파가 쌓아 둔 날마다의 아마존 판매 순위를, 지금 아마존이 보여 주는 '지난달 N개 이상 구매' 표시(상품 ${fit.n}개)로 맞춘 '순위→판매량' 곡선에 넣어 더한 값이에요. '이상' 표시의 하한으로 맞춰 실제보다 낮게 나올 수 있어요. 매출 = 판매량 × 그날 가격. 자체 추정(회사 공식 수치 아님).`:`'지난달 구매' 표시가 붙은 상품이 ${d.cal_n}개뿐이라 판매량으로 바꾸지 못했어요. 아래 새 평점 수만 보여요.`;
   const ms2=ms.filter(m=>d.ratings_new[m]!=null),ms3=ms.filter(m=>d.msold[m]!=null);
   OT.azm=m=>`<b>${om(m)}</b><br>지난달 구매 표시 합계 ${onum(d.msold[m])}개`;
-  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}아마존 미국 블로키 판매</h2><span class="unit">출처: 키파 판매 순위·평점 이력(Apify 경유) · 상품 ${d.n_hist}개 · ${upd}${bad?` · <span class="warn" title="${esc(d.error)}">지난 갱신 실패</span>`:''}</span><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
+  return `<section class="panel chart-panel" style="--acc:#FF9900"><div class="panel-head"><h2>${ICO.amz}아마존 미국 블로키 판매</h2><span class="unit">출처: 키파 판매 순위·평점 이력(Apify 경유) · 상품 ${d.n_hist}개 · ${upd}${bad?` · <span class="warn" title="${esc(d.error)}">지난 갱신 실패</span>`:''}</span><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
      <p class="desc">${note}</p></section>`
    +(fit?oPanel('월별 판매량 추정','(단위: 개) · 이번 달은 오늘까지',obars('az',ms,U,{}))
      +(ms.some(m=>yoy[m]!=null)?oPanel('판매량 전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼ · 자체 계산(공식 수치 아님)',oline('az',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340})):'')

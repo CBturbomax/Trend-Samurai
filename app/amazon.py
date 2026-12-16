@@ -239,8 +239,10 @@ def _due():
     if not _tok():
         return False
     last = _mget(f"other:{KEY}:try")[1]
+    if _mget(f"other:{KEY}:err")[0]:
+        return False   # 지난번 실패면 자동으로 다시 안 돌림(무료 체험 횟수 아끼기) — '지금 갱신'으로만
     if not q("SELECT 1 FROM az_hist LIMIT 1"):
-        return time.time() - last > 6 * 3600   # 처음: 실패해도 6시간마다만 다시
+        return time.time() - last > 6 * 3600
     kst = dt.datetime.utcnow() + dt.timedelta(hours=9)
     if kst.day not in (1, 16) or kst.hour < 7:
         return False
@@ -380,6 +382,16 @@ def raw(name, asin=""):
     if not f.exists():
         return {"error": "없음"}
     items = json.loads(f.read_text(encoding="utf-8"))
+    if asin == "sum":   # 상품마다 이력 길이만
+        def n(v):
+            return len([x for x in v if isinstance(x, dict) and x.get("value") is not None]) if isinstance(v, list) else None
+        return {"count": len(items), "items": [{
+            "asin": i.get("asin"), "title": (i.get("title") or "")[:60], "tracking_since": i.get("tracking_since"),
+            "bsr": i.get("bsr"), "monthly_sold": i.get("monthly_sold"), "rating_count": i.get("rating_count"),
+            "bsr_hist": n(i.get("bsr_history")), "ranks": len(i.get("sales_ranks") or []),
+            "rc_hist": n(i.get("rating_count_history") or (i.get("reviews") or {}).get("rating_count_history")),
+            "keys": [k for k in i if k.endswith("history") or k in ("sales_ranks", "monthly_sold_history", "reviews")]}
+            for i in items if isinstance(i, dict)]}
     if asin:
         items = [i for i in items if i.get("asin") == asin]
     else:
