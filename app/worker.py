@@ -340,8 +340,26 @@ def refresh_current():
 
 
 def daily_refresh():
+    """매일 전체 다시 넣기. 키워드 하나가 실패해도(잠김 등) 나머지는 계속, 실패한 것은 잠깐 뒤 3번까지 다시."""
+    ok, bad = 0, []
     for k in q("SELECT id FROM keywords"):
-        enqueue_keyword(k["id"], refresh=True)
+        for i in range(3):
+            try:
+                enqueue_keyword(k["id"], refresh=True)
+                ok += 1
+                break
+            except Exception as e:
+                if i == 2:
+                    bad.append(k["id"])
+                    print(f"daily_refresh: 키워드 {k['id']} 실패 — {e!r}", flush=True)
+                else:
+                    time.sleep(5 * (i + 1))
+    msg = f"{ok}개 넣음" + (f" · 실패 {len(bad)}개 {bad[:20]}" if bad else "")
+    print(f"daily_refresh: {msg}", flush=True)
+    try:
+        x("INSERT OR REPLACE INTO meta VALUES('daily_refresh',?,?)", (msg, time.time()))
+    except Exception:
+        pass
 
 
 # ── arctic-shift 호출: 간격 지키기 + 실패 시 대기 ─────────────

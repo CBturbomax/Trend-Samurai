@@ -108,6 +108,10 @@ def x(sql, args=()):
         if c.in_transaction:   # 앞선 요청이 중간에 실패해 트랜잭션이 열린 채 남았으면 정리(안 하면 그 스레드는 계속 500)
             c.execute("ROLLBACK")
         _local.tx = time.time()
+        # 그냥 BEGIN 은 읽기부터 시작해 첫 쓰기 때 쓰기 잠금으로 올라가는데, 그 사이 다른 스레드가 한 번이라도 쓰면
+        # SQLite 는 기다리지 않고 곧바로 'database is locked' 를 낸다(timeout=30 이 안 먹음).
+        # 12/9~ 매일 15:10 전체 다시 넣기(daily_refresh)가 시작 1~13초 만에 이걸로 죽었다 → 처음부터 쓰기 잠금을 잡고(줄 서서 기다림) 시작.
+        sql = "BEGIN IMMEDIATE"
     elif c.in_transaction and time.time() - getattr(_local, "tx", time.time()) > 120:
         c.execute("ROLLBACK")   # 2분 넘게 열린 트랜잭션 = 실패하고 남은 것 → 쓰기 잠금을 풀어 다른 작업이 멈추지 않게
     return c.execute(sql, args)
