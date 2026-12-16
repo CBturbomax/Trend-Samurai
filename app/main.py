@@ -632,11 +632,18 @@ def other_get(name: str):
     return other.DATA[name]()
 
 
+@app.get("/api/other/amazon_blokees/raw")
+def amazon_raw(name: str = "keepa", asin: str = ""):
+    """아마존 블로키: Apify 에서 받은 원자료 확인용(점검)."""
+    from . import amazon
+    return amazon.raw(name if name in ("keepa", "discover") else "keepa", asin)
+
+
 @app.post("/api/other/{name}/refresh")
 def other_refresh(name: str):
     if name not in other.REFRESH:
         raise HTTPException(404, "없는 지표")
-    if name.startswith("walmart_"):   # 오래 걸림(처음엔 리뷰 전체 기간) → 뒤에서 돌리고 바로 답함
+    if name.startswith("walmart_") or name.startswith("amazon_"):   # 오래 걸림(처음엔 리뷰 전체 기간) → 뒤에서 돌리고 바로 답함
         import threading
         threading.Thread(target=other.REFRESH[name], daemon=True).start()
         return {"ok": True, "started": True}

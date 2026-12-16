@@ -25,10 +25,11 @@ import requests
 
 from . import config as C
 from .db import q, x
+from . import amazon
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
 # 여러 지표를 한 탭에 보이려면 '+' 로 이음
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees+ship_blokees", "bandai": "ship_bandai", "binggrae": "ship_binggrae", "buldak": "walmart_samyang+ship_samyang",
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "amazon_blokees+walmart_blokees+ship_blokees", "bandai": "ship_bandai", "binggrae": "ship_binggrae", "buldak": "walmart_samyang+ship_samyang",
                "medicube": "walmart_medicube+ship_apr", "nissin": "walmart_nissin", "anker": "walmart_anker",
                "kbeauty": "ship_silicon2"}
 
@@ -53,6 +54,7 @@ def init():
     _load_roblox_seed()
     wm_init()
     ship_init()
+    amazon.init()
 
 
 def _now():
@@ -150,6 +152,7 @@ def _loop():
 
 def start():
     threading.Thread(target=_loop, daemon=True, name="other-stats").start()
+    amazon.start()
 
 
 REFRESH = {}   # 이름 → 갱신 함수 (아래에서 채움)
@@ -784,3 +787,8 @@ def high_series(oid):
         return [("로블록스 신작(월)", _om("rbx_offpath", True), 12, 0), ("로블록스 신규 게임", _om("rbx_rw_new"), 12, 0),
                 ("로블록스 브레이크아웃", _om("rbx_rw_brk"), 12, 0), ("로블록스 평균 동접", _om("rbx_rw_ccu"), 12, 0)]
     return []
+
+
+# ───────────── 아마존 블로키 판매 이력(키파 이력, Apify 경유) — app/amazon.py ─────────────
+DATA["amazon_blokees"] = amazon.data
+REFRESH["amazon_blokees"] = lambda: amazon.refresh()

@@ -928,6 +928,7 @@ function otherBody(id){
   if(id.startsWith('ship_')){const d0=(S.otherData||{})[id];if(!d0){loadOther(id);return `<section class="panel"><div class="box dim">불러오는 중…</div></section>`}return shipBody(id,d0)}
   const d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}
   if(id==='roblox')return robloxBody(id,d);
+  if(id==='amazon_blokees')return amazonBody(id,d);
   if(id==='walmart_blokees')return wbrandBody(id,d,WB.blokees);
   if(id==='walmart_samyang')return wbrandBody(id,d,WB.samyang);
   if(id==='walmart_medicube')return wbrandBody(id,d,WB.medicube);
@@ -1144,6 +1145,32 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·
    +oPanel('제품별 글 리뷰 수 (전체 기간)','(단위: 개) · 괄호 안은 월마트 첫 리뷰 날짜',wlegend(SYG)+whbars(C.g+'3',prow,{x0:330,tip:r=>`글 리뷰 ${onum(r[1])}개<br>첫 리뷰 ${fst[r[4]]}`}))
    +oPanel(`${GN}별 월마트 별점 수 합계 — 주간`,`(단위: 개) · ${C.listDesc||'직판 상품'}의 별점 수(누적)를 매주 기록 · ${days[0]||''}부터`,wlegend(SYG)+wlines(C.g+'4',days,ser(DR),{lab:x=>x.slice(5).replace('-','/'),tip:x=>x,h:420}))
    +oPanel(`${LN} 베스트셀러순 · ${lastDay||''}`,'별점 수 · 지난주 대비 증가',`<table class="wtbl"><tr><th>순위</th><th>상품</th><th>${GN}</th><th style="text-align:right">별점 수</th><th style="text-align:right">지난주 대비</th></tr>${top.map(r=>`<tr><td class="n">${r[0]}</td><td>${esc(syname(r[2]))}</td><td style="color:${wcol(grp(r[3]))}">${esc(r[3])}</td><td class="n">${r[4]==null?'–':onum(r[4])}</td><td class="n">${prev[r[1]]!=null&&r[4]!=null?'+'+onum(r[4]-prev[r[1]]):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">${C.src}</a>`);
+}
+/* ───── 아마존 블로키 (키파 판매 순위 이력 → 월 판매 추정, app/amazon.py) ───── */
+function amazonBody(id,d){
+  const head=(msg)=>`<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}아마존 미국 블로키 판매</h2></div><div class="box dim" style="font-size:20px;padding:30px">${msg}</div></section>`;
+  if(!d.has_token)return head('Apify 키(레일웨이 변수 APIFY_TOKEN)를 넣으면 지난 판매 이력을 받아요.');
+  if(!d.n_hist)return head(d.error&&d.error.split('|')[1]?'지난 이력 받기 실패: '+esc(d.error.split('|').slice(1).join(' ')):'지난 판매 이력을 받는 중이에요(처음 한 번 30분쯤).');
+  const today=new Date().toISOString().slice(0,7),all=d.months.filter(m=>(d.ranked[m]||0)>0),ms=visMonths(all),lm=all[all.length-1];
+  const U=d.units,yoy={};all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(U[p]>=100&&m!==today)yoy[m]=(U[m]/U[p]-1)*100});
+  const RV={};all.forEach(m=>{if(d.rev[m]!=null)RV[m]=d.rev[m]/1e6});
+  const pi=v=>(v>0?'+':'')+Math.round(v)+'%',cut=m=>m===lm?' (오늘까지)':'';
+  OT.az=m=>`<b>${om(m)}</b>${cut(m)}<br>판매 추정 ${onum(U[m])}개<br>매출 추정 ${onum(RV[m])} mil USD`+(yoy[m]!=null?`<br>전년비 <b>${pi(yoy[m])}</b>`:'')+`<br>순위 있는 상품 ${d.ranked[m]||0}개`;
+  OT.azr=m=>`<b>${om(m)}</b>${cut(m)}<br>새 평점 ${onum(d.ratings_new[m])}개`;
+  const ips=WIP.concat(['기타']).filter(k=>d.ip[k]),ser=ips.map(k=>({n:k,c:wcol(k),v:Object.fromEntries(ms.map(m=>[m,d.ip[k][m]]).filter(e=>e[1]!=null))}));
+  const upd=d.updated?`키파 이력 · ${d.updated.slice(0,10)} 받음 · 매달 1일·16일 자동 갱신`:'자동 갱신 대기 중',bad=d.error&&d.error.split('|')[1];
+  const fit=d.fit,note=fit?`판매량 = 키파가 쌓아 둔 날마다의 아마존 판매 순위를, 지금 아마존이 보여 주는 '지난달 N개 이상 구매' 표시(상품 ${fit.n}개)로 맞춘 '순위→판매량' 곡선에 넣어 더한 값이에요. '이상' 표시의 하한으로 맞춰 실제보다 낮게 나올 수 있어요. 매출 = 판매량 × 그날 가격. 자체 추정(회사 공식 수치 아님).`:`'지난달 구매' 표시가 붙은 상품이 ${d.cal_n}개뿐이라 판매량으로 바꾸지 못했어요. 아래 새 평점 수만 보여요.`;
+  const ms2=ms.filter(m=>d.ratings_new[m]!=null),ms3=ms.filter(m=>d.msold[m]!=null);
+  OT.azm=m=>`<b>${om(m)}</b><br>지난달 구매 표시 합계 ${onum(d.msold[m])}개`;
+  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}아마존 미국 블로키 판매</h2><span class="unit">출처: 키파 판매 순위·평점 이력(Apify 경유) · 상품 ${d.n_hist}개 · ${upd}${bad?` · <span class="warn" title="${esc(d.error)}">지난 갱신 실패</span>`:''}</span><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
+     <p class="desc">${note}</p></section>`
+   +(fit?oPanel('월별 판매량 추정','(단위: 개) · 이번 달은 오늘까지',obars('az',ms,U,{}))
+     +(ms.some(m=>yoy[m]!=null)?oPanel('판매량 전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼ · 자체 계산(공식 수치 아님)',oline('az',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340})):'')
+     +oPanel('월별 매출 추정','(단위: mil USD) · 판매량 × 그날 가격 · 이번 달은 오늘까지',obars('az',ms,RV,{}))
+     +oPanel('IP별 월별 판매량 추정','(단위: 개) · 이번 달은 오늘까지',wlegend(ips)+wlines('az2',ms,ser,{h:470})):'')
+   +(ms3.length?oPanel("아마존 '지난달 구매' 표시 합계",'(단위: 개) · 키파가 기록한 표시값(1천 개 이상처럼 하한) · 달마다 마지막 값의 합',obars('azm',ms3,d.msold,{})):'')
+   +(ms2.length?oPanel('월별 새 평점 수','(단위: 개) · 상품별 평점 수(누적)의 달 끝 값 차이 · 판매 추정과 별개인 실제 기록',obars('azr',ms2,d.ratings_new,{})):'')
+   +(fit&&d.top.length?oPanel('최근 30일 많이 팔린 상품','판매 추정 · 지금 표시',`<table class="wtbl"><tr><th>상품</th><th>IP</th><th style="text-align:right">30일 판매 추정</th><th style="text-align:right">지난달 구매 표시</th><th style="text-align:right">가격(USD)</th></tr>${d.top.map(r=>`<tr><td><a href="https://www.amazon.com/dp/${esc(r[0])}" target="_blank" style="color:#e6ecf1">${esc((r[1]||r[0]).replace(/^blokees\s*/i,'').slice(0,70))}</a></td><td style="color:${wcol(r[2])}">${esc(r[2])}</td><td class="n">${onum(r[3])}</td><td class="n">${r[4]?onum(r[4])+'+':'–'}</td><td class="n">${r[5]!=null?r[5].toFixed(2):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">아마존 미국 blokees 검색</a>`):'');
 }
 /* ───── 미국 해상 수입 (임포트예티, 사람이 조회한 값) ───── */
 const ymLab=m=>`${m.slice(2,4)}년 ${+m.slice(5)}월`;
