@@ -152,7 +152,7 @@ def _loop():
 
 def start():
     threading.Thread(target=_loop, daemon=True, name="other-stats").start()
-    amazon.start()
+    # amazon.start()  # 12/16 사용자 결정: 유료 없이 멈춤(무료 Apify로는 판매 순위 이력 없음) — 자동 수집 안 함
 
 
 REFRESH = {}   # 이름 → 갱신 함수 (아래에서 채움)

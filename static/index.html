@@ -753,7 +753,7 @@ function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
    <div class="legend">${rows.map(r=>`<button class="lg amzlg ${hid.has(r.k)?'off':''}" data-k="${esc(r.k)}"><i style="background:${col(r.j)}"></i>${esc(r.k)}</button>`).join('')}</div>
    <div class="chart-box"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>
    <div class="table-wrap"><table class="data-table"><thead><tr><th>검색어</th><th>${lm}</th><th>1년 전</th><th>증감</th></tr></thead><tbody>${rows.map(r=>`<tr><td><i style="display:inline-block;width:10px;height:10px;background:${col(r.j)};margin-right:6px"></i>${esc(r.k)}</td><td>${fmt(Math.round(r.v))}</td><td>${r.p?fmt(Math.round(r.p)):'-'}</td><td>${r.p?((r.v/r.p-1)*100).toFixed(0)+'%':'신규'}</td></tr>`).join('')}</tbody></table></div></section>`}
-function viewAmz(d){return (d.keyword==='blokees'?azSales():'')+(famChart(d,'am','fam-am','아마존 · 검색량 (미국, 월별 추정)')||amzChart(d))+amzTerms(d)}
+function viewAmz(d){return (famChart(d,'am','fam-am','아마존 · 검색량 (미국, 월별 추정)')||amzChart(d))+amzTerms(d)}
 const amzPts=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='amazon'&&t.geo==='US');return w?Object.fromEntries(Object.entries(w.points).map(([k,v])=>[k.slice(0,7),v[0]])):{}};
 const PGEO=[['US','미국'],['CA','캐나다'],['GB','영국'],['DE','독일'],['FR','프랑스'],['IT','이탈리아'],['ES','스페인'],['BR','브라질'],['MX','멕시코'],['AR','아르헨티나'],['CO','콜롬비아'],['KR','한국'],['IN','인도'],['ID','인도네시아'],['PH','필리핀']],PGN=Object.fromEntries(PGEO);
 const PGC={US:'#2F6FED',CA:'#E06C75',GB:'#D9534F',DE:'#17A2B8',FR:'#C99A2E',IT:'#8E44AD',ES:'#E83E8C',BR:'#2EA043',MX:'#9CCC65',AR:'#4DD0E1',CO:'#FFB74D',KR:'#C792EA',IN:'#FF8A65',ID:'#B0BEC5',PH:'#F48FB1'};
