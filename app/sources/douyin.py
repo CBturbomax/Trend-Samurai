@@ -23,15 +23,25 @@ def allowed(url):
     return url.startswith("https://") and any(h == d or h.endswith("." + d) for d in HOSTS)
 
 
-def get(url, mobile=False):
+def get(url, mobile=False, find=""):
     if not allowed(url):
         return {"error": "더우인 계열 주소만"}
     req = urllib.request.Request(url, headers={"User-Agent": MUA if mobile else UA, "Referer": "https://www.douyin.com/",
                                                "Accept-Language": "zh-CN,zh;q=0.9"})
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
-            b = r.read(400000)
-            return {"status": r.status, "final": r.geturl()[:200], "len": len(b), "body": b.decode("utf-8", "replace")[:1500]}
+            b = r.read(3000000)
+            t = b.decode("utf-8", "replace")
+            if "%22" in t and "RENDER_DATA" in t:   # 페이지에 박힌 자료가 주소 인코딩돼 있음
+                t = urllib.parse.unquote(t)
+            out = {"status": r.status, "final": r.geturl()[:200], "len": len(b), "body": t[:1500]}
+            if find:
+                hits, i = [], t.find(find)
+                while i >= 0 and len(hits) < 12:
+                    hits.append(t[max(0, i - 300):i + 500])
+                    i = t.find(find, i + 1)
+                out["hits"] = hits
+            return out
     except urllib.error.HTTPError as e:
         return {"status": e.code, "body": e.read(600).decode("utf-8", "replace")}
     except Exception as e:

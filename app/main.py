@@ -833,9 +833,9 @@ def dy_probe(url: str, wait: int = 12, mobile: int = 0, keep: str = ""):
 
 
 @app.get("/api/dy/get")
-def dy_get(url: str, mobile: int = 0):
+def dy_get(url: str, mobile: int = 0, find: str = ""):
     from .sources import douyin as d
-    return d.get(url, bool(mobile))
+    return d.get(url, bool(mobile), find)
 
 
 @app.get("/api/dy/shot")
