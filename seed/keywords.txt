@@ -145,6 +145,11 @@ estee lauder          # 에스티 로더 EL
 magic the gathering   # 해즈브로 HAS — 해즈브로 화면에 겹쳐 봄
 beyblade x            # 타카라토미 7867 — 타카라토미 화면에 겹쳐 봄
 refa                  # MTG 7806 (미용기기)
+refa dryer            # MTG 리파 품목 — 리파 화면에 겹쳐 봄
+refa straight iron    # MTG 리파 품목 — 리파 화면에 겹쳐 봄
+refa shower head      # MTG 리파 품목 — 리파 화면에 겹쳐 봄
+refa brush            # MTG 리파 품목 — 리파 화면에 겹쳐 봄
+refa carat            # MTG 리파 품목 — 리파 화면에 겹쳐 봄
 yamaokaya             # 마루치요 야마오카야 3399 (라멘)
 mercari               # 메루카리 4385
 instax                # 후지필름 4901 (체키)
