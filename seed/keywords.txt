@@ -130,3 +130,23 @@ alphatheta            # 노리츠코키 7744.T
 # 아웃도어 (2026-12-08 추가)
 arcteryx              # 아머스포츠 AS — 이미 화면에서 추가돼 있으면 건너뜀
 veilance              # 아머스포츠 AS (아크테릭스 도시용 고급 라인)
+
+# ── 포착기에서 빠진 것 (2026-12-21 추가) ──
+five below            # 파이브 빌로우 FIVE
+garage clothing       # 그룹 다이너마이트 GRGD.TO (garage만 쓰면 '차고'라 clothing 붙임)
+bakune                # TENTIAL 325A (리커버리 웨어)
+smiski                # 드림스(비상장, 소니엔젤과 같은 회사) — 소니엔젤 화면에 겹쳐 봄
+oura ring             # 오우라(비상장) 웨어러블
+nike                  # 나이키 NKE
+zara                  # 인디텍스 ITX
+laneige               # 아모레퍼시픽 090430
+shin ramyun           # 농심 004370
+estee lauder          # 에스티 로더 EL
+magic the gathering   # 해즈브로 HAS — 해즈브로 화면에 겹쳐 봄
+beyblade x            # 타카라토미 7867 — 타카라토미 화면에 겹쳐 봄
+refa                  # MTG 7806 (미용기기)
+yamaokaya             # 마루치요 야마오카야 3399 (라멘)
+mercari               # 메루카리 4385
+instax                # 후지필름 4901 (체키)
+nijisanji             # ANYCOLOR 5032
+ugreen                # 유그린 301606.SZ

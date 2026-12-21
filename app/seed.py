@@ -6,6 +6,7 @@
 - seed/tiktok/<키워드>.csv : week,value — TickerTrends 틱톡 활동 지수(주간, 최근 2년).
   Claude 채팅의 MCP로 받아 파일로 넣는다. 파일명은 띄어쓰기를 _ 로.
 """
+import json
 import threading
 import time
 
@@ -72,6 +73,17 @@ def load():
                 continue
             x("UPDATE keywords SET category=COALESCE(category,?), country=COALESCE(country,?) WHERE name=?",
               (parts[1].strip(), parts[2].strip(), parts[0].strip().lower()))
+
+    j = SEED / "ja.tsv"   # 일본 브랜드의 일본어 검색어: 아직 없는 키워드에만
+    if j.exists():
+        for line in j.read_text(encoding="utf-8").splitlines():
+            parts = line.split("\t")
+            if line.startswith("#") or len(parts) < 3:
+                continue
+            r = q("SELECT id FROM keywords WHERE name=?", (parts[0].strip().lower(),))
+            if r:
+                x("INSERT OR IGNORE INTO meta VALUES(?,?,?)", (f"ja:{r[0]['id']}", json.dumps(
+                    {"term": parts[1].strip(), "ko": parts[2].strip()}, ensure_ascii=False), time.time()))
 
     d = SEED / "tiktok"
     if d.exists():
