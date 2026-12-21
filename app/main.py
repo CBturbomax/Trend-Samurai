@@ -835,14 +835,19 @@ def dx_catalog(kind: str = "xhs"):
     return dx.catalog(kind)
 
 
-@app.post("/api/dx/fetch")
+@app.get("/api/dx/fetch")
 def dx_fetch(kind: str, word: str, since: str, until: str):
-    """돈이 드는 호출 — 응답은 파일로 남김. kind=dy(더우인)|xhs(샤오홍슈)"""
+    """돈이 드는 호출 — 응답은 파일로 남김. 같은 조건으로 이미 받은 게 있으면 다시 사지 않고 그걸 보여 줌. kind=dy(더우인)|xhs(샤오홍슈)"""
     from . import dataxapi as dx
     if kind not in dx.PATHS:
         raise HTTPException(400, "kind")
     if not dx.key():
         return {"error": "DATAXAPI_KEY 없음"}
+    for n in reversed(dx.saved()):
+        d = dx.load(n)
+        if n.startswith(kind + "_") and d.get("http") == 200 and (d.get("req") or {}).get("keywords") == [word] \
+           and (d.get("req") or {}).get("since", "")[:10] == since and (d.get("req") or {}).get("until", "")[:10] == until:
+            return {"file": n, "reused": True, "meta": (d.get("resp") or {}).get("meta"), "summary": dx.summary(d.get("resp"))}
     name, code, j = dx.history(kind, word, since, until)
     meta = (j or {}).get("meta") if isinstance(j, dict) else None
     return {"file": name, "http": code, "code": (j or {}).get("code") if isinstance(j, dict) else None,
