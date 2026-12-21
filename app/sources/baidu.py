@@ -119,11 +119,22 @@ def weekly(word, start=None, end=None):
         from playwright.sync_api import sync_playwright
     except ImportError:
         raise BaiduError("브라우저(playwright)가 설치되지 않음")
-    target = {"q": None}
+    target = {"q": None, "body": None, "err": None}
 
     def rewrite(route):
         if target["q"] and "/api/SearchApi/index" in route.request.url:
-            route.continue_(url="https://index.baidu.com/api/SearchApi/index?" + target["q"])
+            q_ = target["q"]
+            target["q"] = None   # 한 번만 바꿔 끼움
+            try:   # 페이지가 붙인 머리글(Cipher-Text 등) 그대로, 기간만 바꿔서 직접 받아 둠(페이지가 넘어가도 본문을 잃지 않게)
+                resp = route.fetch(url="https://index.baidu.com/api/SearchApi/index?" + q_)
+                target["body"] = resp.json()
+                route.fulfill(response=resp)
+            except Exception as ex:
+                target["err"] = f"{type(ex).__name__}: {str(ex)[:120]}"
+                try:
+                    route.continue_()
+                except Exception:
+                    pass
         elif route.request.resource_type in ("image", "media", "font"):
             route.abort()
         else:
@@ -145,37 +156,41 @@ def weekly(word, start=None, end=None):
             for plan in _ranges(start, end):
                 pts, ok = {}, True
                 for s, e in plan:
-                    target["q"] = urllib.parse.urlencode({"area": 0, "word": wj, "startDate": s.isoformat(),
-                                                          "endDate": e.isoformat()})
+                    target.update(q=urllib.parse.urlencode({"area": 0, "word": wj, "startDate": s.isoformat(),
+                                                            "endDate": e.isoformat()}), body=None, err=None)
                     try:
-                        with page.expect_response(lambda r: "/api/SearchApi/index" in r.url, timeout=45000) as ri:
-                            if first:
-                                page.goto(page_url, wait_until="domcontentloaded", timeout=45000)
-                                first = False
-                            else:
-                                page.reload(wait_until="domcontentloaded", timeout=45000)
-                        body = ri.value.json()
-                    except Exception as ex:
+                        if first:
+                            page.goto(page_url, wait_until="domcontentloaded", timeout=45000)
+                            first = False
+                        else:
+                            page.reload(wait_until="domcontentloaded", timeout=45000)
+                    except Exception:
+                        pass
+                    for _ in range(90):   # 최대 45초
+                        if target["body"] is not None or target["err"]:
+                            break
+                        page.wait_for_timeout(500)
+                    body = target["body"]
+                    if body is None:
                         if "passport.baidu.com" in (page.url or ""):
                             raise BaiduAuthError("로그인 페이지로 넘어감(쿠키 만료)")
-                        raise BaiduError(f"지수 응답을 못 받음: {type(ex).__name__}: {str(ex)[:120]} · 페이지 {page.url[:80]}")
+                        raise BaiduError(f"지수 응답을 못 받음: {target['err'] or '페이지가 지수를 부르지 않음'} · 페이지 {page.url[:80]}")
                     st = body.get("status")
                     if st == 10000 or "login" in str(body.get("message", "")).lower():
                         raise BaiduAuthError(f"로그인 풀림(status {st})")
-                    data = body.get("data") or {}
-                    uis = data.get("userIndexes") or []
                     if st == 10001:
                         raise BaiduBlocked("바이두가 조회를 막음(status 10001)")
+                    data = body.get("data") or {}
+                    uis = data.get("userIndexes") or [] if isinstance(data, dict) else []
                     if st != 0 or not uis:
-                        if st in (10002,) or (st == 0 and not uis):
+                        if st == 0 and not uis:
                             raise BaiduNoWord(f"수록 안 된 검색어(status {st})")
                         last_err = f"status {st} {str(body.get('message'))[:80]}"
                         ok = False
                         break
-                    uniq = data.get("uniqid")
-                    key = page.evaluate(
-                        "async u => { const r = await fetch('/Interface/ptbk?uniqid=' + u, {credentials: 'include'});"
-                        " return (await r.json()).data }", uniq)
+                    kr = ctx.request.get("https://index.baidu.com/Interface/ptbk?uniqid=" + str(data.get("uniqid")),
+                                         headers={"Referer": "https://index.baidu.com/v2/index.html"})
+                    key = (kr.json() or {}).get("data")
                     if not key:
                         last_err = "ptbk 열쇠 없음"
                         ok = False
