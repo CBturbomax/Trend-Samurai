@@ -65,28 +65,28 @@ def run_once(force=False):
         if not src.has_cookie():
             state(False, "쿠키 없음 — Railway 변수 BAIDU_COOKIE 에 바이두 로그인 쿠키(BDUSS)를 넣어야 받을 수 있음")
             return "쿠키 없음"
-        done = 0
+        done, fails = 0, 0
         for kid, term in targets():
-            last = q("SELECT updated_at FROM meta WHERE key=?", (f"baidu_try:{kid}",))
+            if fails >= 2:   # 연달아 두 번 실패하면 이번 바퀴는 멈춤(바이두를 몰아 두드리지 않게)
+                break
+            last = q("SELECT updated_at FROM meta WHERE key=?", (f"baidu_at:{kid}",))   # 마지막으로 '받은' 때
             if not force and last and time.time() - last[0]["updated_at"] < EVERY:
                 continue
             if q("SELECT 1 FROM meta WHERE key=? AND updated_at>?", (f"baidu_none:{kid}", time.time() - 30 * 86400)):
                 continue
-            _set(f"baidu_try:{kid}", "1")
             try:
                 n = fetch_one(kid, term)
                 done += 1
+                fails = 0
                 state(True, f"정상 — 마지막: 「{term}」 {n}주")
                 x("DELETE FROM meta WHERE key='baidu:alerted'")
                 print(f"baidu: {term} {n}주", flush=True)
             except src.BaiduAuthError as e:
-                x("DELETE FROM meta WHERE key=?", (f"baidu_try:{kid}",))
                 state(False, f"로그인 안 됨 — {e}. 바이두에 다시 로그인해 BDUSS 쿠키를 새로 넣어야 함")
                 print("baidu: 로그인 안 됨", e, flush=True)
                 alert_login()
                 return "로그인 안 됨"
             except src.BaiduBlocked as e:
-                x("DELETE FROM meta WHERE key=?", (f"baidu_try:{kid}",))
                 state(False, f"바이두가 잠깐 막음 — 6시간 쉬고 다시 ({e})")
                 print("baidu: 막힘", e, flush=True)
                 return "막힘"
@@ -96,6 +96,7 @@ def run_once(force=False):
             except Exception as e:
                 state(False, f"「{term}」 실패: {e}")
                 print(f"baidu: {term} 실패", e, flush=True)
+                fails += 1
             time.sleep(GAP)
         return f"{done}개 받음"
     finally:

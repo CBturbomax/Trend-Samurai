@@ -158,7 +158,7 @@ def weekly(word, start=None, end=None):
                     except Exception as ex:
                         if "passport.baidu.com" in (page.url or ""):
                             raise BaiduAuthError("로그인 페이지로 넘어감(쿠키 만료)")
-                        raise BaiduError(f"지수 응답을 못 받음: {type(ex).__name__}")
+                        raise BaiduError(f"지수 응답을 못 받음: {type(ex).__name__}: {str(ex)[:120]} · 페이지 {page.url[:80]}")
                     st = body.get("status")
                     if st == 10000 or "login" in str(body.get("message", "")).lower():
                         raise BaiduAuthError(f"로그인 풀림(status {st})")
@@ -192,3 +192,49 @@ def weekly(word, start=None, end=None):
     finally:
         drop_cache()
     raise BaiduError(last_err or "숫자를 못 받음")
+
+
+SHOT = "/tmp/baidu_probe.png"
+
+
+def probe(word="布鲁可"):
+    """진단용: 지수 페이지를 열어 바이두 쪽 요청(주소·상태·응답 앞부분)과 화면을 남김. 쿠키 값은 내보내지 않음."""
+    from playwright.sync_api import sync_playwright
+    pairs = cookie_pairs()
+    seen, out = [], {"cookie_names": [k for k, _ in pairs]}
+
+    def on_resp(r):
+        if "baidu.com" in r.url and ("/api/" in r.url or "/Interface/" in r.url or "passport" in r.url):
+            try:
+                body = r.text()[:300] if "/api/" in r.url or "/Interface/" in r.url else ""
+            except Exception:
+                body = ""
+            seen.append({"url": r.url.split("?")[0][-80:], "status": r.status, "body": body})
+    page_url = ("https://index.baidu.com/v2/main/index.html#/trend/" + urllib.parse.quote(word)
+                + "?words=" + urllib.parse.quote(word))
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("KT_CHROMIUM") or None,
+                                    args=["--no-sandbox", "--disable-dev-shm-usage"])
+        ctx = browser.new_context(user_agent=UA, locale="zh-CN", viewport={"width": 1280, "height": 900})
+        ctx.add_cookies([{"name": k, "value": v, "domain": ".baidu.com", "path": "/"} for k, v in pairs])
+        page = ctx.new_page()
+        page.on("response", on_resp)
+        try:
+            page.goto(page_url, wait_until="domcontentloaded", timeout=45000)
+        except Exception as e:
+            out["goto_err"] = f"{type(e).__name__}: {str(e)[:150]}"
+        page.wait_for_timeout(15000)
+        out["final_url"] = page.url[:150]
+        out["title"] = page.title()
+        try:
+            out["text"] = page.inner_text("body")[:400]
+        except Exception:
+            pass
+        try:
+            page.screenshot(path=SHOT)
+        except Exception:
+            pass
+        browser.close()
+    drop_cache()
+    out["responses"] = seen[:30]
+    return out

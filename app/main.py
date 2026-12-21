@@ -813,6 +813,19 @@ def baidu_status():
     return baidu.summary()
 
 
+@app.get("/api/baidu/probe")
+def baidu_probe(word: str = "布鲁可"):
+    """진단: 지수 페이지를 한 번 열어 바이두 응답을 봄(쿠키 값은 안 보여 줌). 화면은 /api/baidu/shot"""
+    from .sources import baidu as bsrc
+    return bsrc.probe(word)
+
+
+@app.get("/api/baidu/shot")
+def baidu_shot():
+    from .sources import baidu as bsrc
+    return FileResponse(bsrc.SHOT)
+
+
 @app.post("/api/baidu/run")
 def baidu_run():
     """지금 바로 한 바퀴(이미 받은 지 6일 안 된 키워드도 다시)."""
