@@ -1460,9 +1460,13 @@ HANDLERS["ipscan"] = do_ipscan
 HANDLERS["ytday"] = do_ytday
 
 
-def do_amz(job):
-    kid = job["keyword_id"]
-    x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amz_try:{kid}", "", time.time()))   # 하루 한 번만 확인
+def amz_word(c, t):
+    """아마존 검색어 t 에 c 가 '단어로' 들어 있나. 무료 도구는 글자만 맞으면 다 줘서
+    refa → prefab homes·metaphor refantazio 처럼 엉뚱한 검색어가 섞였음(12/21). 뒤에 s·es·'s 는 허용."""
+    return bool(re.search(r"(?<![a-z0-9])" + re.escape(c.lower()) + r"(?:s|es|'s)?(?![a-z0-9])", t.lower()))
+
+
+def amz_cands(kid):
     name = q("SELECT name FROM keywords WHERE id=?", (kid,))[0]["name"]
     vs = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))]
     cands = []
@@ -1471,6 +1475,13 @@ def do_amz(job):
             c = c.strip().lower()
             if len(c) >= 3 and c not in cands:
                 cands.append(c)
+    return cands
+
+
+def do_amz(job):
+    kid = job["keyword_id"]
+    x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"amz_try:{kid}", "", time.time()))   # 하루 한 번만 확인
+    cands = amz_cands(kid)
     # 표기마다 검색어를 모아 합침(같은 검색어는 한 번만) — 샤크닌자처럼 제품군(닌자 에어프라이어·샤크 청소기)으로 찾는 브랜드도 다 잡히게
     terms, used = {}, []
     for c in cands[:30]:   # 제품군이 많은 브랜드(샤크닌자 등)도 다 합치게
@@ -1480,9 +1491,11 @@ def do_amz(job):
         except Exception as e:
             return _set(job, "queued", f"아마존 검색량 오류: {type(e).__name__}", time.time() + 3600, job["tries"] + 1)
         if got:
-            used.append(c)
             for t, ms in (getattr(momentum.monthly, "terms", {}) or {}).items():
-                terms.setdefault(t, ms)
+                if amz_word(c, t):   # 글자만 겹치는 남의 검색어(prefab ← refa)는 뺌
+                    terms.setdefault(t, ms)
+                    if c not in used:
+                        used.append(c)
     data = {}
     for ms in terms.values():
         for m, v in ms.items():

@@ -166,6 +166,18 @@ async def lifespan(app):
     # 핀터레스트: 미국에 자료가 없는 키워드의 다른 나라 대기분은 지움(헛요청이 줄을 막아 업데이트가 밀림)
     x("DELETE FROM jobs WHERE kind='pin' AND geo!='US' AND status IN ('queued','hold') AND keyword_id IN "
       "(SELECT CAST(substr(key,10,length(key)-12) AS INTEGER) FROM meta WHERE key LIKE 'pin_none:%:US')")
+    if not q("SELECT 1 FROM meta WHERE key='amzfix:v1'"):   # 한 번만: 글자만 겹치는 아마존 검색어가 섞인 키워드는 지우고 다시 받음
+        bad = []
+        for k in q("SELECT id, name FROM keywords"):
+            r = q("SELECT value FROM meta WHERE key=?", (f"amzterms:{k['id']}",))
+            ts = list(json.loads(r[0]["value"]).keys()) if r else []
+            cs = worker.amz_cands(k["id"])
+            if any(not any(worker.amz_word(c, t) for c in cs) for t in ts):
+                bad.append(k["name"])
+                x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='amazon'", (k["id"],))
+                x("DELETE FROM meta WHERE key IN (?,?,?)", (f"amzterms:{k['id']}", f"amz_try:{k['id']}", f"amz_none:{k['id']}"))
+        x("INSERT OR REPLACE INTO meta VALUES('amzfix:v1',?,?)", (json.dumps(bad, ensure_ascii=False), time.time()))
+        print("amzfix: 다시 받을 키워드", bad, flush=True)
     for k in q("SELECT id FROM keywords"):   # 새로 생긴 수집 항목이 있으면 기존 키워드에도 채움
         worker.enqueue_keyword(k["id"])
     worker.start()
