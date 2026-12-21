@@ -814,10 +814,10 @@ def baidu_status():
 
 
 @app.get("/api/baidu/probe")
-def baidu_probe(word: str = "布鲁可"):
+def baidu_probe(word: str = "布鲁可", rewrite: int = 0):
     """진단: 지수 페이지를 한 번 열어 바이두 응답을 봄(쿠키 값은 안 보여 줌). 화면은 /api/baidu/shot"""
     from .sources import baidu as bsrc
-    return bsrc.probe(word)
+    return bsrc.probe(word, bool(rewrite))
 
 
 @app.get("/api/baidu/shot")

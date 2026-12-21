@@ -212,19 +212,38 @@ def weekly(word, start=None, end=None):
 SHOT = "/tmp/baidu_probe.png"
 
 
-def probe(word="布鲁可"):
-    """진단용: 지수 페이지를 열어 바이두 쪽 요청(주소·상태·응답 앞부분)과 화면을 남김. 쿠키 값은 내보내지 않음."""
+def probe(word="布鲁可", rewrite=False):
+    """진단용: 지수 페이지를 열어 바이두 쪽 요청(주소·조건·머리글 이름·응답 앞부분)과 화면을 남김.
+    rewrite=True 면 지수 요청 조건을 이 검색어·최근 1년으로 바꿔 끼워 봄. 쿠키 값은 내보내지 않음."""
     from playwright.sync_api import sync_playwright
     pairs = cookie_pairs()
     seen, out = [], {"cookie_names": [k for k, _ in pairs]}
+    wj = json.dumps([[{"name": word, "wordType": 1}]], ensure_ascii=False, separators=(",", ":"))
+    e_ = last_sunday()
+    q_new = urllib.parse.urlencode({"area": 0, "word": wj, "startDate": (e_ - dt.timedelta(days=364)).isoformat(),
+                                    "endDate": e_.isoformat()})
 
-    def on_resp(r):
-        if "baidu.com" in r.url and ("/api/" in r.url or "/Interface/" in r.url or "passport" in r.url):
+    def handler(route):
+        r = route.request
+        u = r.url
+        if "index.baidu.com" in u and ("/api/" in u or "/Interface/" in u):
+            nu = u
+            if rewrite and "/api/SearchApi/index" in u:
+                nu = "https://index.baidu.com/api/SearchApi/index?" + q_new
             try:
-                body = r.text()[:300] if "/api/" in r.url or "/Interface/" in r.url else ""
-            except Exception:
-                body = ""
-            seen.append({"url": r.url.split("?")[0][-80:], "status": r.status, "body": body})
+                resp = route.fetch(url=nu)
+                body = resp.text()[:300]
+                seen.append({"url": u.split("?")[0][-60:], "query": urllib.parse.unquote(nu.split("?", 1)[1])[:200] if "?" in nu else "",
+                             "headers": sorted(k for k in r.headers if k.lower() not in ("cookie",)),
+                             "status": resp.status, "body": body})
+                route.fulfill(response=resp)
+                return
+            except Exception as ex:
+                seen.append({"url": u.split("?")[0][-60:], "err": f"{type(ex).__name__}: {str(ex)[:100]}"})
+        if r.resource_type in ("image", "media", "font"):
+            route.abort()
+        else:
+            route.continue_()
     page_url = ("https://index.baidu.com/v2/main/index.html#/trend/" + urllib.parse.quote(word)
                 + "?words=" + urllib.parse.quote(word))
     with sync_playwright() as p:
@@ -232,8 +251,8 @@ def probe(word="布鲁可"):
                                     args=["--no-sandbox", "--disable-dev-shm-usage"])
         ctx = browser.new_context(user_agent=UA, locale="zh-CN", viewport={"width": 1280, "height": 900})
         ctx.add_cookies([{"name": k, "value": v, "domain": ".baidu.com", "path": "/"} for k, v in pairs])
+        ctx.route("**/*", handler)
         page = ctx.new_page()
-        page.on("response", on_resp)
         try:
             page.goto(page_url, wait_until="domcontentloaded", timeout=45000)
         except Exception as e:
