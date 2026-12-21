@@ -12,7 +12,7 @@ import urllib.request
 
 from .tiktok import UA, drop_cache
 
-HOSTS = ("douyin.com", "iesdouyin.com", "oceanengine.com", "snssdk.com", "amemv.com")
+HOSTS = ("douyin.com", "iesdouyin.com", "oceanengine.com", "snssdk.com", "amemv.com", "douyinstatic.com")
 SHOT = "/data/douyin_probe.png"
 MUA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 "
        "(KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1")
@@ -220,3 +220,15 @@ def hot_trend(batches, start, end, app="aweme", wait=8):
         browser.close()
     drop_cache()
     return out
+
+
+def jsgrep(url, pat, ctx=150, limit=40):
+    """공개 스크립트 파일에서 글자 찾기(API 주소·필드 이름 파악용)."""
+    import re as _re
+    if not allowed(url):
+        return {"error": "더우인 계열 주소만"}
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        t = r.read(20000000).decode("utf-8", "replace")
+    hits = [t[max(0, m.start() - ctx):m.end() + ctx] for m in _re.finditer(pat, t)][:limit]
+    return {"len": len(t), "n": len(hits), "hits": hits}

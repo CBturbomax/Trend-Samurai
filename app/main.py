@@ -867,6 +867,12 @@ def dy_ti(kw: str = "布鲁可", start: str = "", end: str = "", app_name: str =
     return r
 
 
+@app.get("/api/dy/jsgrep")
+def dy_jsgrep(url: str, pat: str, ctx: int = 150, limit: int = 40):
+    from .sources import douyin
+    return douyin.jsgrep(url, pat, ctx, limit)
+
+
 @app.get("/api/dy/vtags")
 def dy_vtags(vids: str):
     """영상 번호들(쉼표) → 붙은 화제 이름·번호."""
