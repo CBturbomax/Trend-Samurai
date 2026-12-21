@@ -37,7 +37,8 @@ async def lifespan(app):
         print("douyin import", dataxapi.import_saved(), flush=True)
     except Exception as e:
         print("douyin import 실패", e, flush=True)
-    from . import douyin_tags; douyin_tags.start()   # 더우인 화제 누적 조회수, 하루 1번
+    from . import douyin_tags; douyin_tags.start()
+    from . import douyin_index; douyin_index.start()   # 더우인 화제 누적 조회수, 하루 1번
     baidu.start()   # 바이두 지수(중국 검색): 중국어 검색어가 있는 키워드만, 주 1번. 쿠키(BAIDU_COOKIE) 없으면 쉼
     if not C.PULLPUSH_ENABLED:
         x("DELETE FROM jobs WHERE kind='global' AND status!='done'")
@@ -871,6 +872,34 @@ def dy_ti(kw: str = "布鲁可", start: str = "", end: str = "", app_name: str =
 def dy_jsgrep(url: str, pat: str, ctx: int = 150, limit: int = 40):
     from .sources import douyin
     return douyin.jsgrep(url, pat, ctx, limit)
+
+
+@app.get("/api/dy/idx/state")
+def dyidx_state():
+    from . import douyin_index
+    return douyin_index.state()
+
+
+@app.get("/api/dy/idx/discover")
+def dyidx_discover(kw: str = "布鲁可", wait: int = 10):
+    from . import douyin_index
+    return douyin_index.discover(kw, wait)
+
+
+@app.get("/api/dy/idx/shot")
+def dyidx_shot():
+    from fastapi.responses import FileResponse
+    return FileResponse("/data/dyidx_probe.png")
+
+
+@app.get("/api/dy/idx/dump")
+def dyidx_dump(find: str = "", n: int = 8000):
+    """저장해 둔 응답 중 find 가 들어간 것만(쿠키·개인정보는 응답 본문에 없음)."""
+    import json as _j
+    d = _j.load(open("/data/dyidx_probe.json"))
+    hits = [r for r in d.get("resp", []) if find in (r.get("url", "") + r.get("body", ""))]
+    return {"n": len(hits), "items": [{"url": r.get("url"), "q": r.get("q"), "body": (r.get("body") or "")[:n]} for r in hits[:10]],
+            "parsed": [c[:n] for c in d.get("parsed", []) if find in c][:5]}
 
 
 @app.get("/api/dy/vtags")
