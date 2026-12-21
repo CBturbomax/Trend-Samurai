@@ -65,6 +65,9 @@ def run_once(force=False):
         if not src.has_cookie():
             state(False, "쿠키 없음 — Railway 변수 BAIDU_COOKIE 에 바이두 로그인 쿠키(BDUSS)를 넣어야 받을 수 있음")
             return "쿠키 없음"
+        pu = q("SELECT value FROM meta WHERE key='baidu:pause_until'")
+        if not force and pu and time.time() < float(pu[0]["value"]):   # 막힌 뒤 쉬는 중(서버를 다시 띄워도 지킴)
+            return "쉬는 중"
         done, fails = 0, 0
         for kid, term in targets():
             if fails >= 2:   # 연달아 두 번 실패하면 이번 바퀴는 멈춤(바이두를 몰아 두드리지 않게)
@@ -79,7 +82,7 @@ def run_once(force=False):
                 done += 1
                 fails = 0
                 state(True, f"정상 — 마지막: 「{term}」 {n}주")
-                x("DELETE FROM meta WHERE key='baidu:alerted'")
+                x("DELETE FROM meta WHERE key IN ('baidu:alerted','baidu:blocks','baidu:pause_until')")
                 print(f"baidu: {term} {n}주", flush=True)
             except src.BaiduAuthError as e:
                 state(False, f"로그인 안 됨 — {e}. 바이두에 다시 로그인해 BDUSS 쿠키를 새로 넣어야 함")
@@ -87,7 +90,11 @@ def run_once(force=False):
                 alert_login()
                 return "로그인 안 됨"
             except src.BaiduBlocked as e:
-                state(False, f"바이두가 잠깐 막음 — 6시간 쉬고 다시 ({e})")
+                nb = int((q("SELECT value FROM meta WHERE key='baidu:blocks'") or [{"value": "0"}])[0]["value"]) + 1
+                hrs = min(24, 6 * 2 ** (nb - 1))   # 6 → 12 → 24시간, 계속 막히면 하루 한 번만 두드림
+                _set("baidu:blocks", str(nb))
+                _set("baidu:pause_until", str(time.time() + hrs * 3600))
+                state(False, f"바이두가 잠깐 막음({nb}번째) — {hrs}시간 쉬고 다시 ({e})")
                 print("baidu: 막힘", e, flush=True)
                 return "막힘"
             except src.BaiduNoWord as e:
@@ -119,13 +126,21 @@ def alert_login():
 
 def _loop():
     time.sleep(120)   # 서버가 다 뜬 뒤에
+    try:   # 이 기능을 넣기 전에 이미 막혔던 기록이 있으면 그때부터 6시간은 쉼
+        st = json.loads((q("SELECT value FROM meta WHERE key='baidu:state'") or [{"value": "{}"}])[0]["value"])
+        if "10001" in st.get("msg", "") and not q("SELECT 1 FROM meta WHERE key='baidu:pause_until'"):
+            at = dt.datetime.fromisoformat(st["at"].rstrip("Z")).replace(tzinfo=dt.timezone.utc).timestamp()
+            _set("baidu:blocks", "1")
+            _set("baidu:pause_until", str(at + 6 * 3600))
+    except Exception as e:
+        print("baidu pause 복원 실패", e, flush=True)
     while True:
         try:
             r = run_once()
         except Exception as e:
             r = repr(e)
             print("baidu loop:", e, flush=True)
-        time.sleep(12 * 3600 if r in ("쿠키 없음", "로그인 안 됨") else 6 * 3600 if r == "막힘" else 3600)
+        time.sleep(12 * 3600 if r in ("쿠키 없음", "로그인 안 됨") else 3600)   # 막힘은 pause_until 이 지킴
 
 
 def start():
