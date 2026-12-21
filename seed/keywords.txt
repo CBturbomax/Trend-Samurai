@@ -155,3 +155,9 @@ mercari               # 메루카리 4385
 instax                # 후지필름 4901 (체키)
 nijisanji             # ANYCOLOR 5032
 ugreen                # 유그린 301606.SZ
+estrogen patch        # 에스트로겐 패치(호르몬 대체요법) — 암닐 AMRX 테마
+climara               # 바이엘 BAYN — 에스트로겐 패치 화면에 겹쳐 봄
+dotti patch           # 암닐 AMRX — 에스트로겐 패치 화면에 겹쳐 봄
+lyllana               # 암닐 AMRX — 에스트로겐 패치 화면에 겹쳐 봄
+vivelle dot           # 노벤(히사미쓰제약 4530) — 에스트로겐 패치 화면에 겹쳐 봄
+minivelle             # 노벤(히사미쓰제약 4530) — 에스트로겐 패치 화면에 겹쳐 봄

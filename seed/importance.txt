@@ -114,6 +114,7 @@ zepbound
 wegovy
 retatrutide
 hims
+estrogen patch
 # 생활용품
 sharkninja
 yeti
