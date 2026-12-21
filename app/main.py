@@ -1694,10 +1694,12 @@ def tg_chart_preview(kid: int, which: int = 0):
 
 
 @app.get("/api/joint")
-def joint_get(names: str, g: str = "web"):
-    """묶음 크기 비교(같이 요청해 같은 기준으로). 처음엔 pending — 1~3분 뒤 다시."""
+def joint_get(names: str, g: str = "web", geo: str = "WW"):
+    """크기 비교(같이 요청해 같은 기준으로) — 묶음이든 화면에서 고른 아무 키워드든. 처음엔 pending — 1~3분 뒤 다시."""
     from . import joint
-    return joint.get([n for n in names.split("|") if n], g)
+    if geo not in ("WW", "US"):
+        raise HTTPException(400, "전세계·미국만")
+    return joint.get([n for n in names.split("|") if n][:10], g, geo)
 
 
 # ── 추가 후보 ──────────────────────────────────────────
