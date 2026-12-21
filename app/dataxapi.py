@@ -93,3 +93,42 @@ def summary(resp):
                                  "peak_week": peak, "last20_weeks": {k: dict(list(m.items())[-20:]) for k, m in weeks.items()},
                                  "weeks": weeks}
     return out
+
+
+def import_saved():
+    """이미 받아 둔 더우인 응답(dy_*.json)을 키워드 주간 값으로 넣음(gprop=douyin, geo=CN, 그 주 하루 평균 검색 지수).
+    추가 호출 없음. 중국어 검색어(meta zh:{kid})로 키워드를 찾음."""
+    from .db import q, x
+    zh = {}
+    for r in q("SELECT key, value FROM meta WHERE key LIKE 'zh:%'"):
+        try:
+            zh[json.loads(r["value"])["term"]] = int(r["key"][3:])
+        except Exception:
+            pass
+    n = 0
+    for name in saved():
+        if not name.startswith("dy_"):
+            continue
+        d = load(name)
+        if d.get("http") != 200:
+            continue
+        for it in (((d.get("resp") or {}).get("data") or {}).get("items") or []):
+            kid = zh.get(it.get("keyword"))
+            if not kid:
+                continue
+            wk = {}
+            for p in it.get("points") or []:
+                v, day = p.get("search_index"), (p.get("date") or "")[:10]
+                if v is None or not day:
+                    continue
+                dd = dt.date.fromisoformat(day)
+                wk.setdefault((dd - dt.timedelta(days=dd.weekday())).isoformat(), []).append(v)
+            ks = sorted(wk)
+            while ks and not any(wk[ks[0]]):   # 값이 생기기 전 0만 있는 주는 뺌
+                ks.pop(0)
+            for w in ks:
+                a = wk[w]
+                x("INSERT OR REPLACE INTO trends_w VALUES(?,?,?,?,?,?,?)",
+                  (kid, "douyin", "CN", w, float(round(sum(a) / len(a))), 1 if len(a) < 7 else 0, name))
+                n += 1
+    return n

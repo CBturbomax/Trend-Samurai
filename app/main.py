@@ -32,6 +32,11 @@ async def lifespan(app):
     seed.load()   # seed/ 폴더의 키워드·틱톡 과거 추이를 채움
     other.init()   # 기타 지표(스팀 신작·AI 비중, 로블록스 신작·브레이크아웃): seed 로 첫 값, 이후 12시간마다 자동 갱신
     other.start()
+    try:   # 더우인 지수: DataXAPI로 받아 둔 응답을 주간 값으로(추가 호출 없음)
+        from . import dataxapi
+        print("douyin import", dataxapi.import_saved(), flush=True)
+    except Exception as e:
+        print("douyin import 실패", e, flush=True)
     baidu.start()   # 바이두 지수(중국 검색): 중국어 검색어가 있는 키워드만, 주 1번. 쿠키(BAIDU_COOKIE) 없으면 쉼
     if not C.PULLPUSH_ENABLED:
         x("DELETE FROM jobs WHERE kind='global' AND status!='done'")
@@ -1205,7 +1210,7 @@ def build(kid: int):
         "baidu_state": json.loads((q("SELECT value FROM meta WHERE key='baidu:state'") or [{"value": "null"}])[0]["value"]),
         "trends_w": [{"gprop": g, "geo": geo, "points": {r["week"]: [r["value"], r["partial"]] for r in q(
             "SELECT week,value,partial FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? ORDER BY week", (kid, g, geo))}}
-            for g, geo in (("web", "WW"), ("youtube", "WW"), ("web", "US"), ("youtube", "US"), ("web", "JA"), ("web", "JP"), ("youtube", "JP"), ("froogle", "WW"), ("amazon", "US"), ("baidu", "CN"), *(("pinterest", c) for c in worker.PIN_GEOS))],
+            for g, geo in (("web", "WW"), ("youtube", "WW"), ("web", "US"), ("youtube", "US"), ("web", "JA"), ("web", "JP"), ("youtube", "JP"), ("froogle", "WW"), ("amazon", "US"), ("baidu", "CN"), ("douyin", "CN"), *(("pinterest", c) for c in worker.PIN_GEOS))],
         "subs": [dict(s) for s in subs],
         "candidates": [dict(r) for r in q(
             "SELECT name,score,hits FROM candidates WHERE keyword_id=? ORDER BY IFNULL(hits,0) DESC, score DESC", (kid,))],
