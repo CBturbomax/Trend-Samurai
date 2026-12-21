@@ -775,7 +775,7 @@ function multiChart(d,names,cid,title,kind){   // kind: gw·gy·gs(지수, 주�
 // 하위 라인(FAMILY)이 있으면 부모 키워드 화면의 모든 탭에서 한 차트로 겹쳐 보여 줌
 function famChart(d,kind,cid,title){const [f,w]=grpOf(d.keyword);return f?multiChart(d,f,cid,`${title} · ${d.keyword} ${w}`,kind):''}
 function peerChart(d){const p=PEERS[d.keyword];return p&&S.geo!=='JP'?multiChart(d,p,'peer-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`,'gw'):''}
-function jointBox(names,cols,cid,title){   // 크기 비교: 같이 요청해 받은 값(전체 최고=100) — 선끼리 높이 비교 가능(묶음·아무 키워드 선택 공통)
+function jointBox(names,cols,cid,title,cmp){   // 크기 비교: 같이 요청해 받은 값(전체 최고=100) — 선끼리 높이 비교 가능(묶음·아무 키워드 선택 공통)
   if(S.geo!=='WW'&&S.geo!=='US')return '<div class="box dim">크기 비교는 전세계·미국만 돼요.</div>';
   const key=names.join('|'),ck=S.geo+':'+key,J=S.joint||(S.joint={});
   if(!J[ck]||J[ck].pending){if(!J['_'+ck]){J['_'+ck]=1;
@@ -784,7 +784,7 @@ function jointBox(names,cols,cid,title){   // 크기 비교: 같이 요청해 �
     return `<div class="box dim">구글 · 크기 비교: ${b?`구글이 잠시 막아서 ${new Date(b*1000).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 이후에 받아요`:'같은 기준으로 받는 중(1~3분, 처음 한 번만)'}</div>`}
   const r=J[ck];let ks=[...new Set(Object.values(r.series).flatMap(s=>Object.keys(s)))].sort();
   const n=S.range==='1y'?53:S.range==='3y'?157:ks.length;ks=ks.slice(-n);if(ks.length<2)return '';
-  const ser=names.map((nm,i)=>({name:nm,color:cols[i],bold:!i,pts:Object.fromEntries(ks.filter(k=>(r.series[nm]||{})[k]!=null).map(k=>[k,r.series[nm][k]]))}));
+  const ser=names.map((nm,i)=>({name:nm,color:cols[i],bold:!cmp&&!i,pts:Object.fromEntries(ks.filter(k=>(r.series[nm]||{})[k]!=null).map(k=>[k,r.series[nm][k]]))}));
   return chart(cid,{daily:true,months:ks,cur:null,title,desc:'',source:'Google Trends',foot:`같이 받은 값이라 선끼리 크기 비교 가능 (전체 최고 = 100) · ${r.at} 받음`,series:ser})}
 function jointChart(d){
   let [f,w]=grpOf(d.keyword);if(!f&&PEERS[d.keyword]){f=PEERS[d.keyword];w='비교'}if(!f)return '';
@@ -865,7 +865,7 @@ function viewCompare(){
     return (mkj('web')+mkj('youtube'))||'<div class="box dim">일본 검색 자료 없음</div>';}
   if(S.tab==='google'){const g=(gp)=>mk(d=>{const s=trendMain(d,gp,S.geo);return s?s.pts:{}});
     const bar=`<div class="filters" style="margin:18px 0 -6px"><div class="toggle-group">${[['shape','흐름 비교'],['size','크기 비교']].map(([k,n])=>`<button class="toggle gscale ${(S.gscale||'shape')===k?'on':''}" data-r="${k}">${n}</button>`).join('')}</div></div>`;
-    if(S.gscale==='size'){const js=[...ds].sort((a,b)=>a.keyword<b.keyword?-1:1);return bar+jointBox(js.map(d=>d.keyword),js.map(d=>kcol(d.id)),'cmp-joint-'+S.geo,`구글 · 검색량 크기 비교 (${GEO[S.geo]}, 주간)`)}
+    if(S.gscale==='size'){const js=[...ds].sort((a,b)=>a.keyword<b.keyword?-1:1);return bar+jointBox(js.map(d=>d.keyword),js.map(d=>kcol(d.id)),'cmp-joint-'+S.geo,`구글 · 검색량 크기 비교 (${GEO[S.geo]}, 주간)`,1)}
     return bar+chart('cmp-gw',{...o,index:true,title:`구글 · 검색 관심도 (${GEO[S.geo]})`,desc:'',source:'Google Trends',series:g('web')});}
   if(S.tab==='tiktok'){const weeks=[...new Set(ds.flatMap(d=>(d.tiktok_history||[]).map(r=>r.week)))].sort();
     const ser=ds.filter(d=>(d.tiktok_history||[]).length).map(d=>{const h=d.tiktok_history,mx=Math.max(...h.map(r=>r.value))||1;return{name:d.keyword,color:kcol(d.id),pts:Object.fromEntries(h.map(r=>[r.week,Math.round(r.value/mx*1000)/10]))}});
