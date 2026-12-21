@@ -129,6 +129,6 @@ def import_saved():
             for w in ks:
                 a = wk[w]
                 x("INSERT OR REPLACE INTO trends_w VALUES(?,?,?,?,?,?,?)",
-                  (kid, "douyin", "CN", w, float(round(sum(a) / len(a))), 1 if len(a) < 7 else 0, name))
+                  (kid, "douyin", "CN", w, float(round(sum(a) / len(a))), len(a) if len(a) < 7 else 0, name))   # 덜 찬 주는 받은 날 수
                 n += 1
     return n

@@ -397,7 +397,7 @@ function lineSvg(id,months,series,o){
     if(o.daily){if(first)t=m.slice(0,4);else if(yrs<=2&&m.slice(5,7)!==months[i-1].slice(5,7)&&['04','07','10'].includes(mm))t=+mm+'월'}
     else if(yrs>2){if(first)t=m.slice(0,4)}else if(first)t=m.slice(0,4);else if(['04','07','10'].includes(mm))t=+mm+'월';
     if(t)g+=`<text x="${X(i)}" y="${H-B+f+8}" text-anchor="middle" fill="${first?'#c5cdd6':'#7d8996'}" font-size="${f}">${t}</text>`+(first&&i?`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${T+ph}" stroke="#fff" stroke-opacity=".06"/>`:'')});
-  const ends=[];
+  const ends=[],boxes=[],cw=f*.62;
   series.forEach((s,k)=>{let d='',pen=false,first=null,last=null;const segs=[];
     const dm=s.dim||{};let dd='',dpen=false,prevI=null;
     months.forEach((m,i)=>{const v=s.pts[m];if(v==null||i===ci){dpen=false;return}const p=X(i).toFixed(1)+' '+Yv(v).toFixed(1);dd+=(dpen?'L':'M')+p;dpen=true});
@@ -411,11 +411,12 @@ function lineSvg(id,months,series,o){
       if(pv!=null)g+=`<line x1="${X(ci-1)}" y1="${Yv(pv)}" x2="${X(ci)}" y2="${Yv(pj??v)}" stroke="${s.color}" stroke-width="1.8" stroke-dasharray="4 4" stroke-opacity=".8"/>`;
       g+=`<circle cx="${X(ci)}" cy="${Yv(v)}" r="3.4" fill="#11171d" stroke="${s.color}" stroke-width="1.6"/>`;
       if(pj!=null){const y=Yv(pj),x=X(ci);g+=`<line x1="${x}" x2="${x}" y1="${Yv(v)}" y2="${y}" stroke="${s.color}" stroke-opacity=".35" stroke-dasharray="2 3"/><path d="M${x} ${y-5}L${x+5} ${y}L${x} ${y+5}L${x-5} ${y}Z" fill="${s.color}" fill-opacity=".85"/>`}
-      if(series.length===1||s.isTotal||s.bold)g+=`<text x="${Math.min(X(ci),W-R+30)}" y="${Yv(pj??v)-10}" text-anchor="middle" fill="${s.color}" font-size="${f-1}" font-weight="700" paint-order="stroke" stroke="#11171d" stroke-width="3">${pj!=null?'추정 '+fmtS(pj):uptoL()+' '+fmtS(v)}</text>`}
+      if(series.length===1||s.isTotal||s.bold){const t=pj!=null?'추정 '+fmtS(pj):(o.upto||uptoL())+' '+fmtS(v),w=t.length*cw+4,x=Math.min(X(ci),W-R+30),y=Yv(pj??v)-10;boxes.push([x-w/2,y-f,w,f+2]);   // 겹침 피하기 대상에 넣음
+        g+=`<text x="${x}" y="${y}" text-anchor="middle" fill="${s.color}" font-size="${f-1}" font-weight="700" paint-order="stroke" stroke="#11171d" stroke-width="3">${t}</text>`}}
     months.forEach((m,i)=>{const v=s.pts[m];if(v==null||i===ci)return;g+=dm[m]?`<circle cx="${X(i)}" cy="${Yv(v)}" r="${n>60?1.8:2.6}" fill="#11171d" stroke="${s.color}" stroke-width="1.2"/>`:`<circle cx="${X(i)}" cy="${Yv(v)}" r="${i===last?4:n>60?1.8:2.6}" fill="${s.color}" stroke="#11171d" stroke-width="1"/>`});
     if(last!=null)ends.push(last)});
   // 점마다 값: 최근 12개 + 연말 + 마지막 점. 겹치면 위→아래→더 위 순으로 피하고 자리가 없으면 생략
-  const boxes=[],hit=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3],cw=f*.62;
+  const hit=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3];
   const lastI=Math.max(...ends,-1);
   [...months.keys()].reverse().forEach(i=>{const m=months[i];if(i===ci||!(i>=n-12||(!o.daily&&m.endsWith('-12'))||i===lastI))return;
     series.forEach(s=>{const v=s.pts[m];if(v==null)return;const t=fmtS(v),w=t.length*cw+4,x=Math.min(Math.max(X(i),L+w/2),W-R+w/2),y=Yv(v);
@@ -433,7 +434,7 @@ function hover(e){const svg=e.target.closest&&e.target.closest('.pcwrap svg');if
   svg.querySelector('.hov').innerHTML=r.series.filter(s=>s.pts[m]!=null).map(s=>`<circle cx="${x}" cy="${Yv(s.pts[m])}" r="4.5" fill="${s.color}" stroke="#fff" stroke-width="1.5"/>`).join('');
   const tip=svg.parentNode.querySelector('.tip');
   const F=m===r.o.cur&&!r.o.index&&!r.o.daily?curF():null;
-  tip.innerHTML=`<div class="tip-h">${isWeekly(r.months)?wkRange(m):m}${m===r.o.cur?' · '+uptoL():''}</div>`+r.series.filter(s=>s.pts[m]!=null).sort((a,b)=>b.pts[m]-a.pts[m]).map(s=>`<div class="tip-r"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${fmt(s.pts[m])}${F?` → ${fmt(Math.round(s.pts[m]*F))}`:''}</b></div>`).join('');
+  tip.innerHTML=`<div class="tip-h">${isWeekly(r.months)?wkRange(m):m}${m===r.o.cur?' · '+(r.o.upto||uptoL()):''}</div>`+r.series.filter(s=>s.pts[m]!=null).sort((a,b)=>b.pts[m]-a.pts[m]).map(s=>`<div class="tip-r"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${fmt(s.pts[m])}${F?` → ${fmt(Math.round(s.pts[m]*F))}`:''}</b></div>`).join('');
   tip.style.display='block';const px=x/W*b.width;tip.style.left=Math.max(0,px>b.width/2?px-tip.offsetWidth-14:px+14)+'px'}
 function unhover(svg){svg.querySelector('.guide').style.display='none';svg.querySelector('.hov').innerHTML='';svg.parentNode.querySelector('.tip').style.display='none'}
 document.addEventListener('mousemove',hover);document.addEventListener('touchmove',hover,{passive:true});document.addEventListener('touchstart',hover,{passive:true});
@@ -464,7 +465,8 @@ function douyinChart(d){   // 더우인 지수(구 쥐량쏸수) 검색 지수 �
   const w=dyW(d),nm=esc((d.zh||{}).ko||d.keyword);
   if(!w)return `<div class="box dim">더우인 지수 · 아직 안 받음</div>`;
   const weeks=Object.keys(w.points).sort(),cur=weeks.find(k=>w.points[k][1])||null;
-  return chart('douyin-cn',{daily:true,months:weeks,cur,title:`더우인 · 검색 지수 (중국 · 「${nm}」, 주간)`,desc:'',
+  let upto='';if(cur){const n=w.points[cur][1],e=new Date(cur+'T00:00:00Z');if(n>1){e.setUTCDate(e.getUTCDate()+n-1);upto=`${e.getUTCMonth()+1}/${e.getUTCDate()}까지`}}
+  return chart('douyin-cn',{daily:true,months:weeks,cur,upto,title:`더우인 · 검색 지수 (중국 · 「${nm}」, 주간)`,desc:'',
     series:[{name:'더우인 검색 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 더우인 지수(구 쥐량쏸수) 검색 지수, 그 주 하루 평균 · 마지막 주는 받은 날까지'})}
 function baiduChart(d){   // 바이두 지수(중국 PC+모바일 검색, 그 주 하루 평균) — 중국어 검색어가 있는 키워드만. 화면엔 한글 읽기만
   if(!d.zh)return '<div class="box dim">중국어 검색어가 없는 키워드예요</div>';
