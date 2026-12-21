@@ -461,13 +461,23 @@ const jaName=d=>d&&d.ja?`${d.ja.term} (${d.ja.ko})`:'';
 const baiduW=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='baidu'&&t.geo==='CN');return w&&Object.keys(w.points).length?w:null};
 const rngWeeks=weeks=>weeks.slice(-(S.range==='1y'?53:S.range==='3y'?157:weeks.length));
 const dyW=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='douyin'&&t.geo==='CN');return w&&Object.keys(w.points).length?w:null};
-function douyinChart(d){   // 더우인 지수(구 쥐량쏸수) 검색 지수 — DataXAPI로 받은 하루 값을 주 평균으로
-  const w=dyW(d),nm=esc((d.zh||{}).ko||d.keyword);
-  if(!w)return `<div class="box dim">더우인 지수 · 아직 안 받음</div>`;
+const dyOK=d=>!!(dyW(d)||(d.dytag&&(d.dysnap||[]).length));
+function dyTagChart(d){   // 더우인 화제(#해시태그) 누적 조회수를 매일 적은 것 → 하루 증가분(로그인 없는 공개값, 기록 시작일부터)
+  const sn=d.dysnap||[],nm=esc((d.zh||{}).ko||d.keyword);
+  if(!d.dytag||!sn.length)return '';
+  if(sn.length<2)return `<div class="box dim">더우인 화제 「${nm}」 조회수 · ${+sn[0][0].slice(5,7)}/${+sn[0][0].slice(8)}부터 매일 기록 중(누적 ${fmtS(sn[0][1])}회). 다음 날부터 하루 증가분이 보여요.</div>`;
+  const pts={},D=k=>new Date(k+'T00:00:00Z');
+  for(let i=1;i<sn.length;i++){const gap=Math.max(1,Math.round((D(sn[i][0])-D(sn[i-1][0]))/864e5));pts[sn[i][0]]=Math.max(0,(sn[i][1]-sn[i-1][1])/gap)}
+  const days=Object.keys(pts);
+  return chart('douyin-tag',{daily:true,months:days,cur:null,title:`더우인 · 화제 「${nm}」 하루 조회수 (누적값 증가분)`,desc:'',
+    series:[{name:'하루 조회수',color:PAL[0],pts}],source:'',foot:`자료: 더우인 화제 공개 페이지의 누적 조회수를 매일 적어 전날과 뺀 값 · ${+sn[0][0].slice(5,7)}/${+sn[0][0].slice(8)}부터 기록`})}
+function douyinChart(d){   // 더우인 지수(구 쥐량쏸수) 검색 지수 — DataXAPI로 받은 하루 값을 주 평균으로 + 화제 조회수
+  const w=dyW(d),nm=esc((d.zh||{}).ko||d.keyword),tag=dyTagChart(d);
+  if(!w)return tag||`<div class="box dim">더우인 지수 · 아직 안 받음</div>`;
   const weeks=Object.keys(w.points).sort(),cur=weeks.find(k=>w.points[k][1])||null;
   let upto='';if(cur){const n=w.points[cur][1],e=new Date(cur+'T00:00:00Z');if(n>1){e.setUTCDate(e.getUTCDate()+n-1);upto=`${e.getUTCMonth()+1}/${e.getUTCDate()}까지`}}
   return chart('douyin-cn',{daily:true,months:weeks,cur,upto,title:`더우인 · 검색 지수 (중국 · 「${nm}」, 주간)`,desc:'',
-    series:[{name:'더우인 검색 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 더우인 지수(구 쥐량쏸수) 검색 지수, 그 주 하루 평균 · 마지막 주는 받은 날까지'})}
+    series:[{name:'더우인 검색 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 더우인 지수(구 쥐량쏸수) 검색 지수, 그 주 하루 평균 · 마지막 주는 받은 날까지'})+tag}
 function baiduChart(d){   // 바이두 지수(중국 PC+모바일 검색, 그 주 하루 평균) — 중국어 검색어가 있는 키워드만. 화면엔 한글 읽기만
   if(!d.zh)return '<div class="box dim">중국어 검색어가 없는 키워드예요</div>';
   const w=(d.trends_w||[]).find(t=>t.gprop==='baidu'&&t.geo==='CN'),nm=esc(d.zh.ko||'');
@@ -894,7 +904,7 @@ function render(){
   const d=S.data;
   if(d&&S.tab==='other'&&(!d.other||S.sel.length>1))S.tab='reddit';
   if(S.geo==='CN')S.geo='WW';
-  if(d&&S.tab==='douyin'&&!(S.sel.length>1?S.sel.some(i=>dyW(S.cmpData[i]||{})):dyW(d)))S.tab='google';
+  if(d&&S.tab==='douyin'&&!(S.sel.length>1?S.sel.some(i=>dyW(S.cmpData[i]||{})):dyOK(d)))S.tab='google';
   if(d&&S.tab==='baidu'&&!(S.sel.length>1?S.sel.some(i=>(S.cmpData[i]||{}).zh):d.zh))S.tab='google';   // 바이두 칸은 중국어 검색어가 있을 때만
   if(!d){   // 키워드를 고르기 전: 탭과 빈 차트 틀을 보여 줌
     const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도',amz:'아마존 · 검색량 (미국)',baidu:'바이두 · 검색 지수 (중국)',douyin:'더우인 · 검색 지수 (중국)'};
@@ -917,7 +927,7 @@ function render(){
   $('#result').innerHTML=`<section class="panel"><div class="panel-head">${S.sel.length?`<button class="btn" id="btnSelClear" style="border:2px solid ${Y};color:${Y};font-weight:700;padding:8px 16px;margin-right:12px">✕ 선택 초기화 (${S.sel.length})</button>`:''}<h2>${esc(d.keyword)}</h2><span class="count">변형: ${d.variants.map(esc).join(', ')} · 기준일 ${d.today} (UTC)</span>
    <span class="count">분류 <select class="gsel" id="gCat"><option value="">미분류</option>${CATS.map(c=>`<option ${d.category===c?'selected':''}>${c}</option>`).join('')}</select>
    <select class="gsel" id="gCtr"><option value="">미분류</option>${CTRS.map(c=>`<option ${d.country===c?'selected':''}>${c}</option>`).join('')}</select></span></div>
-   <div class="filters">${tg(d.other?[...tabsWith(d.zh,dyW(d)),['other',ICO.other+'기타 지표']]:tabsWith(d.zh,dyW(d)),'tab',S.tab,'tab')}</div>
+   <div class="filters">${tg(d.other?[...tabsWith(d.zh,dyOK(d)),['other',ICO.other+'기타 지표']]:tabsWith(d.zh,dyOK(d)),'tab',S.tab,'tab')}</div>
    <div class="filters">
    ${['yt','google','year'].includes(S.tab)?tg([['WW','전세계'],['US','미국'],...(['yt','google'].includes(S.tab)&&d.ja?[['JP','일본']]:[])],'geo',(S.geo==='JP'&&!(['yt','google'].includes(S.tab)&&d.ja))?'WW':S.geo,'g'):''}
    <div class="actions"><button class="btn" id="btnRefresh">갱신</button>${d.full?'':'<button class="btn" id="btnFull">과거 데이터 받기</button>'}<button class="btn" id="btnCsv">CSV</button><button class="btn" id="btnHtml">리포트</button><button class="btn warn" id="btnDel">삭제</button></div></div></section>`+VIEW[S.tab](d);
