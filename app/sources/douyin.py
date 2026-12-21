@@ -96,3 +96,42 @@ def probe(url, wait=12, mobile=False, keep=""):
     drop_cache()
     out["responses"] = seen[:40]
     return out
+
+
+# ───── 로그인 없이 받는 더우인 '화제(#해시태그)' 누적 조회수 ─────
+# iesdouyin 공유 페이지가 쓰는 공개 주소: 서명·로그인 없이 열림(2026-12-21 확인, 미국 서버에서도 됨).
+#   화제 정보: /web/api/v2/challenge/info/?ch_id=… → ch_info.view_count(그 화제가 붙은 영상들의 누적 조회수)
+#   영상 공유 페이지: /share/video/{id}/ → text_extra 안에 화제 이름·번호
+# 누적값이라 매일 적어 두고 '하루 증가분'을 관심도로 쓴다(과거치는 없음, 기록 시작일부터).
+import re
+
+_TAG_RE = re.compile(r'"hashtag_name":"([^"]+)","hashtag_id":"?(\d+)')
+
+
+def _text(url):
+    req = urllib.request.Request(urllib.parse.quote(url, safe=":/?&=%#+,;@"),
+                                 headers={"User-Agent": MUA, "Referer": "https://www.iesdouyin.com/", "Accept-Language": "zh-CN,zh;q=0.9"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        t = r.read(4000000).decode("utf-8", "replace")
+    if "%22" in t and "RENDER_DATA" in t:
+        t = urllib.parse.unquote(t)
+    return t
+
+
+def video_tags(vid):
+    """영상 하나에 붙은 화제 → [(이름, 번호)]"""
+    t = _text(f"https://www.iesdouyin.com/share/video/{int(vid)}/")
+    out = []
+    for name, cid in _TAG_RE.findall(t.replace('\\"', '"')):
+        if (name, cid) not in out:
+            out.append((name, cid))
+    return out
+
+
+def tag_info(cid):
+    """화제 번호 → {'name', 'views'}. 없는 화제면 None."""
+    d = json.loads(_text(f"https://www.iesdouyin.com/web/api/v2/challenge/info/?ch_id={int(cid)}"))
+    ci = d.get("ch_info") or {}
+    if d.get("status_code") != 0 or not ci.get("cha_name"):
+        return None
+    return {"name": ci["cha_name"], "views": int(ci.get("view_count") or 0)}

@@ -37,6 +37,7 @@ async def lifespan(app):
         print("douyin import", dataxapi.import_saved(), flush=True)
     except Exception as e:
         print("douyin import 실패", e, flush=True)
+    from . import douyin_tags; douyin_tags.start()   # 더우인 화제 누적 조회수, 하루 1번
     baidu.start()   # 바이두 지수(중국 검색): 중국어 검색어가 있는 키워드만, 주 1번. 쿠키(BAIDU_COOKIE) 없으면 쉼
     if not C.PULLPUSH_ENABLED:
         x("DELETE FROM jobs WHERE kind='global' AND status!='done'")
@@ -844,6 +845,42 @@ def dy_shot():
     return FileResponse("/data/douyin_probe.png")
 
 
+@app.get("/api/dy/vtags")
+def dy_vtags(vids: str):
+    """영상 번호들(쉼표) → 붙은 화제 이름·번호."""
+    from .sources import douyin as d
+    out = {}
+    for v in vids.split(",")[:30]:
+        try:
+            out[v] = d.video_tags(v.strip())
+        except Exception as e:
+            out[v] = f"{type(e).__name__}: {str(e)[:80]}"
+        time.sleep(1)
+    return out
+
+
+@app.get("/api/dy/settag")
+def dy_settag(name: str, cid: str):
+    """키워드에 더우인 화제 번호를 정함(화제 이름은 더우인에서 확인해 넣음)."""
+    from .sources import douyin as d
+    from . import douyin_tags as dt_
+    r = q("SELECT id FROM keywords WHERE lower(name)=?", (name.lower(),))
+    if not r:
+        return {"error": "키워드 없음"}
+    info = d.tag_info(cid)
+    if not info:
+        return {"error": "화제 없음"}
+    dt_.set_tag(r[0]["id"], cid, info["name"])
+    return {"ok": True, **info}
+
+
+@app.get("/api/dy/snap")
+def dy_snap(force: int = 0):
+    from . import douyin_tags as dt_
+    dt_.load_seed()
+    return dt_.snap_all(bool(force))
+
+
 @app.get("/api/dx/account")
 def dx_account():
     """DataXAPI 잔액(무료 호출)."""
@@ -1205,11 +1242,16 @@ def build(kid: int):
     for r in q("SELECT tag, day, videos, views FROM tt_snapshots WHERE keyword_id=? ORDER BY day DESC", (kid,)):
         tt.setdefault(r["tag"], []).append({"day": r["day"], "videos": r["videos"], "views": r["views"]})
 
+    dytag = json.loads((q("SELECT value FROM meta WHERE key=?", (f"dytag:{kid}",)) or [{"value": "null"}])[0]["value"])
+    dysnap = [[r["day"], r["views"]] for r in q("SELECT day, views FROM dy_snapshots WHERE keyword_id=? AND tag=? ORDER BY day",
+                                                 (kid, (dytag or {}).get("cid", "")))] if dytag else []
+
     ipd = {}
     for sb in {x_["name"].lower() for x_ in subs if x_["kind"] == "own"}:
         for r in q("SELECT month, ip, n FROM ip_counts WHERE sub=? ORDER BY month", (sb,)):
             ipd.setdefault(sb, {}).setdefault(r["month"], {})[r["ip"]] = r["n"]
     return {
+        "dytag": dytag, "dysnap": dysnap,
         "ip": ipd,
         "tiktok": [{"tag": t, "rows": rows[:90]} for t, rows in tt.items()],
         "tiktok_history": tt_hist,

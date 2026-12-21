@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS jobs(
   tries INTEGER DEFAULT 0, next_at REAL DEFAULT 0, msg TEXT DEFAULT '',
   priority INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS trends_w(keyword_id INTEGER, gprop TEXT, geo TEXT, week TEXT, value REAL, partial INTEGER, updated_at TEXT, PRIMARY KEY(keyword_id,gprop,geo,week));   -- 구글 트렌드 주간(최근 5년, 표기 합)
+CREATE TABLE IF NOT EXISTS dy_snapshots(keyword_id INTEGER, tag TEXT, day TEXT, views INTEGER, at REAL, PRIMARY KEY(keyword_id,tag,day));   -- 더우인 화제 누적 조회수(매일 기록, 로그인 없는 공개값)
 CREATE TABLE IF NOT EXISTS krank(keyword_id INTEGER PRIMARY KEY, rank INTEGER);   -- 수집 순서용 키워드 순위(인기·신고가)
 CREATE TABLE IF NOT EXISTS ip_counts(sub TEXT, month TEXT, ip TEXT, n INTEGER, updated_at TEXT, PRIMARY KEY(sub,month,ip));   -- 전용 커뮤니티 글을 IP(작품)별로 센 것(_total=전체 글, _none=IP 없음)
 CREATE TABLE IF NOT EXISTS yt_daily(keyword_id INTEGER, day TEXT, n INTEGER, pages INTEGER, age INTEGER, updated_at TEXT, PRIMARY KEY(keyword_id,day));   -- 유튜브 하루 업로드 수(그 날짜 하루만 검색해 끝까지 셈, age=센 날까지 지난 일수)
