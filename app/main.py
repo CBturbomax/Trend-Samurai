@@ -820,6 +820,45 @@ def baidu_probe(word: str = "布鲁可", rewrite: int = 0):
     return bsrc.probe(word, bool(rewrite))
 
 
+@app.get("/api/dx/account")
+def dx_account():
+    """DataXAPI 잔액(무료 호출)."""
+    from . import dataxapi as dx
+    if not dx.key():
+        return {"error": "DATAXAPI_KEY 없음"}
+    return dx.account()
+
+
+@app.get("/api/dx/catalog")
+def dx_catalog(kind: str = "xhs"):
+    from . import dataxapi as dx
+    return dx.catalog(kind)
+
+
+@app.post("/api/dx/fetch")
+def dx_fetch(kind: str, word: str, since: str, until: str):
+    """돈이 드는 호출 — 응답은 파일로 남김. kind=dy(더우인)|xhs(샤오홍슈)"""
+    from . import dataxapi as dx
+    if kind not in dx.PATHS:
+        raise HTTPException(400, "kind")
+    if not dx.key():
+        return {"error": "DATAXAPI_KEY 없음"}
+    name, code, j = dx.history(kind, word, since, until)
+    meta = (j or {}).get("meta") if isinstance(j, dict) else None
+    return {"file": name, "http": code, "code": (j or {}).get("code") if isinstance(j, dict) else None,
+            "error": (j or {}).get("error") if isinstance(j, dict) else None, "warnings": (j or {}).get("warnings") if isinstance(j, dict) else None,
+            "billing": (meta or {}).get("billing"), "summary": dx.summary(j)}
+
+
+@app.get("/api/dx/saved")
+def dx_saved(name: str = ""):
+    from . import dataxapi as dx
+    if not name:
+        return dx.saved()
+    d = dx.load(name)
+    return {"req": d.get("req"), "http": d.get("http"), "meta": (d.get("resp") or {}).get("meta"), "summary": dx.summary(d.get("resp"))}
+
+
 @app.get("/api/baidu/shot")
 def baidu_shot():
     from .sources import baidu as bsrc
