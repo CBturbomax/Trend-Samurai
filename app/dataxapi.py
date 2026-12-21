@@ -42,9 +42,13 @@ def catalog(kind):
 def history(kind, word, since, until):
     """한 번 부르면 돈이 나감 → 응답을 통째로 파일에 남김."""
     RAW.mkdir(parents=True, exist_ok=True)
-    body = {"keywords": [word], "since": since + "T00:00:00Z", "until": until + "T00:00:00Z"}
-    r = requests.post(BASE + PATHS[kind], headers=_h({"Content-Type": "application/json", "X-Max-Price": MAXP[kind]}),
-                      data=json.dumps(body, ensure_ascii=False).encode(), timeout=120)
+    if kind == "xhs":   # 샤오홍슈: 키워드 하나, 기간은 플랫폼이 정함(최근 약 3달) · GET
+        body = {"keywords": [word], "since": "", "until": ""}
+        r = requests.get(BASE + PATHS[kind], headers=_h({"X-Max-Price": MAXP[kind]}), params={"keyword": word}, timeout=120)
+    else:
+        body = {"keywords": [word], "since": since + "T00:00:00Z", "until": until + "T00:00:00Z"}
+        r = requests.post(BASE + PATHS[kind], headers=_h({"Content-Type": "application/json", "X-Max-Price": MAXP[kind]}),
+                          data=json.dumps(body, ensure_ascii=False).encode(), timeout=120)
     try:
         j = r.json()
     except Exception:
@@ -65,10 +69,11 @@ def load(name):
 def summary(resp):
     """응답 → 주별 평균(월요일 시작)과 첫·끝 날짜, 고점."""
     out = {}
-    items = ((resp or {}).get("data") or {}).get("items") or []
+    dat = (resp or {}).get("data") or {}
+    items = dat.get("items") or ([dat["item"]] if dat.get("item") else [])
     for it in items:
         pts = it.get("points") or []
-        keys = [k for k in pts[0].keys() if k.endswith("_index")] if pts else []
+        keys = [k for k in pts[0].keys() if k != "date"] if pts else []
         days = {}
         for p in pts:
             d = (p.get("date") or "")[:10]
