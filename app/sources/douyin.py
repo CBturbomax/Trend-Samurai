@@ -26,6 +26,7 @@ def allowed(url):
 def get(url, mobile=False, find=""):
     if not allowed(url):
         return {"error": "더우인 계열 주소만"}
+    url = urllib.parse.quote(url, safe=":/?&=%#+,;@")
     req = urllib.request.Request(url, headers={"User-Agent": MUA if mobile else UA, "Referer": "https://www.douyin.com/",
                                                "Accept-Language": "zh-CN,zh;q=0.9"})
     try:
