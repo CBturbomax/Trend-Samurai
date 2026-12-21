@@ -85,6 +85,17 @@ def load():
                 x("INSERT OR IGNORE INTO meta VALUES(?,?,?)", (f"ja:{r[0]['id']}", json.dumps(
                     {"term": parts[1].strip(), "ko": parts[2].strip()}, ensure_ascii=False), time.time()))
 
+    z = SEED / "zh.tsv"   # 중국어 검색어(바이두 지수): 아직 없는 키워드에만
+    if z.exists():
+        for line in z.read_text(encoding="utf-8").splitlines():
+            parts = line.split("\t")
+            if line.startswith("#") or len(parts) < 3:
+                continue
+            r = q("SELECT id FROM keywords WHERE name=?", (parts[0].strip().lower(),))
+            if r:
+                x("INSERT OR IGNORE INTO meta VALUES(?,?,?)", (f"zh:{r[0]['id']}", json.dumps(
+                    {"term": parts[1].strip(), "ko": parts[2].strip()}, ensure_ascii=False), time.time()))
+
     d = SEED / "tiktok"
     if d.exists():
         for f in sorted(d.glob("*.csv")):

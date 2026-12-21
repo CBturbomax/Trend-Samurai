@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config as C
-from . import autotune, db, discover, other, seed, spike, tg, variants, worker
+from . import autotune, baidu, db, discover, other, seed, spike, tg, variants, worker
 from .db import q, x
 from .sources import arctic, youtube
 
@@ -32,6 +32,7 @@ async def lifespan(app):
     seed.load()   # seed/ 폴더의 키워드·틱톡 과거 추이를 채움
     other.init()   # 기타 지표(스팀 신작·AI 비중, 로블록스 신작·브레이크아웃): seed 로 첫 값, 이후 12시간마다 자동 갱신
     other.start()
+    baidu.start()   # 바이두 지수(중국 검색): 중국어 검색어가 있는 키워드만, 주 1번. 쿠키(BAIDU_COOKIE) 없으면 쉼
     if not C.PULLPUSH_ENABLED:
         x("DELETE FROM jobs WHERE kind='global' AND status!='done'")
     # 범위 축소: 유튜브는 YT_WEB_START부터, 레딧 댓글 언급은 최근 COMMENT_MONTHS개월만 — 범위 밖 대기 작업 정리
@@ -792,6 +793,33 @@ class JaIn(BaseModel):
     ko: str     # 한글 뜻·읽기(예: 쿠라 스시)
 
 
+class ZhIn(BaseModel):
+    term: str   # 중국어 검색어(예: 布鲁可)
+    ko: str     # 한글 읽기(예: 부루커)
+
+
+@app.post("/api/keywords/{kid}/zh")
+def set_zh(kid: int, body: ZhIn):
+    """중국 검색(바이두 지수)용 중국어 검색어와 그 한글 읽기. 바꾸면 그 키워드 바이두 값을 지우고 다시 받음."""
+    x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"zh:{kid}", json.dumps({"term": body.term, "ko": body.ko}, ensure_ascii=False), time.time()))
+    x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='baidu'", (kid,))
+    x("DELETE FROM meta WHERE key IN (?,?,?)", (f"baidu_try:{kid}", f"baidu_none:{kid}", f"baidu_full:{kid}"))
+    return {"ok": True}
+
+
+@app.get("/api/baidu")
+def baidu_status():
+    """바이두 지수 수집 상태: 쿠키 있음/로그인 상태/키워드별 받은 주 수."""
+    return baidu.summary()
+
+
+@app.post("/api/baidu/run")
+def baidu_run():
+    """지금 바로 한 바퀴(이미 받은 지 6일 안 된 키워드도 다시)."""
+    threading.Thread(target=baidu.run_once, kwargs={"force": True}, daemon=True).start()
+    return {"ok": True}
+
+
 @app.post("/api/keywords/{kid}/ja")
 def set_ja(kid: int, body: JaIn):
     """일본 브랜드: 일본어 검색어와 그 한글 뜻(화면에 괄호로 보여 줌)."""
@@ -1116,9 +1144,11 @@ def build(kid: int):
         "cur_month": months[-1], "days_elapsed": t.day, "today": t.isoformat(),
         "own": own, "mentions": mentions, "trends": trends,
         "ja": json.loads((q("SELECT value FROM meta WHERE key=?", (f"ja:{kid}",)) or [{"value": "null"}])[0]["value"]),
+        "zh": json.loads((q("SELECT value FROM meta WHERE key=?", (f"zh:{kid}",)) or [{"value": "null"}])[0]["value"]),
+        "baidu_state": json.loads((q("SELECT value FROM meta WHERE key='baidu:state'") or [{"value": "null"}])[0]["value"]),
         "trends_w": [{"gprop": g, "geo": geo, "points": {r["week"]: [r["value"], r["partial"]] for r in q(
             "SELECT week,value,partial FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? ORDER BY week", (kid, g, geo))}}
-            for g, geo in (("web", "WW"), ("youtube", "WW"), ("web", "US"), ("youtube", "US"), ("web", "JA"), ("web", "JP"), ("youtube", "JP"), ("froogle", "WW"), ("amazon", "US"), *(("pinterest", c) for c in worker.PIN_GEOS))],
+            for g, geo in (("web", "WW"), ("youtube", "WW"), ("web", "US"), ("youtube", "US"), ("web", "JA"), ("web", "JP"), ("youtube", "JP"), ("froogle", "WW"), ("amazon", "US"), ("baidu", "CN"), *(("pinterest", c) for c in worker.PIN_GEOS))],
         "subs": [dict(s) for s in subs],
         "candidates": [dict(r) for r in q(
             "SELECT name,score,hits FROM candidates WHERE keyword_id=? ORDER BY IFNULL(hits,0) DESC, score DESC", (kid,))],

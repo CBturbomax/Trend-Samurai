@@ -429,9 +429,15 @@ function mentionParts(d,key,pre){return Object.entries(d[key||'mentions']||{}).m
 function mentionBySub(d,key){const l=mentionParts(d,key);return l.length>1?[sumSeries('합계',l,d.months),...l]:l}
 function mentionByTerm(d){const subs=Object.values(d.mentions);const l=d.variants.map((t,i)=>{const pts={};d.months.forEach(m=>{if(subs.length&&subs.every(ms=>ms[m]))pts[m]=subs.reduce((a,ms)=>a+ms[m][t],0)});return{name:t,color:PAL[i%PAL.length],pts}});
   return l.length>1?[sumSeries('합계',l,d.months),...l]:l}
-const GP={web:'구글',youtube:'유튜브'},GEO={US:'미국',WW:'전세계',JP:'일본'};
+const GP={web:'구글',youtube:'유튜브'},GEO={US:'미국',WW:'전세계',JP:'일본',CN:'중국'};
 const jpW=(d,gp)=>{const f=g=>(d.trends_w||[]).find(t=>t.gprop===gp&&t.geo===g&&Object.keys(t.points).length);return f('JP')||(gp==='web'?f('JA'):null)};
 const jaName=d=>d&&d.ja?`${d.ja.term} (${d.ja.ko})`:'';
+function baiduChart(d){   // 바이두 지수(중국 PC+모바일 검색, 그 주 하루 평균) — 중국어 검색어가 있는 키워드만. 화면엔 한글 읽기만
+  const w=(d.trends_w||[]).find(t=>t.gprop==='baidu'&&t.geo==='CN'),nm=esc(d.zh.ko||'');
+  if(!w||!Object.keys(w.points).length){const st=d.baidu_state;return `<div class="box dim">중국 검색 「${nm}」 · ${st&&!st.ok?esc(st.msg):'수집 중'}</div>`}
+  let weeks=Object.keys(w.points).sort();const n=S.range==='1y'?53:S.range==='3y'?157:weeks.length;weeks=weeks.slice(-n);
+  return chart('baidu-cn',{daily:true,months:weeks,cur:null,title:`바이두 · 검색 지수 (중국 · 「${nm}」, 주간)`,desc:'',
+    series:[{name:'바이두 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 바이두 지수(PC+모바일, 그 주 하루 평균)'})}
 function trendSeries(d,gprop,geo){
   const l=d.trends.filter(s=>s.gprop===gprop&&s.geo===geo).map((s,i)=>({name:s.term,color:PAL[i%PAL.length],pts:Object.fromEntries(Object.entries(s.points).map(([m,v])=>[m,v[0]]))}));
   if(l.length>1){const t=sumSeries('합계',l,d.months);t.isSum=true;return[t,...l]}
@@ -735,7 +741,7 @@ function jointChart(d){   // 묶음 크기 비교: 같이 요청해 받은 값(�
     foot:`같이 요청해 같은 기준으로 받은 값(전체 최고=100)이라 선끼리 높이 비교가 돼요. 기준 검색어 '${r.anchor}' · ${r.at} 받음 · 작은 선은 0 근처로 깔릴 수 있음.`,series:ser})}
 function hasGrp(d){return !!(grpOf(d.keyword)[0]||PEERS[d.keyword])}
 function gscaleBar(d){if(!hasGrp(d))return '';const c=S.gscale||'shape';return `<div class="filters" style="margin:18px 0 -6px"><div class="toggle-group">${[['shape','흐름 비교'],['size','크기 비교']].map(([k,n])=>`<button class="toggle gscale ${c===k?'on':''}" data-r="${k}">${n}</button>`).join('')}</div></div>`}
-function viewGoogle(d){return gscaleBar(d)+(hasGrp(d)&&S.gscale==='size'?jointChart(d):(peerChart(d)||famChart(d,'gw','fam-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`)||trendChart(d,'web')))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
+function viewGoogle(d){if(S.geo==='CN')return baiduChart(d);return gscaleBar(d)+(hasGrp(d)&&S.gscale==='size'?jointChart(d):(peerChart(d)||famChart(d,'gw','fam-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`)||trendChart(d,'web')))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},allN=Object.keys(t);if(!allN.length)return '';
   const hid=S.amzHide||(S.amzHide=new Set()),names=allN.filter(k=>!hid.has(k)),cIdx=Object.fromEntries(allN.map((k,j)=>[k,j]));
@@ -840,6 +846,7 @@ function kpis(d){
 function render(){
   const d=S.data;
   if(d&&S.tab==='other'&&(!d.other||S.sel.length>1))S.tab='reddit';
+  if(S.geo==='CN'&&!(d&&d.zh&&S.tab==='google'&&S.sel.length<=1))S.geo='WW';   // 중국(바이두)은 한 키워드 구글 탭에서만
   if(!d){   // 키워드를 고르기 전: 탭과 빈 차트 틀을 보여 줌
     const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도',amz:'아마존 · 검색량 (미국)'};
     const pl=PLAT[S.tab]||PLAT.reddit,Z=SZ(),{W,H,L,R,T:Tp,B,f}=Z;
@@ -863,7 +870,7 @@ function render(){
    <select class="gsel" id="gCtr"><option value="">미분류</option>${CTRS.map(c=>`<option ${d.country===c?'selected':''}>${c}</option>`).join('')}</select></span></div>
    <div class="filters">${tg(d.other?[...TABS,['other',ICO.other+'기타 지표']]:TABS,'tab',S.tab,'tab')}</div>
    <div class="filters">${tg([['all','전체'],['3y','3년'],['1y','1년']],'rng',S.range,'r')}
-   ${['yt','google','year'].includes(S.tab)?tg([['WW','전세계'],['US','미국'],...(['yt','google'].includes(S.tab)&&d.ja?[['JP','일본']]:[])],'geo',(S.geo==='JP'&&!(['yt','google'].includes(S.tab)&&d.ja))?'WW':S.geo,'g'):''}
+   ${['yt','google','year'].includes(S.tab)?tg([['WW','전세계'],['US','미국'],...(['yt','google'].includes(S.tab)&&d.ja?[['JP','일본']]:[]),...(S.tab==='google'&&d.zh?[['CN','중국']]:[])],'geo',(S.geo==='JP'&&!(['yt','google'].includes(S.tab)&&d.ja))?'WW':S.geo,'g'):''}
    <div class="actions"><button class="btn" id="btnRefresh">갱신</button>${d.full?'':'<button class="btn" id="btnFull">과거 데이터 받기</button>'}<button class="btn" id="btnCsv">CSV</button><button class="btn" id="btnHtml">리포트</button><button class="btn warn" id="btnDel">삭제</button></div></div></section>`+VIEW[S.tab](d);
 }
 
