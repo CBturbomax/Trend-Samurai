@@ -96,6 +96,25 @@ def load():
                 x("INSERT OR IGNORE INTO meta VALUES(?,?,?)", (f"zh:{r[0]['id']}", json.dumps(
                     {"term": parts[1].strip(), "ko": parts[2].strip()}, ensure_ascii=False), time.time()))
 
+    for r in q("SELECT key FROM meta WHERE key LIKE 'zh:%' AND value LIKE '%石头扫地机%'"):   # 수록 안 된 검색어 → 회사 이름으로
+        x("UPDATE meta SET value=? WHERE key=?", (json.dumps({"term": "石头科技", "ko": "스터우커지"}, ensure_ascii=False), r["key"]))
+        x("DELETE FROM meta WHERE key=?", ("baidu_none:" + r["key"][3:],))
+
+    b = SEED / "baidu"   # 바이두 지수 과거 값(주간): 서버 쿠키 수집 전에 받아 둔 것. 받아 두면 서버는 최근 1년 반만 다시 받음
+    if b.exists():
+        for f in sorted(b.glob("*.json")):
+            r = q("SELECT id FROM keywords WHERE name=?", (f.stem.replace("_", " ").lower(),))
+            if not r:
+                continue
+            kid = r[0]["id"]
+            try:
+                rows = json.loads(f.read_text(encoding="utf-8"))["rows"]
+            except Exception:
+                continue
+            for wk, v in rows:   # 서버가 더 새로 받은 값은 덮지 않음
+                x("INSERT OR IGNORE INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, "baidu", "CN", wk, float(v), 0, "seed"))
+            x("INSERT OR IGNORE INTO meta VALUES(?,?,?)", (f"baidu_full:{kid}", "seed", time.time()))
+
     d = SEED / "tiktok"
     if d.exists():
         for f in sorted(d.glob("*.csv")):

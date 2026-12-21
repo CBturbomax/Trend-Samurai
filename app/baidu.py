@@ -13,7 +13,7 @@ from .db import q, x
 from .sources import baidu as src
 
 EVERY = 6 * 86400        # 키워드마다 이만큼 지나면 다시
-GAP = 20                 # 키워드 사이 쉬는 시간(초)
+GAP = 120                # 키워드 사이 쉬는 시간(초) — 몰아 열면 바이두가 막음(status 10001)
 LOCK = threading.Lock()
 
 
@@ -77,12 +77,19 @@ def run_once(force=False):
                 n = fetch_one(kid, term)
                 done += 1
                 state(True, f"정상 — 마지막: 「{term}」 {n}주")
+                x("DELETE FROM meta WHERE key='baidu:alerted'")
                 print(f"baidu: {term} {n}주", flush=True)
             except src.BaiduAuthError as e:
                 x("DELETE FROM meta WHERE key=?", (f"baidu_try:{kid}",))
                 state(False, f"로그인 안 됨 — {e}. 바이두에 다시 로그인해 BDUSS 쿠키를 새로 넣어야 함")
                 print("baidu: 로그인 안 됨", e, flush=True)
+                alert_login()
                 return "로그인 안 됨"
+            except src.BaiduBlocked as e:
+                x("DELETE FROM meta WHERE key=?", (f"baidu_try:{kid}",))
+                state(False, f"바이두가 잠깐 막음 — 6시간 쉬고 다시 ({e})")
+                print("baidu: 막힘", e, flush=True)
+                return "막힘"
             except src.BaiduNoWord as e:
                 _set(f"baidu_none:{kid}", str(e))
                 print(f"baidu: {term} 수록 안 됨", flush=True)
@@ -95,6 +102,20 @@ def run_once(force=False):
         LOCK.release()
 
 
+def alert_login():
+    """쿠키가 풀리면 텔레그램으로 한 번만 알림(다시 정상이 되면 다시 알릴 수 있게 풀림). 기존 값은 그대로 둠."""
+    if q("SELECT 1 FROM meta WHERE key='baidu:alerted'"):
+        return
+    _set("baidu:alerted", "1")
+    try:
+        from . import tg
+        for c in tg.chats():
+            tg._call("sendMessage", chat_id=c, text="트렌드 사무라이: 바이두 로그인이 풀렸어요. 바이두 지수에 다시 로그인해서 BDUSS 쿠키를 "
+                                                   "Railway 변수 BAIDU_COOKIE 에 새로 넣어 주세요. 이미 받은 값은 그대로 있어요.")
+    except Exception as e:
+        print("baidu alert 실패", e, flush=True)
+
+
 def _loop():
     time.sleep(120)   # 서버가 다 뜬 뒤에
     while True:
@@ -103,7 +124,7 @@ def _loop():
         except Exception as e:
             r = repr(e)
             print("baidu loop:", e, flush=True)
-        time.sleep(12 * 3600 if r in ("쿠키 없음", "로그인 안 됨") else 3600)
+        time.sleep(12 * 3600 if r in ("쿠키 없음", "로그인 안 됨") else 6 * 3600 if r == "막힘" else 3600)
 
 
 def start():

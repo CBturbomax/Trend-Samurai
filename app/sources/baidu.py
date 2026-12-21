@@ -27,6 +27,10 @@ class BaiduAuthError(BaiduError):
     """쿠키가 없거나 로그인이 풀림 — 사용자가 쿠키를 새로 넣어야 함."""
 
 
+class BaiduBlocked(BaiduError):
+    """바이두가 이 서버의 조회를 막음(status 10001 등) — 몇 시간 쉬어야 함. 더 두드리면 더 오래 막힘."""
+
+
 class BaiduNoWord(BaiduError):
     """바이두 지수에 아직 수록되지 않은 검색어."""
 
@@ -160,6 +164,8 @@ def weekly(word, start=None, end=None):
                         raise BaiduAuthError(f"로그인 풀림(status {st})")
                     data = body.get("data") or {}
                     uis = data.get("userIndexes") or []
+                    if st == 10001:
+                        raise BaiduBlocked("바이두가 조회를 막음(status 10001)")
                     if st != 0 or not uis:
                         if st in (10002,) or (st == 0 and not uis):
                             raise BaiduNoWord(f"수록 안 된 검색어(status {st})")
