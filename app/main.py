@@ -845,6 +845,28 @@ def dy_shot():
     return FileResponse("/data/douyin_probe.png")
 
 
+@app.get("/api/dy/ti")
+def dy_ti(kw: str = "布鲁可", start: str = "", end: str = "", app_name: str = "aweme"):
+    """巨量算数 검색지수 시험: 쿠키(DOUYIN_COOKIE) 유무, 응답 상태, 받은 기간 앞뒤만 보여 줌(쿠키 값은 안 보임)."""
+    import datetime as _dt
+    from .sources import douyin
+    e = end or (_dt.date.today() - _dt.timedelta(days=1)).strftime("%Y%m%d")
+    s = start or (_dt.date.today() - _dt.timedelta(days=180)).strftime("%Y%m%d")
+    r = douyin.hot_trend([[k for k in kw.split(",") if k][:5]], s, e, app=app_name)
+    for it in r.get("results", []):
+        d = it.pop("data", None)
+        if isinstance(d, dict):
+            it["keys"] = list(d.keys())[:10]
+            hl = d.get("hot_list") or []
+            it["series"] = []
+            for h in hl:
+                pts = h.get("search_hot_list") or []
+                it["series"].append({"kw": h.get("keyword"), "n": len(pts), "first": pts[:2], "last": pts[-2:],
+                                     "keys": list(h.keys())[:12]})
+    r["cookie"] = douyin.has_cookie()
+    return r
+
+
 @app.get("/api/dy/vtags")
 def dy_vtags(vids: str):
     """영상 번호들(쉼표) → 붙은 화제 이름·번호."""

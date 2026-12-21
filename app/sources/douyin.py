@@ -135,3 +135,88 @@ def tag_info(cid):
     if d.get("status_code") != 0 or not ci.get("cha_name"):
         return None
     return {"name": ci["cha_name"], "views": int(ci.get("view_count") or 0)}
+
+
+# ───── 巨量算数(抖音 검색지수) 과거치 — 로그인 쿠키(DOUYIN_COOKIE)로 ─────
+# 페이지(trendinsight.oceanengine.com/arithmetic-index)를 실제 브라우저로 연 뒤, 그 페이지 안에서
+# get_multi_keyword_hot_trend 를 XHR 로 부른다 → 서명은 페이지 스크립트가 직접 붙임(흉내 안 냄).
+# 응답 data 는 base64 + AES-128-CFB(공개 구현 RSSHub 와 같은 키). 쿠키는 Railway 변수에만, 화면·로그에 안 남김.
+TI_PAGE = "https://trendinsight.oceanengine.com/arithmetic-index"
+TI_API = "https://trendinsight.oceanengine.com/api/open/index/get_multi_keyword_hot_trend"
+_K, _IV = b"anN2bXA2NjYsamlh", b"amlheW91LHFpYW53"
+
+
+def _decrypt(b64):
+    import base64
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    d = Cipher(algorithms.AES(_K), modes.CFB(_IV)).decryptor()
+    return json.loads((d.update(base64.b64decode(b64)) + d.finalize()).decode("utf-8"))
+
+
+def _cookies():
+    raw = os.environ.get("DOUYIN_COOKIE", "").strip()
+    out = []
+    for part in raw.split(";"):
+        if "=" in part:
+            k, v = part.strip().split("=", 1)
+            for dom in (".oceanengine.com", ".douyin.com"):
+                out.append({"name": k.strip(), "value": v.strip(), "domain": dom, "path": "/"})
+    return out
+
+
+def has_cookie():
+    return bool(os.environ.get("DOUYIN_COOKIE", "").strip())
+
+
+def hot_trend(batches, start, end, app="aweme", wait=8):
+    """batches: [[키워드 최대 5개], …] · start/end 'YYYYMMDD'. 브라우저 한 번 열고 묶음마다 부름.
+    돌려주는 값: {"page": 최종 주소, "results": [{"kw":[…], "status":…, "data":해독값 또는 None, "err":…}]}"""
+    from playwright.sync_api import sync_playwright
+    out = {"results": []}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("KT_CHROMIUM") or None,
+                                    args=["--no-sandbox", "--disable-dev-shm-usage"])
+        ctx = browser.new_context(user_agent=UA, locale="zh-CN", viewport={"width": 1280, "height": 900})
+        ck = _cookies()
+        if ck:
+            ctx.add_cookies(ck)
+        ctx.route("**/*", lambda r: r.abort() if r.request.resource_type in ("image", "media", "font", "stylesheet") else r.continue_())
+        page = ctx.new_page()
+        try:
+            page.goto(TI_PAGE, wait_until="domcontentloaded", timeout=45000)
+        except Exception as e:
+            out["goto_err"] = f"{type(e).__name__}: {str(e)[:150]}"
+        page.wait_for_timeout(int(wait * 1000))
+        out["page"] = page.url[:160]
+        for kws in batches:
+            body = json.dumps({"keyword_list": kws, "start_date": start, "end_date": end, "app_name": app}, ensure_ascii=False)
+            try:
+                r = page.evaluate("""([u, b]) => new Promise(res => {
+                    const x = new XMLHttpRequest(); x.open('POST', u, true);
+                    x.setRequestHeader('accept', 'application/json, text/plain, */*');
+                    x.setRequestHeader('content-type', 'application/json;charset=UTF-8');
+                    x.timeout = 30000;
+                    x.onload = () => res({status: x.status, text: x.responseText});
+                    x.onerror = () => res({status: -1, text: ''});
+                    x.ontimeout = () => res({status: -2, text: ''});
+                    x.send(b); })""", [TI_API, body])
+            except Exception as e:
+                out["results"].append({"kw": kws, "err": f"{type(e).__name__}: {str(e)[:120]}"})
+                continue
+            item = {"kw": kws, "status": r.get("status")}
+            try:
+                j = json.loads(r.get("text") or "{}")
+                item["code"] = j.get("status", j.get("code"))
+                item["msg"] = (j.get("msg") or j.get("message") or "")[:120]
+                if isinstance(j.get("data"), str) and j["data"]:
+                    item["data"] = _decrypt(j["data"])
+                else:
+                    item["raw"] = (r.get("text") or "")[:300]
+            except Exception as e:
+                item["err"] = f"{type(e).__name__}: {str(e)[:120]}"
+                item["raw"] = (r.get("text") or "")[:300]
+            out["results"].append(item)
+            page.wait_for_timeout(4000)
+        browser.close()
+    drop_cache()
+    return out

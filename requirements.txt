@@ -4,3 +4,4 @@ requests>=2.31
 pytrends==4.9.2
 APScheduler>=3.10
 playwright>=1.48
+cryptography>=42
