@@ -825,6 +825,25 @@ def baidu_probe(word: str = "布鲁可", rewrite: int = 0):
     return bsrc.probe(word, bool(rewrite))
 
 
+@app.get("/api/dy/probe")
+def dy_probe(url: str, wait: int = 12, mobile: int = 0, keep: str = ""):
+    """진단: 더우인 공개 페이지를 브라우저로 열어 받는 JSON·화면 글자를 봄(로그인 없음)."""
+    from .sources import douyin as d
+    return d.probe(url, min(wait, 40), bool(mobile), keep)
+
+
+@app.get("/api/dy/get")
+def dy_get(url: str, mobile: int = 0):
+    from .sources import douyin as d
+    return d.get(url, bool(mobile))
+
+
+@app.get("/api/dy/shot")
+def dy_shot():
+    from fastapi.responses import FileResponse
+    return FileResponse("/data/douyin_probe.png")
+
+
 @app.get("/api/dx/account")
 def dx_account():
     """DataXAPI 잔액(무료 호출)."""
