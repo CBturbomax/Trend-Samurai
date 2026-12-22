@@ -265,7 +265,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 /* 기타 지표(스팀 등): 월별 막대 + 꺾은선, 같은 달 연동 하이라이트 */
 .owrap{position:relative}.owrap svg{width:100%;height:auto;display:block}
 svg .obar{fill:#5B9BD5}svg .obar.est{fill:#3a5a78}svg .obar.last{fill:#FFCB05}svg .obar.ohl{fill:#FFCB05}
-svg .opt{fill:#5B9BD5;stroke:#11171d;stroke-width:2}svg .opt.last{fill:#FFCB05}svg .opt.ohl{fill:#FFCB05;r:8}
+svg .opt{fill:#5B9BD5;stroke:#161d25;stroke-width:2}svg .opt.last{fill:#FFCB05}svg .opt.ohl{fill:#FFCB05;r:8}
 svg .olab.hide{display:none}svg .olab.hide.ohl{display:inline;fill:#FFCB05}
 svg .ohit{fill:transparent;cursor:pointer}
 svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}svg .wseg.ohl{stroke:#fff;stroke-width:2.5}
@@ -277,10 +277,28 @@ svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}svg .wseg
 .okpi span{font-size:13px;color:#7d8996;font-weight:600}.okpi strong{font-size:30px;font-weight:800;color:#fff}.okpi strong.y{color:var(--yellow)}
 @media(max-width:640px){.okpi{gap:16px}.okpi strong{font-size:22px}}
 /* 해상 화물(임포트예티): 제목이 차트 안 글씨보다 확실히 크게 */
-.chart-panel.ship{gap:14px}.chart-panel.ship .panel-head{gap:6px 14px}.chart-panel.ship h2{font-size:30px;line-height:1.3;letter-spacing:0;word-break:keep-all}
-.chart-panel.ship .panel-head .unit{font-size:18px;font-weight:700;color:#fff;margin-left:0}
 .ship-note p{font-size:17px;line-height:1.75;color:#fff;word-break:keep-all}.ship-note a{color:#9ecbff}
-@media(max-width:640px){.chart-panel.ship h2{font-size:23px}.chart-panel.ship .panel-head .unit{font-size:16px}.ship-note p{font-size:15px}}
+@media(max-width:640px){.ship-note p{font-size:15px}}
+/* ── 차트 카드(12/22): 카드 안엔 제목·선·숫자·선 끝 이름·자료만. 범례와 긴 설명은 카드 밖 아래로 ── */
+.cpanel{gap:0;width:100%;max-width:1100px}
+.ccard{background:var(--panel);border:1px solid var(--line);padding:24px 20px 14px;min-width:0}
+.ccard .panel-head{gap:4px 14px;margin-bottom:10px;align-items:baseline}
+.ccard .panel-head h2{font-size:30px;line-height:1.3;letter-spacing:0;word-break:keep-all}
+.ccard .panel-head .unit{font-size:19px;font-weight:700;color:#fff}
+.ccard .panel-head h2 .ico{width:26px;height:26px;vertical-align:-4px}
+.ccard .chart-box{background:none;border:0;padding:0;max-width:none}
+.ccard .chd{margin:0 0 6px}.ccard .chd-m{font-size:16px;color:#fff;font-weight:700}.ccard .chd-c{font-size:18px;font-weight:800}.ccard .chd-c small{color:#fff;font-weight:700}
+.csrc{font-size:15px;font-weight:600;color:#fff;text-align:right;margin-top:4px}.csrc a{color:#fff}
+.legend.out{justify-content:center;gap:4px 28px;margin:14px 0 0}
+.legend.out .lg{border:0;background:none;padding:4px 0;gap:10px;font-size:21px;font-weight:800;color:#fff}
+.legend.out .lg i{width:28px;height:5px}.legend.out .lg.off{opacity:.35;text-decoration:none}
+.legend.out .lg.off i{border:0;background:#7d8996!important}
+.legend.out .lg-cap{font-size:17px;font-weight:700;color:#fff;margin:0}
+.cnote{font-size:16px;line-height:1.6;color:#fff;margin-top:10px;text-align:center;word-break:keep-all}
+.chart-box svg text,.owrap svg text{font-variant-numeric:tabular-nums}
+svg .enm{cursor:pointer}
+@media(max-width:640px){.ccard{padding:14px 8px 8px}.ccard .panel-head{margin-bottom:6px}.ccard .panel-head h2{font-size:22px}.ccard .panel-head .unit{font-size:15px}.ccard .panel-head h2 .ico{width:21px;height:21px}
+  .ccard .chd-m{font-size:14px}.ccard .chd-c{font-size:16px}.legend.out{gap:2px 16px;margin-top:10px}.legend.out .lg{font-size:16px;gap:7px;padding:3px 0}.legend.out .lg i{width:18px;height:4px}.legend.out .lg-cap{font-size:14px;width:100%;text-align:center}.cnote{font-size:14px}.csrc{font-size:12.5px}}
 </style>
 </head>
 <body>
@@ -321,7 +339,7 @@ const fmt=v=>v==null?'–':num(v).toLocaleString();
 const fmtS=v=>{if(v==null)return '';const n=num(v);return n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e7?Math.round(n/1e6)+'M':n>=1e6?(n/1e6).toFixed(1)+'M':n>=10000?Math.round(n/1000)+'k':n>=1000?(n/1000).toFixed(1)+'k':String(n)};
 const daysIn=(m,d)=>m===d.cur_month?d.days_elapsed:new Date(+m.slice(0,4),+m.slice(5),0).getDate();
 function nice(max){if(!(max>0))return[1,.25];const raw=max/4,mag=10**Math.floor(Math.log10(raw)),n=raw/mag,step=(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*mag;let ym=Math.ceil(max/step)*step;if(ym<max*1.1)ym+=step;return[ym,step]}
-const tick=v=>v>=1e6?+(v/1e6).toFixed(2)+'M':v>=1000?v.toLocaleString():+v.toFixed(2)+'';
+const tick=v=>v>=1e6?+(v/1e6).toFixed(2)+'M':v>=1e5?Math.round(v/1000)+'k':v>=1000?v.toLocaleString():+v.toFixed(2)+'';
 /* ───── 기간 조절(어닝사무라이 방식): 차트 밑 날짜 줄을 끌어서 ─────
    왼→오 끌기 = 그 기간 확대 · 오→왼 끌기 = 바로 전 기간 · 두 번 누르기 = 전체. 차트마다 따로 기억 */
 S.zoom={};const ZK={};let zc=0;
@@ -346,6 +364,22 @@ document.addEventListener('pointerup',e=>{if(!ZD.el)return;const {r,x0,x1,box}=Z
   render()});
 document.addEventListener('dblclick',e=>{const el=e.target.closest&&e.target.closest('.zx');if(!el)return;const r=ZK[el.dataset.zk];if(r&&S.zoom[r.id]){delete S.zoom[r.id];render()}});
 function visMonths(ms){const n=S.range==='1y'?13:S.range==='3y'?37:ms.length;return ms.slice(-n)}
+
+/* ───── 차트 카드: 안에는 제목·그림·자료만, 범례(lg)와 설명은 카드 밖 아래 ─────
+   unit 의 첫 ' · ' 뒤는 긴 설명이라 카드 밖으로 보냄(카드만 캡쳐해도 깔끔하게) */
+function ccard(title,unit,body,src,lg,head){
+  const tbl=body.startsWith('<table'),i=tbl?-1:(unit||'').indexOf(' · '),u=i<0?unit||'':unit.slice(0,i),note=i<0?'':unit.slice(i+3);
+  return `<section class="panel cpanel"><div class="ccard"><div class="panel-head"><h2>${title}</h2>${u?`<span class="unit">${u}</span>`:''}</div>${head||''}${body}${src?`<div class="csrc">${/^자료|^<a|출처/.test(src)?'':'자료: '}${src}</div>`:''}</div>${lg?`<div class="legend out">${lg}</div>`:''}${note?`<div class="cnote">${note}</div>`:''}</section>`}
+const chW=c=>c>'\u2e80'?.88:/[0-9]/.test(c)?.62:/[.,:·'|ijl ]/.test(c)?.32:/[()\/frt-]/.test(c)?.4:/[A-ZmwMW%]/.test(c)?.87:.61;   // 42dot Sans 굵은 글씨 실측 폭
+const txW=(t,fs)=>[...String(t)].reduce((a,c)=>a+chW(c),0)*fs;
+function cutW(t,fs,max){t=String(t);if(txW(t,fs)<=max)return t;while(t.length>2&&txW(t+'…',fs)>max)t=t.slice(0,-1);return t.trim()+'…'}
+/* 선·막대 끝 이름: 끝 높이에 두고, 붙으면 위아래로 벌림. E=[{t,c,y,a(누르면 끄는 표시)}] */
+function endNames(E,x,fs,y0,y1){if(!E.length)return '';
+  fs=Math.min(fs,(y1-y0)/E.length/1.08);const h=fs*1.16;E=E.slice().sort((p,q)=>p.y-q.y);
+  const lo=y0+h/2,hi=y1-h/2;E.forEach(e=>e.p=Math.max(lo,Math.min(hi,e.y)));
+  for(let r=0;r<400;r++){let mv=0;for(let i=1;i<E.length;i++){const d=h-(E[i].p-E[i-1].p);if(d>.05){E[i-1].p-=d/2;E[i].p+=d/2;mv=1}}
+    E.forEach((e,i)=>{const a=lo+i*h,b=hi-(E.length-1-i)*h,c=Math.max(a,Math.min(b,e.p));e.p=c});if(!mv)break}
+  return E.map(e=>`<text x="${x.toFixed(1)}" y="${(e.p+fs*.36).toFixed(1)}" fill="${e.c}" font-size="${fs.toFixed(1)}" font-weight="800" class="enm"${e.a||''}>${esc(e.t)}</text>`).join('')}
 
 /* ───── 차트 (손코딩 SVG) ─────
    series: [{name,color,pts:{'2024-01':값|null}}]  o:{title,desc,source,foot,months,cur} */
@@ -374,8 +408,7 @@ function chart(id,o){
   months=zoomCut(id,months);
   REG[id]={months,series,o};
   const chip=s=>{const none=s.part&&!Object.values(s.pts).some(v=>v!=null);return `<button class="lg ${hid.has(s.name)?'off':''} ${none?'pend':''}" data-chart="${id}" data-s="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${none?' · 수집 중':''}</button>`};
-  const lg=parts.length?`<div class="legend"><span class="lg-cap">합계 포함 ${inc.length}/${parts.length}</span>${parts.map(chip).join('')}</div>`
-    :o.series.length>1?`<div class="legend">${o.series.map(chip).join('')}</div>`:'';
+  const lg=parts.length?`<span class="lg-cap">합계 포함 ${inc.length}/${parts.length}</span>${parts.map(chip).join('')}`:o.series.length>1?o.series.map(chip).join(''):'';
   const empty=!series.some(s=>months.some(m=>s.pts[m]!=null));
   // 머리말 숫자: 대표 선(합계 또는 하나뿐인 선)의 최근 완료 기간 값과 1년 전 대비
   const main=series.find(s=>s.isTotal||s.bold)||(series.length===1?series[0]:null);
@@ -384,57 +417,80 @@ function chart(id,o){
     if(lm){const v=main.pts[lm],back=o.daily?52:12,pm=done[done.length-1-back],pv=pm!=null&&!(main.dim||{})[pm]?main.pts[pm]:null,ch=pv>0?(v-pv)/pv*100:null;
       const cv=o.cur&&!o.daily?main.pts[o.cur]:null,dd=(S.data||{}).days_elapsed;   // 이번 달: 오늘까지 실제 값
       head=`<div class="chd"><span class="chd-v">${fmtS(v)}</span><span class="chd-m">${isWeekly(months)?wkRange(lm):lm}</span>${ch==null?'':`<span class="chd-c ${ch>=0?'up':'down'}">${ch>=0?'▲':'▼'} ${Math.abs(ch).toFixed(Math.abs(ch)<10?1:0)}% <small>YoY</small></span>`}${cv!=null?`<span class="chd-v" style="margin-left:28px;font-size:.62em;opacity:.9">${fmtS(cv)}</span><span class="chd-m">${uptoL()}</span>`:''}</div>`}}
-  return `<section class="panel chart-panel"${pl?` style="--acc:${pl.c}"`:''}><div class="panel-head"><h2>${pl?pl.i:''}${esc(o.title)}</h2><span class="unit">${o.desc||''}</span></div>${head}${lg}
-   ${empty?'<div class="box dim">수집 중</div>':`<div class="chart-box pcwrap">${lineSvg(id,months,series,o)}<div class="tip"></div></div>`}
-</section>`;
+  const u=(o.desc||'').replace(/^(개|회)\/(일|주|월)/,'(단위: $&)');
+  return ccard((pl?pl.i:'')+esc(o.title),u,empty?`<div class="box dim">${o.series.some(s=>!s.part)&&!series.length?'모두 꺼져 있어요':'수집 중'}</div>`:`<div class="chart-box pcwrap">${lineSvg(id,months,series,o)}<div class="tip"></div></div>`,esc(o.source||''),lg,head);
 }
 function maxOf(series,months,o){let mx=0;const F=o&&o.cur&&!o.index&&!o.daily?curF():null;series.forEach(s=>months.forEach(m=>{let v=s.pts[m];if(v!=null&&F&&m===o.cur)v*=F;if(v!=null&&v>mx)mx=v}));return mx}
-const SZ=()=>innerWidth<640?{W:420,H:250,L:40,R:46,T:14,B:26,f:11}:{W:1100,H:400,L:56,R:70,T:18,B:34,f:13};
+const SZ=()=>oMobile()?{W:420,H:360,L:44,R:22,T:30,B:36,f:13}:{W:1100,H:500,L:64,R:30,T:40,B:46,f:16};
+const DLAB=(m,daily)=>m.length===7?`${m.slice(2,4)}.${m.slice(5)}`:`${+m.slice(5,7)}/${+m.slice(8)}`;
 function lineSvg(id,months,series,o){
-  const Z=SZ(),{W,H,L,R,T,B,f}=Z,pw=W-L-R,ph=H-T-B,n=months.length;
-  const X=i=>L+(n>1?i/(n-1):.5)*pw,[ym,step]=nice(maxOf(series,months,o)),Yv=v=>T+ph-v/ym*ph;
-  const ci=months.indexOf(o.cur);
-  let g=`<defs>${series.map((s,k)=>`<linearGradient id="gr-${id}-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".22"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`).join('')}</defs>`;
-  for(let v=0;v<=ym+1e-9;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#ffffff" stroke-opacity="${v?.06:.18}"/><text x="${L-8}" y="${Yv(v)+f*.35}" text-anchor="end" fill="#7d8996" font-size="${f}">${fmtS(v)}</text>`;
-  // x축: 해가 바뀌는 곳에 연도, 짧은 기간이면 분기/월
-  const yrs=new Set(months.map(m=>m.slice(0,4))).size;
-  months.forEach((m,i)=>{const mm=m.slice(5,7),first=i===0||m.slice(0,4)!==months[i-1].slice(0,4);let t='';
-    if(o.daily){if(first)t=m.slice(0,4);else if(yrs<=2&&m.slice(5,7)!==months[i-1].slice(5,7)&&['04','07','10'].includes(mm))t=+mm+'월'}
-    else if(yrs>2){if(first)t=m.slice(0,4)}else if(first)t=m.slice(0,4);else if(['04','07','10'].includes(mm))t=+mm+'월';
-    if(t)g+=`<text x="${X(i)}" y="${H-B+f+8}" text-anchor="middle" fill="${first?'#c5cdd6':'#7d8996'}" font-size="${f}">${t}</text>`+(first&&i?`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${T+ph}" stroke="#fff" stroke-opacity=".06"/>`:'')});
-  const ends=[],boxes=[],cw=f*.62;
-  series.forEach((s,k)=>{let d='',pen=false,first=null,last=null;const segs=[];
-    const dm=s.dim||{};let dd='',dpen=false,prevI=null;
-    months.forEach((m,i)=>{const v=s.pts[m];if(v==null||i===ci){dpen=false;return}const p=X(i).toFixed(1)+' '+Yv(v).toFixed(1);dd+=(dpen?'L':'M')+p;dpen=true});
+  const mob=oMobile(),Z=SZ(),{W,L,T,B,f}=Z,n=months.length,k=series.length,ci=months.indexOf(o.cur);
+  let fv=mob?14:18;const fl=mob?17:22,fn=mob?14.5:20,CB='#161d25';   // 숫자 · 최신 숫자 · 선 끝 이름
+  const H=mob?(k>5?500:k>2?430:360):(k>7?760:k>4?680:k>1?580:500);
+  const lastOf=s=>{for(let i=n-1;i>=0;i--)if(i!==ci&&s.pts[months[i]]!=null&&!(s.dim||{})[months[i]])return i;return -1};
+  series.forEach(s=>s._l=lastOf(s));
+  const wA=Math.max(0,...series.map(s=>Math.max(0,...months.filter(m=>s.pts[m]!=null).map(m=>txW(fmtS(s.pts[m]),fv)))))+5,per0=(W-L-Z.R-(k>1?150:0))/Math.max(1,n-1),tight=k===1&&per0<wA*.72&&per0>=wA*.42,all=tight||per0>=wA*.72,side=k>2&&!all;   // side: 점이 촘촘한 여러 선은 최신 숫자를 끝 이름 옆에 붙임
+  if(tight)fv=mob?12.5:15.5;
+  const nm=k>1?series.map(s=>cutW(s.name,fn,mob?88:200)+(side&&s._l>=0?' '+fmtS(s.pts[months[s._l]]):'')):[],NW=nm.length?Math.max(...nm.map(t=>txW(t,fn))):0;
+  const LW=side?(mob?8:12):Math.max(0,...series.map(s=>s._l<0?0:txW(fmtS(s.pts[months[s._l]]),fl)))/2+4;   // 최신 숫자가 삐져나올 자리
+  const R=k>1?LW+NW+(mob?6:12):Math.max(Z.R,LW+4),pw=W-L-R,ph=H-T-B;
+  const X=i=>L+(n>1?i/(n-1):.5)*pw,[ym,step]=nice(maxOf(series,months,o)),Yv=v=>T+ph-v/ym*ph,per=pw/Math.max(1,n-1);
+  Object.assign(REG[id],{g:{W,H,L,R,T,B,ym}});
+  let g=k===1?`<defs><linearGradient id="gr-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${series[0].color}" stop-opacity=".22"/><stop offset="1" stop-color="${series[0].color}" stop-opacity="0"/></linearGradient></defs>`:'';
+  for(let v=0;v<=ym+1e-9;v+=step)g+=`<line x1="${L}" x2="${L+pw}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#fff" stroke-opacity="${v?.08:.22}"/><text x="${L-9}" y="${Yv(v)+f*.36}" text-anchor="end" fill="#fff" font-size="${f}" font-weight="700">${fmtS(v)}</text>`;
+  // x축: 칸이 넉넉하면 점마다 날짜, 아니면 해가 바뀌는 곳 연도 + 사이 달
+  const yrs=new Set(months.map(m=>m.slice(0,4))).size,dl=months.map(m=>DLAB(m)),dw=Math.max(...dl.map(t=>txW(t,f)))+8,ty=H-B+f+12;
+  const TX=(x,t,b)=>`<text x="${x.toFixed(1)}" y="${ty}" text-anchor="middle" fill="${b?'#fff':'#c5cdd6'}" font-size="${f}" font-weight="700">${t}</text>`;
+  let px=-1e9;months.forEach((m,i)=>{const first=i>0&&m.slice(0,4)!==months[i-1].slice(0,4);
+    if(first)g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${T+ph}" stroke="#fff" stroke-opacity=".07"/>`;
+    if(per>=dw){g+=TX(X(i),dl[i],1);return}
+    const yl=i===0||first,nq=!yl&&yrs<=3&&(i===0||m.slice(5,7)!==months[i-1].slice(5,7))&&(yrs<2||['04','07','10'].includes(m.slice(5,7)));
+    const t=yl?m.slice(2,4)+'년':nq?+m.slice(5,7)+'월':'';if(!t)return;const w=txW(t,f)/2+(mob?2:5);
+    if(X(i)-w<px){if(!yl)return;}   // 해 표시가 우선: 첫 칸 연도와 붙으면 뒤의 것을 건너뜀
+    if(X(i)-w<px)return;px=X(i)+w;g+=TX(X(i),t,yl)});
+  const boxes=[],mid=[],pts=series.map(s=>months.map((m,i)=>s.pts[m]==null?null:Yv(s.pts[m])));
+  const lineY=(j,x)=>{const q=(x-L)/per,a=Math.floor(q),b=a+1,P=pts[j];if(a<0||a>=n)return null;if(b>=n)return P[a];return P[a]==null||P[b]==null?null:P[a]+(P[b]-P[a])*(q-a)};
+  const dots=per>=(mob?5:7);
+  series.forEach((s,j)=>{let d='',pen=false;const segs=[],dm=s.dim||{};let dd='',dpen=false;
+    months.forEach((m,i)=>{const v=s.pts[m];if(v==null||i===ci){dpen=false;return}dd+=(dpen?'L':'M')+X(i).toFixed(1)+' '+Yv(v).toFixed(1);dpen=true});
     months.forEach((m,i)=>{const v=s.pts[m];if(v==null||i===ci||dm[m]){pen=false;return}const p=X(i).toFixed(1)+' '+Yv(v).toFixed(1);d+=(pen?'L':'M')+p;
-      if(pen){const g2=segs[segs.length-1];g2.d+='L'+p;g2.b=i}else segs.push({d:'M'+p,a:i,b:i});pen=true;if(first==null)first=i;last=i});
-    if(Object.keys(dm).length&&dd)g+=`<path d="${dd}" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-dasharray="4 4" stroke-opacity=".55"/>`;   // 덜 받은 달 포함 전체는 점선
-    if(!d&&!dd)return;
-    if(series.length===1)segs.forEach(sg=>{g+=`<path d="${sg.d}L${X(sg.b).toFixed(1)} ${T+ph}L${X(sg.a).toFixed(1)} ${T+ph}Z" fill="url(#gr-${id}-${k})"/>`});   // 빈 구간은 채우지 않음
-    g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.bold||s.isTotal||series.length===1?2.4:1.8}" stroke-linejoin="round" stroke-linecap="round"/>`;
-    if(ci>=0&&s.pts[o.cur]!=null){const v=s.pts[o.cur],pv=ci>0?s.pts[months[ci-1]]:null,F=o.index||o.daily?null:curF(),pj=F?v*F:null;   // 진행 중인 달: 오늘까지 값(빈 점) + 월말 추정(점선 끝 마름모)
-      if(pv!=null)g+=`<line x1="${X(ci-1)}" y1="${Yv(pv)}" x2="${X(ci)}" y2="${Yv(pj??v)}" stroke="${s.color}" stroke-width="1.8" stroke-dasharray="4 4" stroke-opacity=".8"/>`;
-      g+=`<circle cx="${X(ci)}" cy="${Yv(v)}" r="3.4" fill="#11171d" stroke="${s.color}" stroke-width="1.6"/>`;
-      if(pj!=null){const y=Yv(pj),x=X(ci);g+=`<line x1="${x}" x2="${x}" y1="${Yv(v)}" y2="${y}" stroke="${s.color}" stroke-opacity=".35" stroke-dasharray="2 3"/><path d="M${x} ${y-5}L${x+5} ${y}L${x} ${y+5}L${x-5} ${y}Z" fill="${s.color}" fill-opacity=".85"/>`}
-      if(series.length===1||s.isTotal||s.bold){const t=pj!=null?'추정 '+fmtS(pj):(o.upto||uptoL())+' '+fmtS(v),w=t.length*cw+4,x=Math.min(X(ci),W-R+30),y=Yv(pj??v)-10;boxes.push([x-w/2,y-f,w,f+2]);   // 겹침 피하기 대상에 넣음
-        g+=`<text x="${x}" y="${y}" text-anchor="middle" fill="${s.color}" font-size="${f-1}" font-weight="700" paint-order="stroke" stroke="#11171d" stroke-width="3">${t}</text>`}}
-    months.forEach((m,i)=>{const v=s.pts[m];if(v==null||i===ci)return;g+=dm[m]?`<circle cx="${X(i)}" cy="${Yv(v)}" r="${n>60?1.8:2.6}" fill="#11171d" stroke="${s.color}" stroke-width="1.2"/>`:`<circle cx="${X(i)}" cy="${Yv(v)}" r="${i===last?4:n>60?1.8:2.6}" fill="${s.color}" stroke="#11171d" stroke-width="1"/>`});
-    if(last!=null)ends.push(last)});
-  // 점마다 값: 최근 12개 + 연말 + 마지막 점. 겹치면 위→아래→더 위 순으로 피하고 자리가 없으면 생략
+      if(pen){const q=segs[segs.length-1];q.d+='L'+p;q.b=i}else segs.push({d:'M'+p,a:i,b:i});pen=true});
+    if(Object.keys(dm).length&&dd)g+=`<path d="${dd}" fill="none" stroke="${s.color}" stroke-width="2" stroke-dasharray="5 5" stroke-opacity=".6"/>`;   // 덜 받은 달 포함 전체는 점선
+    if(k===1)segs.forEach(q=>{g+=`<path d="${q.d}L${X(q.b).toFixed(1)} ${T+ph}L${X(q.a).toFixed(1)} ${T+ph}Z" fill="url(#gr-${id})"/>`});   // 빈 구간은 채우지 않음
+    if(d)g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${dots?(mob?3:4):k===1?(mob?2.2:2.8):(mob?1.8:2.4)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(ci>=0&&s.pts[o.cur]!=null){const v=s.pts[o.cur],pv=ci>0?s.pts[months[ci-1]]:null;   // 진행 중인 달: 오늘까지 값(점선 + 빈 점)
+      if(pv!=null)g+=`<line x1="${X(ci-1)}" y1="${Yv(pv)}" x2="${X(ci)}" y2="${Yv(v)}" stroke="${s.color}" stroke-width="${mob?2:2.6}" stroke-dasharray="5 5"/>`;
+      g+=`<circle cx="${X(ci)}" cy="${Yv(v)}" r="${mob?4:5}" fill="${CB}" stroke="${s.color}" stroke-width="2.4"/>`}
+    if(dots)months.forEach((m,i)=>{const v=s.pts[m];if(v==null||i===ci)return;g+=dm[m]?`<circle cx="${X(i)}" cy="${Yv(v)}" r="${mob?3:4}" fill="${CB}" stroke="${s.color}" stroke-width="1.6"/>`:`<circle cx="${X(i)}" cy="${Yv(v)}" r="${per>=22?(mob?4:6):mob?2.6:3.6}" fill="${s.color}" stroke="${CB}" stroke-width="${per>=22?2:1}"/>`})});
+  // 숫자: 선 색과 같은 색. 최신값은 꼭 크게, 자리가 되면 점마다, 점이 촘촘하면 일정 칸마다 그 칸의 최고점(끌어서 확대하면 다 나옴)
   const hit=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3];
-  const lastI=Math.max(...ends,-1);
-  [...months.keys()].reverse().forEach(i=>{const m=months[i];if(i===ci||!(i>=n-12||(!o.daily&&m.endsWith('-12'))||i===lastI))return;
-    series.forEach(s=>{const v=s.pts[m];if(v==null)return;const t=fmtS(v),w=t.length*cw+4,x=Math.min(Math.max(X(i),L+w/2),W-R+w/2),y=Yv(v);
-      for(const dy of [-8,f+6,-8-f-2]){const b=[x-w/2,y+dy-f,w,f+2];if(b[1]<0||b[1]+f>T+ph+4||boxes.some(o2=>hit(b,o2)))continue;boxes.push(b);
-        g+=`<text x="${x}" y="${y+dy}" text-anchor="middle" fill="${s.color}" font-size="${f-1}" font-weight="${i===lastI?800:500}" paint-order="stroke" stroke="#11171d" stroke-width="3">${t}</text>`;break}})});
- g+=`<line class="guide" y1="${T}" y2="${T+ph}" stroke="#fff" stroke-opacity=".3" style="display:none"/><g class="hov"></g>`+zoomStrip(id,months,'pt',L,pw,T+ph,H,T,T+ph);
+  const put=(j,i,fs,force,txt,anch)=>{const s=series[j],v=s.pts[months[i]],t=txt||fmtS(v),w=txW(t,fs)+4,y0=pts[j][i],x=anch==='end'?Math.min(X(i)+w*.25,W-3-w/2-(k>1?NW+4:0)):Math.max(L+w/2-6,Math.min(X(i),W-w/2-2)),hh=fs*.82;
+    const up=-(fs*.55+(mob?5:7)),dn=fs*.55+(mob?8:10);let best=null;
+    const pv=pts[j][i-1]??y0,nx=pts[j][i+1]??y0,low=y0>(pv+nx)/2+1;   // 골짜기 점은 아래가 먼저
+    for(const [dy,c0] of [[up,low?4:0],[dn,low?0:4],[up-fs*.7,9],[dn+fs*.7,10],[up-fs*1.5,18],[dn+fs*1.5,19],...(force?[[up-fs*2.3,30],[dn+fs*2.3,31]]:[])]){
+      const cy=y0+dy,b=[x-w/2,cy-hh/2-1,w,hh+2];if(b[1]<2||b[1]+b[3]>T+ph+(force?6:2))continue;let c=c0,over=0;
+      boxes.forEach(q=>{if(hit(b,q))over++});if(over){if(!force)continue;c+=100*over}
+      series.forEach((_,q)=>{for(const e of [-.46,-.23,0,.23,.46]){const ly=lineY(q,x+e*w);if(ly!=null&&ly>b[1]&&ly<b[1]+b[3])c+=q===j?3:2.4}});
+      if(!best||c<best.c)best={c,cy,b}}
+    if(!best||(!force&&best.c>(all?26:13)))return false;
+    boxes.push(best.b);mid.push(`<text x="${x.toFixed(1)}" y="${(best.cy+fs*.36).toFixed(1)}" text-anchor="middle" fill="${s.color}" font-size="${fs}" font-weight="800" paint-order="stroke" stroke="${CB}" stroke-width="4" stroke-linejoin="round">${t}</text>`);
+    if(!dots)mid.push(`<circle cx="${X(i).toFixed(1)}" cy="${y0.toFixed(1)}" r="${i===s._l?(mob?4.5:6):mob?2.8:3.6}" fill="${s.color}" stroke="${CB}" stroke-width="1.5"/>`);return true};
+  const ord=series.map((s,j)=>j).filter(j=>series[j]._l>=0).sort((a,b)=>pts[a][series[a]._l]-pts[b][series[b]._l]);
+  ord.forEach(j=>{const i=series[j]._l;if(!side)put(j,i,k>6&&!mob?20:fl,true);else mid.push(`<circle cx="${X(i).toFixed(1)}" cy="${pts[j][i].toFixed(1)}" r="${mob?4.5:6}" fill="${series[j].color}" stroke="${CB}" stroke-width="1.5"/>`)});
+  series.forEach((s,j)=>{if(ci>=0&&s.pts[o.cur]!=null&&(k===1||s.isTotal||s.bold))put(j,ci,fv,false)});   // 며칠까지인지는 제목 아래 숫자와 말풍선에 있음
+  const st=all?1:Math.max(1,Math.ceil(wA*(k>1?1.25:1.1)/per));
+  for(let e=n-1;e>=0;e-=st)ord.forEach(j=>{let bi=-1;for(let i=e;i>e-st&&i>=0;i--){const v=series[j].pts[months[i]];if(v==null||i===ci||i===series[j]._l||(series[j].dim||{})[months[i]])continue;if(bi<0||v>series[j].pts[months[bi]])bi=i}
+    if(bi>=0)put(j,bi,fv,tight)});
+  g+=mid.join('');
+  if(k>1)g+=endNames(series.map((s,j)=>({t:nm[j],c:s.color,y:ci>=0&&s.pts[o.cur]!=null?pts[j][ci]:s._l<0?T+ph:pts[j][s._l],a:` data-chart="${id}" data-s="${esc(s.name)}"`,l:s._l})).filter(e=>e.l>=0),W-NW-2,fn,T-14,T+ph+10);
+  g+=`<line class="guide" y1="${T}" y2="${T+ph}" stroke="#fff" stroke-opacity=".3" style="display:none"/><g class="hov"></g>`+zoomStrip(id,months,'pt',L,pw,T+ph+4,H,T,T+ph);
   return `<svg viewBox="0 0 ${W} ${H}" data-id="${id}" role="img" aria-label="${esc(o.title)}">${g}</svg>`;
 }
 function hover(e){const svg=e.target.closest&&e.target.closest('.pcwrap svg');if(!svg)return;
-  const r=REG[svg.dataset.id];if(!r)return;const Z=SZ(),{W,L,R,T,H,B}=Z,pw=W-L-R,ph=H-T-B,b=svg.getBoundingClientRect(),n=r.months.length;
+  const r=REG[svg.dataset.id];if(!r||!r.g)return;const {W,L,R,T,H,B,ym}=r.g,pw=W-L-R,ph=H-T-B,b=svg.getBoundingClientRect(),n=r.months.length;
   const cx=(e.touches?e.touches[0].clientX:e.clientX);
   const i=Math.max(0,Math.min(n-1,Math.round(((cx-b.left)/b.width*W-L)/pw*(n-1)))),x=L+(n>1?i/(n-1):.5)*pw,m=r.months[i];
-  const [ym]=nice(maxOf(r.series,r.months,r.o)),Yv=v=>T+ph-v/ym*ph;
+  const Yv=v=>T+ph-v/ym*ph;
   const gl=svg.querySelector('.guide');gl.setAttribute('x1',x);gl.setAttribute('x2',x);gl.style.display='';
   svg.querySelector('.hov').innerHTML=r.series.filter(s=>s.pts[m]!=null).map(s=>`<circle cx="${x}" cy="${Yv(s.pts[m])}" r="4.5" fill="${s.color}" stroke="#fff" stroke-width="1.5"/>`).join('');
   const tip=svg.parentNode.querySelector('.tip');
@@ -634,20 +690,22 @@ function redditTotal(d){
 const IPC={'트랜스포머':'#3b7ddd','마블':'#e5484d','Wheels':'#f5c542','스타워즈':'#30a46c','DC':'#f76b15','에반게리온':'#8e4ec6','울트라맨':'#5ec4e6','하츠네 미쿠':'#e93d82','그 외 IP':'#c8a96a'};
 function ipStack(id,ms,data,pct,cur){
   ms=zoomCut(id,ms);
-  const hid=S.hidden[id]||(S.hidden[id]=new Set()),ips=Object.keys(IPC).filter(k=>!hid.has(k)),W=1000,H=300,L=46,R=10,T=10,B=34,bw=(W-L-R)/ms.length;
+  const mob=oMobile(),hid=S.hidden[id]||(S.hidden[id]=new Set()),ips=Object.keys(IPC).filter(k=>!hid.has(k)),fn=mob?13.5:19,f=mob?13:16,NW=ips.length?Math.max(...ips.map(k=>txW(k,fn))):0,W=mob?420:1100,H=mob?400:560,L=mob?46:66,R=NW+(mob?10:18),T=mob?16:20,B=mob?56:84,bw=(W-L-R)/ms.length;
   const tot=m=>ips.reduce((a,k)=>a+((data[m]||{})[k]||0),0);
   const [ymax,step]=pct?[100,25]:nice(Math.max(1,...ms.map(tot)));
   IPREG[id]={ms,data,pct,ips,cur,W,L,R,T,H,B,ymax};
-  let s='';for(let v=0;v<=ymax+1e-9;v+=step){const y=T+(H-T-B)*(1-v/ymax);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#26303a"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="#8b949e">${pct?v+'%':tick(v)}</text>`}
-  const every=Math.max(1,Math.ceil(ms.length/14));
-  ms.forEach((m,i)=>{const t=tot(m);let acc=0;const x=L+i*bw+bw*.12,w=bw*.76;
+  let s='';for(let v=0;v<=ymax+1e-9;v+=step){const y=T+(H-T-B)*(1-v/ymax);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".1"/><text x="${L-7}" y="${y+f*.36}" text-anchor="end" font-size="${f}" font-weight="700" fill="#fff">${pct?v:tick(v)}</text>`}
+  const lf=Math.min(f,Math.max(mob?10.5:12,bw*.7)),every=Math.max(1,Math.ceil((lf*1.15)/bw)),E=[],ei=ms.length>1&&ms[ms.length-1]===cur&&tot(cur)<8?ms.length-2:ms.length-1;
+  ms.forEach((m,i)=>{const t=tot(m);let acc=0;const x=L+i*bw+bw*.09,w=bw*.82,cx=x+w/2;
+    if(i&&m.slice(0,4)!==ms[i-1].slice(0,4))s+=`<line x1="${L+i*bw}" x2="${L+i*bw}" y1="${T}" y2="${H-B+(mob?50:76)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
     ips.forEach(k=>{const v=(data[m]||{})[k]||0;if(!v||!t)return;const val=pct?v/t*100:v;acc+=val;
-      const y1=T+(H-T-B)*(1-acc/ymax),h=(H-T-B)*(val/ymax);
-      s+=`<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(h,.5)}" fill="${IPC[k]}" opacity="${m===cur?.55:1}"/>`});
-    if(i%every===0||i===ms.length-1)s+=`<text x="${L+i*bw+bw/2}" y="${H-B+16}" text-anchor="middle" font-size="10" fill="#8b949e">${m.slice(2).replace('-','.')}</text>`});
-  s+=`<rect class="iphl" x="0" y="${T}" width="${bw}" height="${H-T-B}" fill="#fff" opacity=".08" style="display:none"/>`+zoomStrip(id,ms,'slot',L,W-L-R,H-B,H,T,H-B);
-  const lg=`<div class="legend">${Object.entries(IPC).map(([k,c])=>`<button class="lg ${hid.has(k)?'off':''}" data-chart="${id}" data-s="${esc(k)}"><i style="background:${c}"></i>${esc(k)}</button>`).join('')}</div>`;
-  return lg+`<div class="chart-box ipwrap" style="position:relative"><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" data-ip="${id}">${s}</svg><div class="tip"></div></div>`}
+      const y1=T+(H-T-B)*(1-acc/ymax),h=(H-T-B)*(val/ymax),tx=String(Math.round(val)),q=Math.min(mob?13:17,(w-1)/txW(tx,1),h*.9);
+      s+=`<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(h,.5).toFixed(1)}" fill="${IPC[k]}" opacity="${m===cur?.55:1}"/>`;if(q>=9)s+=`<text x="${cx.toFixed(1)}" y="${(y1+h/2+q*.36).toFixed(1)}" text-anchor="middle" font-size="${q.toFixed(1)}" font-weight="800" fill="#0f1419">${tx}</text>`;
+      if(i===ei)E.push({t:k,c:IPC[k],y:y1+h/2,a:` data-chart="${id}" data-s="${esc(k)}"`})});
+    if((ms.length-1-i)%every===0){const lx=cx+lf*.36,ly=H-B+9;s+=`<text x="${lx.toFixed(1)}" y="${ly}" transform="rotate(-90 ${lx.toFixed(1)} ${ly})" text-anchor="end" font-size="${lf.toFixed(1)}" font-weight="700" fill="#fff">${m.slice(2,4)}년 ${+m.slice(5)}월</text>`}});
+  s+=endNames(E,W-NW-3,fn,T-6,H-B+10)+`<rect class="iphl" x="0" y="${T}" width="${bw}" height="${H-T-B}" fill="#fff" opacity=".08" style="display:none"/>`+zoomStrip(id,ms,'slot',L,W-L-R,H-B+2,H,T,H-B);
+  return [`<div class="chart-box ipwrap" style="position:relative"><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" data-ip="${id}">${s}</svg><div class="tip"></div></div>`,
+    Object.entries(IPC).map(([k,c])=>`<button class="lg ${hid.has(k)?'off':''}" data-chart="${id}" data-s="${esc(k)}"><i style="background:${c}"></i>${esc(k)}</button>`).join('')]}
 const IPREG={};
 function ipHover(e){const svg=e.target.closest&&e.target.closest('.ipwrap svg');if(!svg)return;const r=IPREG[svg.dataset.ip];if(!r)return;
   const b=svg.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX),bw=(r.W-r.L-r.R)/r.ms.length;
@@ -665,10 +723,10 @@ function ipCharts(d){
     const ms=visMonths(all),cur=d.cur_month;if(!ms.length)return '';
     const last=ms.filter(m=>m!==cur).pop(),lt=last?data[last]:{},tagged=Object.keys(IPC).reduce((a,k)=>a+(lt[k]||0),0);
     const top=last&&tagged?Object.keys(IPC).filter(k=>lt[k]).sort((a,b)=>lt[b]-lt[a]).slice(0,3).map(k=>`${k} ${(lt[k]/tagged*100).toFixed(0)}%`).join(' · '):'';
-    const note=`<p class="desc small dim">글 제목·본문에 나온 작품(캐릭터 이름 포함)으로 분류 · 한 글에 여러 IP면 각각 셈 · IP가 안 나온 글(${last&&lt._total?((lt._none||0)/lt._total*100).toFixed(0):'–'}%)은 뺌 · 범례에서 뺀 IP는 비중 계산에서도 빠짐 · 흐린 막대 = 진행 중인 달</p>`;
-    const panel=(t,sub2,body)=>`<section class="panel"><div class="panel-head"><h2>${t}</h2><span class="count">${sub2}</span></div>${body}${note}</section>`;
-    return panel(`r/${esc(sub)} · IP별 비중 (월별, 100%)`,last?`${last}: ${top}`:'수집 중',ipStack('ipp-'+sub,ms,data,true,cur))
-      +panel(`r/${esc(sub)} · IP별 글 수 (월별)`,last?`${last}: IP 집계 ${tagged.toLocaleString()}건 / 전체 글 ${(lt._total||0).toLocaleString()}개`:'수집 중',ipStack('ipn-'+sub,ms,data,false,cur))}).join('')}
+    const note=`글 제목·본문에 나온 작품(캐릭터 이름 포함)으로 분류 · 한 글에 여러 IP면 각각 셈 · IP가 안 나온 글(${last&&lt._total?((lt._none||0)/lt._total*100).toFixed(0):'–'}%)은 뺌 · 범례에서 뺀 IP는 비중 계산에서도 빠짐 · 흐린 막대 = 진행 중인 달`;
+    const panel=(t,u,sub2,[body,lg])=>ccard(ICO.reddit+t,`${u} · ${sub2}<br>${note}`,body,'arctic-shift (레딧 아카이브)',lg);
+    return panel(`r/${esc(sub)} · IP별 비중`,'(월별, 단위: %)',last?`${last}: ${top}`:'수집 중',ipStack('ipp-'+sub,ms,data,true,cur))
+      +panel(`r/${esc(sub)} · IP별 글 수`,'(월별, 단위: 개)',last?`${last}: IP 집계 ${tagged.toLocaleString()}건 / 전체 글 ${(lt._total||0).toLocaleString()}개`:'수집 중',ipStack('ipn-'+sub,ms,data,false,cur))}).join('')}
 function viewReddit(d){   // 전용 커뮤니티가 있으면 '합산' 하나로(범례에서 전용·언급을 골라 볼 수 있음), 없으면 언급 합계만
   const own=Object.keys(d.own).length,ment=Object.keys(d.mentions||{}).length;
   return (d.global&&d.global.enabled?viewGlobal(d):'')+(own&&ment?redditTotal(d):own?viewOwn(d):mentionCharts(d))+ipCharts(d)+(grpOf(d.keyword)[0]?multiChart(d,grpOf(d.keyword)[0],'fam-rm',`레딧 · 관련 글 수 · ${d.keyword} ${grpOf(d.keyword)[1]}`,'rm'):'')}
@@ -798,22 +856,15 @@ function jointChart(d){
 function hasGrp(d){return !!(grpOf(d.keyword)[0]||PEERS[d.keyword])}
 function gscaleBar(d){if(!hasGrp(d))return '';const c=S.gscale||'shape';return `<div class="filters" style="margin:18px 0 -6px"><div class="toggle-group">${[['shape','흐름 비교'],['size','크기 비교']].map(([k,n])=>`<button class="toggle gscale ${c===k?'on':''}" data-r="${k}">${n}</button>`).join('')}</div></div>`}
 function viewGoogle(d){return gscaleBar(d)+(hasGrp(d)&&S.gscale==='size'?jointChart(d):(peerChart(d)||famChart(d,'gw','fam-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`)||trendChart(d,'web')))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
+const APAL=['#5B9BD5','#ED7D31','#70C1B3','#C792EA','#E06C75','#9CCC65','#FFCB05','#4DD0E1','#F48FB1','#B0BEC5','#D7A86E','#8FA8FF'];
 function amzTerms(d){   // 검색어별 쌓은 막대(최근 18개월) + 표
   const t=d.amz_terms||{},allN=Object.keys(t);if(!allN.length)return '';
-  const hid=S.amzHide||(S.amzHide=new Set()),names=allN.filter(k=>!hid.has(k)),cIdx=Object.fromEntries(allN.map((k,j)=>[k,j]));
-  let all=zoomCut('amz-terms',[...new Set(allN.flatMap(n=>Object.keys(t[n])))].sort());
-  const Z=SZ(),{W,H,L,R,T,B,f}=Z,pw=W-L-R,ph=H-T-B,n=all.length,bw=pw/n*0.7;
-  const tot=all.map(m=>names.reduce((a,k)=>a+(t[k][m]||0),0)),[ym,step]=nice(Math.max(...tot,1)),Yv=v=>T+ph-v/ym*ph;
-  const col=i=>PAL[i%PAL.length];let g='';
-  for(let v=0;v<=ym+1e-9;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#fff" stroke-opacity="${v?.06:.18}"/><text x="${L-8}" y="${Yv(v)+f*.35}" text-anchor="end" fill="#7d8996" font-size="${f}">${fmtS(v)}</text>`;
-  all.forEach((m,i)=>{const x=L+pw*(i+.5)/n-bw/2;let acc=0;
-    names.forEach(k=>{const j=cIdx[k],v=t[k][m]||0;if(!v)return;g+=`<rect x="${x}" y="${Yv(acc+v)}" width="${bw}" height="${Yv(acc)-Yv(acc+v)}" fill="${col(j)}"><title>${esc(k)}: ${fmt(Math.round(v))}</title></rect>`;acc+=v});
-    g+=`${n<=24||i===n-1||i%Math.ceil(n/12)===0?`<text x="${x+bw/2}" y="${Yv(acc)-5}" text-anchor="middle" fill="#c5cdd6" font-size="${f-2}">${fmtS(acc)}</text>`:''}`;
-    const st=Math.max(1,Math.ceil(n/16));if(i%st===0||(i===n-1&&i%st>=st/2))g+=`<text x="${x+bw/2}" y="${H-B+f+8}" text-anchor="middle" fill="#7d8996" font-size="${f-1}">${m.slice(2).replace('-','.')}</text>`});
+  const hid=S.amzHide||(S.amzHide=new Set()),cIdx=Object.fromEntries(allN.map((k,j)=>[k,j]));
+  const full=[...new Set(allN.flatMap(n=>Object.keys(t[n])))].sort(),all=zoomCut('o-amzt',full),n=all.length,col=i=>APAL[i%APAL.length];
   const lm=all[n-1],py=(+lm.slice(0,4)-1)+lm.slice(4),rows=allN.map(k=>({k,j:cIdx[k],v:t[k][lm]||0,p:t[k][py]})).sort((a,b)=>b.v-a.v);
-  return `<section class="panel chart-panel" style="--acc:#FF9900"><div class="panel-head"><h2>${ICO.amz}아마존 · 검색어별 검색량 (미국)</h2><span class="unit">최근 1년 많이 검색된 ${names.length}개</span></div>
-   <div class="legend">${rows.map(r=>`<button class="lg amzlg ${hid.has(r.k)?'off':''}" data-k="${esc(r.k)}"><i style="background:${col(r.j)}"></i>${esc(r.k)}</button>`).join('')}</div>
-   <div class="chart-box"><svg viewBox="0 0 ${W} ${H}">${g}${zoomStrip('amz-terms',all,'slot',L,pw,H-B,H,T,T+ph)}</svg></div>
+  const body=wstack('amzt',full,rows.map(r=>({n:r.k,c:col(r.j),v:t[r.k]})),{hide:hid,f:fmtS,cls:'amz'});
+  return ccard(ICO.amz+'아마존 · 검색어별 검색량','(미국, 단위: 회/월)',body,'Momentum Commerce',rows.map(r=>`<button class="lg amzlg ${hid.has(r.k)?'off':''}" data-k="${esc(r.k)}"><i style="background:${col(r.j)}"></i>${esc(r.k)}</button>`).join(''))
+   +`<section class="panel cpanel">
    <div class="table-wrap"><table class="data-table"><thead><tr><th>검색어</th><th>${lm}</th><th>1년 전</th><th>증감</th></tr></thead><tbody>${rows.map(r=>`<tr><td><i style="display:inline-block;width:10px;height:10px;background:${col(r.j)};margin-right:6px"></i>${esc(r.k)}</td><td>${fmt(Math.round(r.v))}</td><td>${r.p?fmt(Math.round(r.p)):'-'}</td><td>${r.p?((r.v/r.p-1)*100).toFixed(0)+'%':'신규'}</td></tr>`).join('')}</tbody></table></div></section>`}
 function viewAmz(d){return (famChart(d,'am','fam-am','아마존 · 검색량 (미국, 월별 추정)')||amzChart(d))+amzTerms(d)}
 const amzPts=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='amazon'&&t.geo==='US');return w?Object.fromEntries(Object.entries(w.points).map(([k,v])=>[k.slice(0,7),v[0]])):{}};
@@ -921,8 +972,8 @@ function render(){
     const pl=PLAT[S.tab]||PLAT.reddit,Z=SZ(),{W,H,L,R,T:Tp,B,f}=Z;
     let g='';for(let i=0;i<=4;i++){const y=Tp+(H-Tp-B)*i/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${i===4?.18:.06}"/>`}
     $('#result').innerHTML=`<section class="panel"><div class="filters">${`<div class="toggle-group">${TABS.map(([k,n])=>`<button class="toggle tab ${S.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`}</div></section>
-     <section class="panel chart-panel" style="--acc:${pl.c}"><div class="panel-head"><h2>${pl.i}${T[S.tab]||T.reddit}</h2></div>
-     <div class="chart-box empty-chart"><svg viewBox="0 0 ${W} ${H}">${g}<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#7d8996" font-size="${f+3}">키워드를 선택하세요</text></svg></div></section>`;
+     <section class="panel cpanel"><div class="ccard"><div class="panel-head"><h2>${pl.i}${T[S.tab]||T.reddit}</h2></div>
+     <div class="chart-box empty-chart"><svg viewBox="0 0 ${W} ${H}">${g}<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#7d8996" font-size="${f+6}">키워드를 선택하세요</text></svg></div></div></section>`;
     return}
   if(S.sel.length>1){   // 여러 키워드 선택 → 겹쳐서 비교
     if(S.tab==='year')S.tab='reddit';
@@ -950,55 +1001,9 @@ const onum=v=>v==null?'–':Math.abs(v)>=10?Math.round(v).toLocaleString():(Math
 const opct=v=>(v>0?'+':'')+onum(v)+'%';
 function oNice(max){const [ym,st]=nice(max);return[ym,st]}
 function oMobile(){return innerWidth<640}
-function obars(g,ms,vals,o){
-  ms=zoomCut('o-'+g,ms);
-  const est=o.est||{},n=ms.length,lab=o.lab||om;
-  if(oMobile()){   // 폰: 세로로 긴 가로 막대(달마다 한 줄, 글씨 크게)
-    const W=360,rh=20,T=6,L=o.lab?66:48,R=56,H=T+n*rh+8,pw=W-L-R,mx=Math.max(...ms.map(m=>vals[m]||0));let s='';
-    ms.forEach((m,i)=>{const y=T+i*rh,v=vals[m],w=pw*v/mx,last=i===n-1;
-      if(i&&m.slice(0,4)!==ms[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${y-1}" y2="${y-1}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
-      s+=`<text x="${L-6}" y="${y+rh*.7}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(m)}</text>`
-       +`<rect x="${L}" y="${y+2}" width="${Math.max(w,1)}" height="${rh-4}" class="obar${est[m]?' est':''}${last?' last':''}" data-og="${g}" data-om="${m}"/>`
-       +`<text x="${L+w+4}" y="${y+rh*.7}" fill="#fff" font-size="12.5" font-weight="800">${onum(v)}</text>`
-       +`<rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${m}"/>`});
-    return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
-  const W=1100,H=o.h||460,L=64,R=14,T=34,B=84,pw=W-L-R,ph=H-T-B,[ym,st]=oNice(Math.max(...ms.map(m=>vals[m]||0))),sl=pw/n,bw=sl*.76,vert=sl<44;let s='';
-  for(let v=0;v<=ym+1e-9;v+=st){const y=T+ph-ph*v/ym;s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.06:.18}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#7d8996" font-size="14">${tick(v)}</text>`}
-  ms.forEach((m,i)=>{const v=vals[m],x=L+i*sl+(sl-bw)/2,h=ph*v/ym,y=T+ph-h,cx=x+bw/2,last=i===n-1;
-    if(i===0||m.slice(0,4)!==ms[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-10}" y2="${H-B+70}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
-      s+=`<text x="${L+i*sl+6}" y="${T-14}" fill="#9aa7b4" font-size="14" font-weight="700">${m.slice(0,4)}${est[m]?' (추정)':''}</text>`}
-    s+=`<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" class="obar${est[m]?' est':''}${last?' last':''}" data-og="${g}" data-om="${m}"/>`;
-    if(vert){const fs=sl<26?11.5:13.5,ty=y-6-(i%2?fs+2:0);s+=`<text x="${cx}" y="${ty}" text-anchor="middle" fill="${last?'#FFCB05':'#fff'}" font-size="${fs}" font-weight="800">${onum(v)}</text>`}   // 좁아도 숫자는 가로로(높이 엇갈려 겹침 피함)
-    else s+=`<text x="${cx}" y="${y-8}" text-anchor="middle" fill="#fff" font-size="17" font-weight="800">${onum(v)}</text>`;
-    const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(m)}</text>`
-     +`<rect x="${L+i*sl}" y="${T}" width="${sl}" height="${ph}" class="ohit" data-og="${g}" data-om="${m}"/>`});
-  s+=zoomStrip('o-'+g,ms,'slot',L,pw,H-B+12,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
-function oline(g,ms,vals,o){
-  ms=zoomCut('o-'+g,ms);
-  const mob=oMobile(),n=ms.length,W=mob?360:1100,H=mob?(o.mh||300):(o.h||400),L=mob?40:64,R=mob?20:30,T=mob?28:36,B=mob?40:84,pw=W-L-R,ph=H-T-B;
-  const [lo,hi,step]=o.range,Y=v=>T+ph-ph*(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo),sl=pw/n,X=i=>L+sl*(i+.5);let s='';
-  if(o.ticks)o.ticks.forEach(([v,t])=>{const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".06"/><text x="${L-6}" y="${y+4}" text-anchor="end" fill="#7d8996" font-size="${mob?11:14}">${t}</text>`});
-  else for(let v=lo;v<=hi+1e-9;v+=step){const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v===0?.22:.06}"/><text x="${L-6}" y="${y+4}" text-anchor="end" fill="#7d8996" font-size="${mob?11:14}">${(+v).toLocaleString()}${o.unit||''}</text>`}
-  ms.forEach((m,i)=>{if(i===0||m.slice(0,4)!==ms[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-8}" y2="${H-B+(mob?30:70)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
-    s+=`<text x="${L+i*sl+(mob?3:6)}" y="${T-(mob?12:16)}" fill="#9aa7b4" font-size="${mob?11:14}" font-weight="700">${mob?m.slice(2,4)+'년':m.slice(0,4)}</text>`}});
-  const pts=ms.map((m,i)=>vals[m]==null?null:[X(i),Y(vals[m])]);
-  s+=`<polyline points="${pts.filter(Boolean).map(p=>p.join(',')).join(' ')}" fill="none" stroke="#5B9BD5" stroke-width="${mob?2.2:3}" stroke-linejoin="round"/>`;
-  const lab=o.lab||om,q=m=>/-(03|06|09|12)$/.test(m),pick=o.pick?(m,i,l)=>l||o.pick(i,n,mob):o.all?(mob?(m,i,l)=>l||i%2===0:()=>true):mob?(m,i,l)=>l||/-(06|12)$/.test(m):(m,i,l)=>l||(i>0&&q(m));
-  const nl=o.pick?ms.filter((m,i)=>pick(m,i,i===n-1)).length:n,dot=o.pick&&n>40?.45:1,fs=mob?12:nl>30?13.5:nl>22?15.5:nl<n?17:19,placed=[];
-  ms.forEach((m,i)=>{const v=vals[m],x=X(i);
-    if(!mob){const lx=x+5.5,ly=H-B+10;if(!o.pick||pick(m,i,i===n-1))s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(m)}</text>`}
-    else if(o.lab&&i%(o.pick&&n>20?21:3)===0)s+=`<text x="${x}" y="${H-B+16}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${lab(m)}</text>`;
-    else if(!o.lab&&/-(06|12)$/.test(m))s+=`<text x="${x}" y="${H-B+16}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${+m.slice(5)}월</text>`;
-    s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${m}"/>`;
-    if(v==null)return;
-    const last=i===n-1,y=Y(v),show=pick(m,i,last),clip=v>hi||v<lo,txt=(clip?(v>hi?'▲':'▼'):'')+o.f(v),lw=txt.length*fs*.6,edge=x>W-R-lw/2;
-    // 숫자끼리 겹치면 점 위→아래→한 칸 더 위→한 칸 더 아래 순으로 비켜 놓음(숫자는 빼지 않음)
-    let dy=-(mob?11:14);if(show)for(const c of [-(mob?11:14),fs+8,-(mob?11:14)-fs-2,2*fs+10]){const ty=y+c;if(!placed.some(p=>Math.abs(p.x-x)<(p.w+lw)/2+2&&Math.abs(p.y-ty)<fs)){dy=c;break}}
-    if(show)placed.push({x,y:y+dy,w:lw});
-    s+=`<circle cx="${x}" cy="${y}" r="${((mob?3.5:5)+(show?(mob?1:2):0))*dot}"${dot<1?' style="stroke:none"':''} class="opt${last?' last':''}" data-og="${g}" data-om="${m}"/>`
-     +`<text x="${edge?x+6:x}" y="${y+dy}" text-anchor="${edge?'end':'middle'}" font-size="${fs}" font-weight="800" fill="${last?'#FFCB05':'#fff'}" class="olab${show?'':' hide'}" data-og="${g}" data-om="${m}">${txt}</text>`});
-  s+=zoomStrip('o-'+g,ms,'slot',L,pw,H-B+12,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
-function oPanel(title,unit,body,src){return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${title}</h2><span class="unit">${unit}</span></div>${body}${src?`<p class="desc" style="text-align:right;margin-top:6px">${src}</p>`:''}</section>`}
+function obars(g,ms,vals,o){return sBars(g,ms,vals,false,o)}
+function oline(g,ms,vals,o){const [lo,hi,step]=o.range;return sYoy(g,ms,vals,{lo,hi,step,lab:o.lab,f:o.unit==='%'?null:o.f})}
+function oPanel(title,unit,body,src){let lg='';body=body.replace(/^<!--lg-->([\s\S]*?)<!--\/lg-->/,(_,q)=>{lg=q;return ''});return ccard(title,unit,body,src,lg)}   // 범례는 wlegend 가 앞에 붙여 주고, 여기서 카드 밖으로 뺌
 async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading===id&&!force)return;S.otherLoading=id;
   try{S.otherData[id]=await api('/api/other/'+id)}catch(e){S.otherErr=e.message}S.otherLoading=null;
   if(S.tab==='other'||S.tab==='amz')render()}
@@ -1095,35 +1100,35 @@ function rlines(g,xs,mk,o){   // 순위 여러 선: 로그 눈금, 숫자가 작
   const a=ser.flatMap(z=>xs.map(x=>z.v[x])).filter(v=>v!=null).map(v=>-Math.log10(v));if(!a.length)return fin('<div class="box dim">이 기간에는 순위가 없어요</div>');
   let l=a[0],u=a[0];a.forEach(v=>{if(v<l)l=v;if(v>u)u=v});const pd=Math.max((u-l)*.07,.03),lo=l-pd,hi=u+pd,pos=v=>(-Math.log10(v)-lo)/(hi-lo);
   // 선 끝 이름
-  const nf=mob?(long?13:12):k>4?20:18,nm=z=>z.n===WREF?['미국 쇼핑','사이트 중간']:[mob?z.n.replace('.com',''):z.n],nw=q=>nf*[...q].reduce((p,c)=>p+(c>'가'?.95:c===' '?.3:c==='.'||c==='i'||c==='j'||c==='r'?.38:.65),0),NW=Math.max(...ser.map(z=>Math.max(...nm(z).map(nw))));
+  const nf=mob?14:21,nm=z=>z.n===WREF?['미국 쇼핑','사이트 중간']:[mob?z.n.replace('.com',''):z.n],nw=q=>nf*[...q].reduce((p,c)=>p+(c>'가'?.95:c===' '?.3:c==='.'||c==='i'||c==='j'||c==='r'?.38:.65),0),NW=Math.max(...ser.map(z=>Math.max(...nm(z).map(nw))));
   const W=mob?360:1100,rh=ver?(k>4?60:k>2?38:30):0,Lm=ver?46:mob?64:92,Rm=ver?10:NW+(mob?10:20),T=ver?30:mob?34:46,pw=W-Lm-Rm,sl=pw/n;
   const PXv=v=>Lm+8+(pw-34)*pos(v),E=ser.map(z=>{let i=n-1;while(i>=0&&z.v[xs[i]]==null)i--;return i<0?null:{z,i,v:z.v[xs[i]],t:nm(z),w:Math.max(...nm(z).map(nw))}}).filter(Boolean),tier=[];
   if(ver)E.sort((p,q)=>PXv(p.v)-PXv(q.v)).forEach(e=>{const x0=Math.max(2,Math.min(W-2-e.w,PXv(e.v)-e.w/2));let r=tier.findIndex(q=>q+6<=x0);if(r<0){r=tier.length;tier.push(0)}tier[r]=x0+e.w;e.x=x0;e.r=r});
   const NH=nf+3,B=ver?14+tier.length*NH*(k<5?2:1):mob?44:84,H=ver?T+n*rh+B:mob?(k>4?620:460):k>4?860:k>2?700:k>1?600:460,ph=H-T-B;
   const PX=(v,i)=>ver?PXv(v):Lm+sl*(i+.5),PY=(v,i)=>ver?T+(i+.5)*rh:T+ph-ph*pos(v);
   const ok=l=>l.filter(v=>pos(v)>=0&&pos(v)<=1);let tk=ok(RKT);if(tk.length<4)tk=ok([1.5,2,3,4,6,8,10].flatMap(m=>[1e2,1e3,1e4,1e5].map(q=>m*q))).sort((p,q)=>q-p);
-  let px=-99;tk.forEach(v=>{if(ver){const x=PX(v,0),q=fRank(v).length*3+8;if(x-q<px)return;px=x+q-8;s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${H-B}" stroke="#fff" stroke-opacity=".07"/><text x="${x}" y="${T-13}" text-anchor="middle" fill="#7d8996" font-size="10.5">${fRank(v)}</text>`}
-    else{const y=PY(v,0);s+=`<line x1="${Lm}" x2="${W-Rm}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".06"/><text x="${Lm-6}" y="${y+4}" text-anchor="end" fill="#7d8996" font-size="${mob?10:14}">${fRank(v)}</text>`}});
+  let px=-99;tk.forEach(v=>{if(ver){const x=PX(v,0),q=fRank(v).length*3+8;if(x-q<px)return;px=x+q-8;s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${H-B}" stroke="#fff" stroke-opacity=".07"/><text x="${x}" y="${T-13}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${fRank(v)}</text>`}
+    else{const y=PY(v,0);s+=`<line x1="${Lm}" x2="${W-Rm}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".06"/><text x="${Lm-6}" y="${y+4}" text-anchor="end" fill="#fff" font-size="${mob?11:15}" font-weight="700">${fRank(v)}</text>`}});
   // 숫자를 다는 칸
   const all=!long||n<=(mob?(k>4?4:6):k>4?16:32),cols=mob?(k>4?4:5):k>4?14:k>2?17:22,st=all?1:Math.ceil((n-1)/(cols-1)),pk=i=>(n-1-i)%st===0;let yx=-99;
   xs.forEach((x,i)=>{const nw=!i||x.slice(0,4)!==xs[i-1].slice(0,4),X=Lm+sl*i;
-    if(ver){const y=T+i*rh;if(i&&nw)s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;s+=`<text x="${Lm-8}" y="${y+rh/2+4}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(x)}</text>`;return}
-    if(nw){if(i)s+=`<line x1="${X}" x2="${X}" y1="${T-16}" y2="${H-B+(mob?26:70)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;if(X-yx>(mob?28:44)){yx=X;s+=`<text x="${X+(mob?3:6)}" y="${T-(mob?18:24)}" fill="#9aa7b4" font-size="${mob?11:14}" font-weight="700">${mob?x.slice(2,4)+'년':x.slice(0,4)}</text>`}}
+    if(ver){const y=T+i*rh;if(i&&nw)s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;s+=`<text x="${Lm-8}" y="${y+rh/2+4}" text-anchor="end" fill="#fff" font-size="12" font-weight="700">${lab(x)}</text>`;return}
+    if(nw){if(i)s+=`<line x1="${X}" x2="${X}" y1="${T-16}" y2="${H-B+(mob?26:70)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;if(X-yx>(mob?30:60)){yx=X;s+=`<text x="${X+(mob?3:6)}" y="${T-(mob?18:24)}" fill="#fff" font-size="${mob?13:18}" font-weight="800">${mob?x.slice(2,4)+'년':x.slice(0,4)+'년'}</text>`}}
     if(!pk(i))return;const cx=X+sl/2;
-    if(mob)s+=`<text x="${cx}" y="${H-B+18}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${lab(x)}</text>`;
-    else{const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(x)}</text>`}});
+    if(mob)s+=`<text x="${cx}" y="${H-B+18}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${lab(x)}</text>`;
+    else{const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="15" font-weight="700">${lab(x)}</text>`}});
   const D=[],G=[],P=[],dense=n>60,gs=Math.max(1,Math.round(3*n/pw));
   ser.forEach(z=>{let q=null,qi=-9,d='',gq=null;xs.forEach((x,i)=>{const v=z.v[x];if(v==null)return;const X=PX(v,i),Y=PY(v,i),f=X.toFixed(1)+','+Y.toFixed(1),br=!q||(long&&i-qi>(long===7?2:7));
       d+=(br?'M'+f:'')+'L'+f;if(i%gs===0||i===n-1){if(gq&&!br)G.push([gq[0],gq[1],X,Y]);gq=[X,Y]}q=[X,Y];qi=i;
       if(!pk(i)){if(!dense)s+=`<circle cx="${f.split(',')[0]}" cy="${f.split(',')[1]}" r="2.5" fill="${z.c}"/>`;return}
-      const e=i===n-1,fs=mob?(e?12:ver?11.5:10.5):e?16:n>22&&all?13:14,tx=fRank(v);D.push([X,Y,z]);
+      const e=i===n-1,fs=mob?(e?14:ver?13:12):e?19:n>22&&all?14:15.5,tx=fRank(v);D.push([X,Y,z]);
       P.push({x:X,y:Y,z,m:x,e,fs,tx,h:fs*.95,w:fs*(tx.replace(/[^0-9]/g,'').length*.62+(tx.split(',').length-1)*.28+.92)})});
-    s+=`<path d="${d}" fill="none" stroke="${z.c}" stroke-width="${dense?(long===1?(mob?.8:1.2):mob?1.3:1.8):mob?2:2.6}" stroke-linejoin="round" stroke-linecap="round"/>`});
+    s+=`<path d="${d}" fill="none" stroke="${z.c}" stroke-width="${dense?(long===1?(mob?1:1.5):mob?1.6:2.2):mob?2.6:3.6}" stroke-linejoin="round" stroke-linecap="round"/>`});
   placeLabels(P,D,G,ver?[Lm-6,T-8,W-1,H-B+4,1]:[Lm-(mob?14:30),T-(mob?14:18),W-Rm+4,H-B+2]).forEach(p=>{
-    s+=`<circle cx="${p.x}" cy="${p.y}" r="${mob?(p.e?4:3):p.e?6:4}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${p.m}"/>`;
-    t+=`<text x="${p.p.x.toFixed(1)}" y="${(p.p.y+p.fs*.36).toFixed(1)}" text-anchor="middle" fill="${p.z.c}" font-size="${p.fs}" font-weight="800" stroke="#11171d" stroke-width="3" paint-order="stroke">${p.tx}</text>`});
+    s+=`<circle cx="${p.x}" cy="${p.y}" r="${mob?(p.e?4.5:3.4):p.e?7:5}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${p.m}"/>`;
+    t+=`<text x="${p.p.x.toFixed(1)}" y="${(p.p.y+p.fs*.36).toFixed(1)}" text-anchor="middle" fill="${p.z.c}" font-size="${p.fs}" font-weight="800" stroke="#161d25" stroke-width="3" paint-order="stroke">${p.tx}</text>`});
   // 이름: 끝점 높이에 두고, 붙으면 위아래로 벌림
-  const nt=(e,x,y)=>e.t.forEach((q,j)=>t+=`<text x="${x.toFixed(1)}" y="${(y+j*NH).toFixed(1)}" fill="${e.z.c}" font-size="${nf}" font-weight="800" class="rnm">${esc(q)}</text>`);
+  const nt=(e,x,y)=>e.t.forEach((q,j)=>t+=`<text x="${x.toFixed(1)}" y="${(y+j*NH).toFixed(1)}" fill="${e.z.c}" font-size="${nf}" font-weight="800" class="rnm enm" data-k="${esc(e.z.n)}">${esc(q)}</text>`);
   if(ver)E.forEach(e=>nt(e,e.x,H-B+8+NH*(k<5?2:1)*e.r+nf));
   else{E.forEach(e=>{e.h=e.t.length*NH;e.y=PY(e.v,e.i)});E.sort((p,q)=>p.y-q.y);
     for(let r=0;r<200;r++){let mv=0;for(let i=1;i<E.length;i++){const p=E[i-1],q=E[i],ov=(p.h+q.h)/2+2-(q.y-p.y);if(ov>.1){p.y-=ov/2;q.y+=ov/2;mv=1}}E.forEach(e=>{const c=Math.max(T-14+e.h/2,Math.min(H-B+6-e.h/2,e.y));if(c!==e.y){e.y=c}});if(!mv)break}
@@ -1150,61 +1155,69 @@ const WIP=['트랜스포머','마블','쥬라기 월드','스타워즈'],WCOL={'
   '뮤즈':'#FFCB05','챗지피티':'#7FC97F','제미나이':'#5B9BD5','클로드':'#ED7D31','그록':'#E6ECF1','딥시크':'#B39DDB','커서':'#E377C2',
   'roblox.com':'#FFCB05','on.com':'#FFCB05','mercari.com':'#FFCB05','jp.mercari.com':'#5B9BD5','ouraring.com':'#FFCB05','hims.com':'#FFCB05','forhers.com':'#E377C2','nike.com':'#FFCB05','ulta.com':'#FFCB05','uniqlo.com':'#FFCB05'};
 const wcol=k=>WCOL[k]||'#8a96a3';
-function wlegend(keys){const h=S.wmHide||new Set();return `<div class="legend">${keys.map(k=>`<button class="lg wmlg ${h.has(k)?'off':''}" data-k="${esc(k)}" style="font-size:20px;font-weight:800;color:${wcol(k)}"><i style="background:${wcol(k)}"></i>${esc(k)}</button>`).join('')}</div>`}
+function wlegend(keys){const h=S.wmHide||new Set();return `<!--lg-->${keys.map(k=>`<button class="lg wmlg ${h.has(k)?'off':''}" data-k="${esc(k)}"><i style="background:${wcol(k)}"></i>${esc(k)}</button>`).join('')}<!--/lg-->`}
+/* 폰(아래로 갈수록 최근)용 끝 이름: 맨 아래 줄 점 밑에, 겹치면 다음 줄로 */
+function footNames(E,W,y,fs){const tier=[];let t='';
+  E.sort((p,q)=>p.x-q.x).forEach(e=>{const w=txW(e.t,fs),x=Math.max(3,Math.min(W-w-3,e.x-w/2));let r=tier.findIndex(q=>q+9<=x);if(r<0){r=tier.length;tier.push(0)}tier[r]=x+w;
+    t+=`<text x="${x.toFixed(1)}" y="${(y+fs+r*fs*1.25).toFixed(1)}" fill="${e.c}" font-size="${fs}" font-weight="800" class="enm"${e.a||''}>${esc(e.t)}</text>`});
+  return{s:t,h:tier.length*fs*1.25+fs*.5}}
 function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) · 겹치면 위로 쌓음
   xs=zoomCut('o-'+g,xs);
-  const h=S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||om;
+  const h=S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||ymLab;
   OT[g]=x=>`<b>${o.tip?o.tip(x):lab(x)}</b>`+ser.map(z=>z.v[x]!=null?`<br><span style="color:${z.c}">${z.n} ${onum(z.v[x])}</span>`:'').join('');
   let mx=0;ser.forEach(z=>xs.forEach(x=>{if(z.v[x]!=null&&z.v[x]>mx)mx=z.v[x]}));const [ym,st]=nice(Math.max(mx,4)),ft=o.f||onum;let s='';
   const pos=v=>v/ym,ticks=[];for(let v=0;v<=ym+1e-9;v+=st)ticks.push([v,tick(v)]);
-  if(mob){const W=360,rh=24,T=28,L=50,R=12,H=T+n*rh+10,pw=W-L-R,X=v=>L+pw*pos(v),Y=i=>T+i*rh+rh/2;
-    ticks.filter((t,i)=>i%2===0).forEach(([v,t])=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T-6}" y2="${H-6}" stroke="#fff" stroke-opacity=".07"/><text x="${X(v)}" y="${T-12}" text-anchor="middle" fill="#7d8996" font-size="11">${t}</text>`);
+  const kk=z=>` data-k="${esc(z.n)}"`,ends=ser.map(z=>{let i=n-1;while(i>=0&&z.v[xs[i]]==null)i--;return i<0?null:{z,i,v:z.v[xs[i]]}}).filter(Boolean);
+  if(mob){const W=360,rh=26,T=28,L=64,R=14,yb=T+n*rh,pw=W-L-R,X=v=>L+4+(pw-26)*pos(v),Y=i=>T+i*rh+rh/2,F=footNames(ends.map(e=>({t:e.z.n,c:e.z.c,x:X(e.v),a:kk(e.z)})),W,yb+4,14),H=yb+F.h+8;
+    ticks.filter((t,i)=>i%2===0).forEach(([v,t])=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T-6}" y2="${yb}" stroke="#fff" stroke-opacity=".08"/><text x="${X(v)}" y="${T-12}" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">${t}</text>`);
     xs.forEach((x,i)=>{if(i&&x.slice(0,4)!==xs[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${Y(i)-rh/2}" y2="${Y(i)-rh/2}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
-      s+=`<text x="${L-8}" y="${Y(i)+4}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(x)}</text>`});
-    ser.forEach(z=>{s+=`<polyline points="${xs.map((x,i)=>z.v[x]==null?null:X(z.v[x])+','+Y(i)).filter(Boolean).join(' ')}" fill="none" stroke="${z.c}" stroke-width="2.2"/>`});
-    xs.forEach((x,i)=>{const col=ser.filter(z=>z.v[x]!=null).map(z=>({z,v:z.v[x],x:X(z.v[x])})).sort((a,b)=>a.x-b.x);let last=-1e9,tx='';
-      col.forEach(p=>{let lx=p.x+6;if(lx<last+24)lx=last+24;last=lx;const fin=i===n-1;
-        s+=`<circle cx="${p.x}" cy="${Y(i)}" r="${fin?4.5:3}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${x}"/>`;tx+=`<text x="${Math.min(lx,W-14)}" y="${Y(i)+4}" fill="${p.z.c}" font-size="${fin?13.5:12}" font-weight="800" stroke="#11171d" stroke-width="3" paint-order="stroke">${ft(p.v)}</text>`});
+      s+=`<text x="${L-8}" y="${Y(i)+5}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${lab(x)}</text>`});
+    ser.forEach(z=>{s+=`<polyline points="${xs.map((x,i)=>z.v[x]==null?null:X(z.v[x])+','+Y(i)).filter(Boolean).join(' ')}" fill="none" stroke="${z.c}" stroke-width="2.6"/>`});
+    xs.forEach((x,i)=>{const fin=i===n-1,col=ser.filter(z=>z.v[x]!=null).map(z=>({z,v:z.v[x],x:X(z.v[x]),w:txW(ft(z.v[x]),1)})).sort((a,b)=>a.x-b.x),fs=Math.min(fin?15.5:14,(W-L-6-6*col.length)/Math.max(1,col.reduce((a,p)=>a+p.w,0)));col.forEach(p=>p.w*=fs);let last=-1e9,tx='';
+      col.forEach(p=>{p.l=Math.max(p.x+7,last+6);last=p.l+p.w});let lim=W-3;for(let q=col.length-1;q>=0;q--){const p=col[q];if(p.l+p.w>lim)p.l=lim-p.w;lim=p.l-5}
+      col.forEach(p=>{s+=`<circle cx="${p.x}" cy="${Y(i)}" r="${fin?5:3.4}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${x}"/>`;tx+=`<text x="${p.l.toFixed(1)}" y="${Y(i)+5}" fill="${p.z.c}" font-size="${fs.toFixed(1)}" font-weight="800" stroke="#161d25" stroke-width="3.5" paint-order="stroke">${ft(p.v)}</text>`});
       s+=tx+`<rect x="0" y="${Y(i)-rh/2}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`});
-    return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
-  const W=1100,H=o.h||470,L=64,R=30,T=40,B=84,pw=W-L-R,ph=H-T-B,sl=pw/n,X=i=>L+sl*(i+.5),Y=v=>T+ph-ph*pos(v);
-  ticks.forEach(([v,t])=>{const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.06:.22}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#7d8996" font-size="14">${t}</text>`});
-  xs.forEach((x,i)=>{if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-10}" y2="${H-B+70}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
-    s+=`<text x="${L+i*sl+6}" y="${T-18}" fill="#9aa7b4" font-size="14" font-weight="700">${x.slice(0,4)}</text>`}
-    const lx=X(i)+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(x)}</text>`});
-  ser.forEach(z=>{s+=`<polyline points="${xs.map((x,i)=>z.v[x]==null?null:X(i)+','+Y(z.v[x])).filter(Boolean).join(' ')}" fill="none" stroke="${z.c}" stroke-width="3" stroke-linejoin="round"/>`});
-  xs.forEach((x,i)=>{const col=ser.filter(z=>z.v[x]!=null).map(z=>({z,v:z.v[x],y:Y(z.v[x])})).sort((a,b)=>b.y-a.y);let last=1e9,tx='';const fin=i===n-1,fs=fin?18:n>30?12.5:14.5;
-    col.forEach(p=>{let ly=p.y-10;if(ly>last-fs-1)ly=last-fs-1;last=ly;
-      s+=`<circle cx="${X(i)}" cy="${p.y}" r="${fin?6:4}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${x}"/>`;tx+=`<text x="${X(i)}" y="${ly}" text-anchor="middle" fill="${p.z.c}" font-size="${fs}" font-weight="800" stroke="#11171d" stroke-width="3" paint-order="stroke">${ft(p.v)}</text>`});
-    s+=tx+`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${x}"/>`});
-  s+=zoomStrip('o-'+g,xs,'slot',L,pw,H-B+12,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
-function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값(묶음 색) + 맨 위 합계
+    return `<div class="owrap"><svg viewBox="0 0 ${W} ${H.toFixed(0)}">${s}${F.s}</svg></div>`}
+  const fn=20,nm=ends.map(e=>cutW(e.z.n,fn,190)),NW=nm.length?Math.max(...nm.map(t=>txW(t,fn))):0,W=1100,H=ser.length>4?680:ser.length>2?600:520,L=64,R=NW+34,T=56,B=104,pw=W-L-R,ph=H-T-B,sl=pw/n,X=i=>L+sl*(i+.5),Y=v=>T+ph-ph*pos(v);
+  ticks.forEach(([v,t])=>{const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.08:.25}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#fff" font-size="16" font-weight="700">${t}</text>`});
+  xs.forEach((x,i)=>{if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-34}" y2="${H-B+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
+    s+=`<text x="${L+i*sl+6}" y="${T-22}" fill="#fff" font-size="18" font-weight="800">${x.slice(0,4)}년</text>`}
+    const lx=X(i)+6,ly=H-B+12;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="${Math.min(17,sl*.62).toFixed(1)}" font-weight="700">${lab(x)}</text>`});
+  ser.forEach(z=>{s+=`<polyline points="${xs.map((x,i)=>z.v[x]==null?null:X(i)+','+Y(z.v[x])).filter(Boolean).join(' ')}" fill="none" stroke="${z.c}" stroke-width="3.6" stroke-linejoin="round"/>`});
+  const D=[],G=[],P=[],fb=n>34?14.5:n>24?16:18;ser.forEach(z=>{let q=null;xs.forEach((x,i)=>{if(z.v[x]==null){q=null;return}const a=X(i),b=Y(z.v[x]),fin=i===n-1,fs=fin?21:fb,tx=ft(z.v[x]);if(q)G.push([q[0],q[1],a,b]);q=[a,b];D.push([a,b,z]);P.push({x:a,y:b,z,m:x,e:fin,fs,tx,h:fs*.95,w:txW(tx,fs)+3})})});
+  let t='';placeLabels(P,D,G,[L-20,T-12,W-R+20,H-B+2]).forEach(p=>{s+=`<circle cx="${p.x}" cy="${p.y}" r="${p.e?7:5}" fill="${p.z.c}" stroke="#161d25" stroke-width="2" class="wpt" data-og="${g}" data-om="${p.m}"/>`;
+    t+=`<text x="${p.p.x.toFixed(1)}" y="${(p.p.y+p.fs*.36).toFixed(1)}" text-anchor="middle" fill="${p.z.c}" font-size="${p.fs}" font-weight="800" stroke="#161d25" stroke-width="4" paint-order="stroke">${p.tx}</text>`});
+  s+=t+endNames(ends.map((e,j)=>({t:nm[j],c:e.z.c,y:Y(e.v),a:kk(e.z)})),W-NW-3,fn,T-14,H-B+10);
+  xs.forEach((x,i)=>{s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${x}"/>`});
+  s+=zoomStrip('o-'+g,xs,'slot',L,pw,H-B+4,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
+function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 위 합계, 오른쪽 끝에 이름. o.hide: 다른 범례(기본 wmHide) · o.f 숫자 · o.cls 끝 이름 누를 때 쓰는 표시
   xs=zoomCut('o-'+g,xs);
-  const h=S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||om,val=(z,x)=>z.v[x]||0;
-  const tot=x=>ser.reduce((a,z)=>a+val(z,x),0);
+  const h=o.hide||S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||ymLab,ft=o.f||onum,val=(z,x)=>z.v[x]||0,kk=z=>` data-k="${esc(z.n)}"${o.cls?` data-c="${o.cls}"`:''}`;
+  const tot=x=>ser.reduce((a,z)=>a+val(z,x),0);if(!ser.length)return '<div class="box dim">모두 꺼져 있어요</div>';
   OT[g]=x=>`<b>${o.tip?o.tip(x):lab(x)}</b> · 합계 ${onum(tot(x))}`+ser.slice().reverse().map(z=>val(z,x)?`<br><span style="color:${z.c}">${z.n} ${onum(val(z,x))}</span>`:'').join('');
-  const [ym,st]=nice(Math.max(4,...xs.map(tot)));let s='';
-  if(mob){const W=360,rh=24,T=22,L=46,R=40,H=T+n*rh+6,pw=W-L-R,X=v=>pw*v/ym;
-    for(let v=0;v<=ym+1e-9;v+=st*2)s+=`<line x1="${L+X(v)}" x2="${L+X(v)}" y1="${T-4}" y2="${H-4}" stroke="#fff" stroke-opacity=".07"/><text x="${L+X(v)}" y="${T-8}" text-anchor="middle" fill="#7d8996" font-size="11">${tick(v)}</text>`;
+  const [ym,st]=nice(Math.max(4,...xs.map(tot)));let s='',en=n-1;while(en>0&&!tot(xs[en]))en--;const lx0=xs[en];
+  if(mob){const W=360,rh=26,T=24,L=70,R=48,yb=T+n*rh,pw=W-L-R,X=v=>pw*v/ym;let c0=0;const big=ser.filter(z=>val(z,lx0)),F=footNames(big.map(z=>{const v=val(z,lx0),x=L+X(c0+v/2);c0+=v;return{t:z.n,c:z.c,x,a:kk(z)}}),W,yb+2,14),H=yb+F.h+8;
+    for(let v=0;v<=ym+1e-9;v+=st*2)s+=`<line x1="${L+X(v)}" x2="${L+X(v)}" y1="${T-4}" y2="${yb}" stroke="#fff" stroke-opacity=".08"/><text x="${L+X(v)}" y="${T-9}" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">${tick(v)}</text>`;
     xs.forEach((x,i)=>{const y=T+i*rh;let cx=L;
       if(i&&x.slice(0,4)!==xs[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
-      s+=`<text x="${L-6}" y="${y+rh*.68}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(x)}</text>`;
-      ser.forEach(z=>{const v=val(z,x),w=X(v);if(!v)return;s+=`<rect x="${cx}" y="${y+3}" width="${w}" height="${rh-6}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;cx+=w});
-      s+=`<text x="${cx+4}" y="${y+rh*.68}" fill="#fff" font-size="12.5" font-weight="800">${onum(tot(x))}</text><rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`});
-    return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
-  const W=1100,H=o.h||480,L=64,R=14,T=46,B=84,pw=W-L-R,ph=H-T-B,sl=pw/n,bw=sl*.74,Y=v=>ph*v/ym,narrow=sl<34;
-  for(let v=0;v<=ym+1e-9;v+=st){const y=T+ph-Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.06:.22}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#7d8996" font-size="14">${tick(v)}</text>`}
+      s+=`<text x="${L-7}" y="${y+rh*.7}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${lab(x)}</text>`;
+      ser.forEach(z=>{const v=val(z,x),w=X(v);if(!v)return;s+=`<rect x="${cx}" y="${y+3}" width="${w}" height="${rh-6}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;if(txW(ft(v),12.5)<w-3)s+=`<text x="${cx+w/2}" y="${y+rh*.68}" text-anchor="middle" fill="#0f1419" font-size="12.5" font-weight="800">${ft(v)}</text>`;cx+=w});
+      s+=`<text x="${cx+5}" y="${y+rh*.72}" fill="${i===n-1?'#FFCB05':'#fff'}" font-size="15" font-weight="800">${ft(tot(x))}</text><rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`});
+    return `<div class="owrap"><svg viewBox="0 0 ${W} ${H.toFixed(0)}">${s}${F.s}</svg></div>`}
+  const fn=19,nm=ser.map(z=>cutW(z.n,fn,190)),NW=Math.max(...nm.map(t=>txW(t,fn))),W=1100,H=o.h?o.h+80:560,L=64,R=NW+18,T=60,B=104,pw=W-L-R,ph=H-T-B,sl=pw/n,bw=sl*.8,Y=v=>ph*v/ym,E=[];
+  for(let v=0;v<=ym+1e-9;v+=st){const y=T+ph-Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.08:.25}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#fff" font-size="16" font-weight="700">${(o.f||tick)(v)}</text>`}
+  const fs=Math.min(21,Math.max(15,(sl-2)/Math.max(...xs.map(x=>txW(ft(tot(x)),1))))),put=[];let t='';
   xs.forEach((x,i)=>{const x0=L+i*sl+(sl-bw)/2,cx=x0+bw/2;let y=T+ph;
-    if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-24}" y2="${H-B+70}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
-      s+=`<text x="${L+i*sl+6}" y="${T-28}" fill="#9aa7b4" font-size="14" font-weight="700">${x.slice(0,4)}</text>`}
-    ser.forEach(z=>{const v=val(z,x),hh=Y(v);if(!v)return;y-=hh;
-      s+=`<rect x="${x0}" y="${y}" width="${bw}" height="${hh}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;
-      if(hh>=15)s+=`<text x="${cx}" y="${y+hh/2+4.5}" text-anchor="middle" fill="#0f1419" font-size="${narrow?11.5:13}" font-weight="800">${onum(v)}</text>`});
-    const t=tot(x),last=i===n-1,ty=y-6-(narrow&&i%2?15:0);
-    if(t)s+=`<text x="${cx}" y="${ty}" text-anchor="middle" fill="${last?'#FFCB05':'#fff'}" font-size="${narrow?13:15.5}" font-weight="800">${onum(t)}</text>`;
-    const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(x)}</text>`
-     +`<rect x="${L+i*sl}" y="${T-24}" width="${sl}" height="${ph+24}" class="ohit" data-og="${g}" data-om="${x}"/>`});
-  s+=zoomStrip('o-'+g,xs,'slot',L,pw,H-B+12,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
+    if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-36}" y2="${H-B+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
+      s+=`<text x="${L+i*sl+6}" y="${T-24}" fill="#fff" font-size="18" font-weight="800">${x.slice(0,4)}년</text>`}
+    ser.forEach((z,j)=>{const v=val(z,x),hh=Y(v);if(!v)return;y-=hh;
+      s+=`<rect x="${x0}" y="${y}" width="${bw}" height="${hh}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;if(i===en)E.push({t:nm[j],c:z.c,y:y+hh/2,a:kk(z)});
+      const q=Math.min(17,(bw-2)/txW(ft(v),1),hh*.95);if(q>=9.5)s+=`<text x="${cx}" y="${y+hh/2+q*.36}" text-anchor="middle" fill="#0f1419" font-size="${q.toFixed(1)}" font-weight="800">${ft(v)}</text>`});
+    const tt=tot(x),last=i===n-1,w=txW(ft(tt),fs);let ty=y-7;for(let k=0;k<4;k++){const c=put.find(p=>Math.abs(p.x-cx)<(p.w+w)/2+.5&&Math.abs(p.y-ty)<fs*.86);if(!c)break;ty=c.y-fs*.9}put.push({x:cx,y:ty,w});
+    if(tt)t+=sTxt(cx,ty,ft(tt),fs,last?'#FFCB05':'#fff');
+    const lx=cx+6,ly=H-B+12;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="${Math.min(17,sl*.62).toFixed(1)}" font-weight="700">${lab(x)}</text>`;
+    t+=`<rect x="${L+i*sl}" y="${T-24}" width="${sl}" height="${ph+24}" class="ohit" data-og="${g}" data-om="${x}"/>`});
+  s+=t+endNames(E,W-NW-3,fn,T-10,T+ph+12)+zoomStrip('o-'+g,xs,'slot',L,pw,H-B+4,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
 function whbars(g,rows,o){   // 가로 막대: [이름, 값, 색, 꼬리글]
   const mob=oMobile(),mx=Math.max(...rows.map(r=>r[1]),1);let s='';OT[g]=k=>{const r=rows.find(r=>r[0]===k);return r?`<b>${esc(r[0])}</b><br>${o.tip?o.tip(r):onum(r[1])}`:k};
   if(mob){const W=360,rh=46,H=rows.length*rh+6,bw=230;rows.forEach((r,i)=>{const y=4+i*rh,w=Math.max(bw*r[1]/mx,r[1]?2:0);
@@ -1352,58 +1365,58 @@ function amazonBody(id,d){
    숫자는 막대 바로 위에 붙이고, 옆 숫자와 정말 겹칠 때만 한 줄 올림. */
 const ymLab=m=>`${m.slice(2,4)}년 ${+m.slice(5)}월`;
 const sW=(t,fs)=>[...t].reduce((a,c)=>a+(/[0-9]/.test(c)?.58:c==='-'?.5:/[,.]/.test(c)?.3:.9),0)*fs;   // 숫자 글씨 폭 어림
-const sTxt=(x,y,t,fs,fill,cls,a)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a||'middle'}" font-size="${fs}" font-weight="800" fill="${fill}" stroke="#11171d" stroke-width="4" stroke-linejoin="round" paint-order="stroke"${cls||''}>${t}</text>`;
+const sTxt=(x,y,t,fs,fill,cls,a)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a||'middle'}" font-size="${fs}" font-weight="800" fill="${fill}" stroke="#161d25" stroke-width="4" stroke-linejoin="round" paint-order="stroke"${cls||''}>${t}</text>`;
 const sYear=(ms,i)=>i===0||m4(ms[i])!==m4(ms[i-1]),m4=m=>m.slice(0,4);
 function sStrip(g,ms,W,L,pw,y){   // 폰: 맨 밑 연도 줄(끌어서 기간 조절)
   let s=`<line x1="${L}" x2="${L+pw}" y1="${y}" y2="${y}" stroke="#4a5866"/>`;const sl=pw/ms.length;
-  ms.forEach((m,i)=>{if(!sYear(ms,i))return;const x=L+i*sl,k=ms.filter(q=>m4(q)===m4(m)).length;s+=`<line x1="${x}" x2="${x}" y1="${y}" y2="${y+8}" stroke="#4a5866"/>`+(k*sl>40?`<text x="${x+k*sl/2}" y="${y+24}" text-anchor="middle" fill="#e6ecf1" font-size="14" font-weight="700">${m.slice(2,4)}년</text>`:'')});
+  ms.forEach((m,i)=>{if(!sYear(ms,i))return;const x=L+i*sl,k=ms.filter(q=>m4(q)===m4(m)).length;s+=`<line x1="${x}" x2="${x}" y1="${y}" y2="${y+8}" stroke="#4a5866"/>`+(k*sl>40?`<text x="${x+k*sl/2}" y="${y+24}" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">${m.slice(2,4)}년</text>`:'')});
   return s+zoomStrip('o-'+g,ms,'slot',L,pw,y-4,y+34,y-4,y+34)}
-const S_PC={W:1100,L:52,R:4};   // 무게·전년비 차트의 달 자리를 똑같이 맞춤
-function sAxisX(ms,T,yb,sl){const {L}=S_PC;let s='';
-  ms.forEach((m,i)=>{const x=L+i*sl;if(sYear(ms,i)){if(i)s+=`<line x1="${x}" x2="${x}" y1="${T-34}" y2="${yb+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;s+=`<text x="${x+6}" y="${T-18}" fill="#fff" font-size="19" font-weight="800">${m4(m)}년</text>`}
-    const lx=x+sl/2+6,ly=yb+12;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="${Math.min(17,sl*.62).toFixed(1)}" font-weight="700">${ymLab(m)}</text>`});
+const S_PC={W:1100,L:64,R:4};   // 무게·전년비 차트의 달 자리를 똑같이 맞춤
+function sAxisX(ms,T,yb,sl,lab,est){const {L}=S_PC;let s='';
+  ms.forEach((m,i)=>{const x=L+i*sl;if(sYear(ms,i)){if(i)s+=`<line x1="${x}" x2="${x}" y1="${T-34}" y2="${yb+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;s+=`<text x="${x+6}" y="${T-18}" fill="#fff" font-size="19" font-weight="800">${m4(m)}년${est&&est[m]?' (추정)':''}</text>`}
+    const lx=x+sl/2+6,ly=yb+12;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="${Math.min(17,sl*.62).toFixed(1)}" font-weight="700">${(lab||ymLab)(m)}</text>`});
   return s}
-function sBars(g,ms,vals,big){
-  const nf=v=>big?v.toFixed(1):onum(v);
+function sBars(g,ms,vals,big,o={}){
+  const nf=v=>big?v.toFixed(1):onum(v),lab=o.lab||ymLab,est=o.est||{};
   ms=zoomCut('o-'+g,ms);const n=ms.length,mxv=Math.max(...ms.map(m=>vals[m]||0));let s='';
   if(oMobile()){   // 폰: 달마다 한 줄
     const W=360,rh=23,T=4,L=74,pw=W-L-52,yb=T+n*rh,H=yb+42;
     ms.forEach((m,i)=>{const y=T+i*rh,v=vals[m]||0,w=mxv?pw*v/mxv:0,last=i===n-1;
       if(i&&sYear(ms,i))s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
-      s+=`<text x="${L-8}" y="${y+rh*.72}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${ymLab(m)}</text>`
-       +`<rect x="${L}" y="${y+3}" width="${Math.max(w,1).toFixed(1)}" height="${rh-6}" class="obar${last?' last':''}" data-og="${g}" data-om="${m}"/>`
+      s+=`<text x="${L-8}" y="${y+rh*.72}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${lab(m)}</text>`
+       +`<rect x="${L}" y="${y+3}" width="${Math.max(w,1).toFixed(1)}" height="${rh-6}" class="obar${est[m]?' est':''}${last?' last':''}" data-og="${g}" data-om="${m}"/>`
        +sTxt(L+w+5,y+rh*.74,nf(v),16,last?'#FFCB05':'#fff','','start')
        +`<rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${m}"/>`});
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}${sStrip(g,ms,W,8,W-16,yb+8)}</svg></div>`}
   const {W,L,R}=S_PC,T=56,ph=400,B=104,H=T+ph+B,yb=T+ph,pw=W-L-R,[ym,st]=oNice(mxv),sl=pw/n,bw=sl*.78,Y=v=>yb-ph*v/ym;
   for(let v=0;v<=ym+1e-9;v+=st)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v?.07:.25}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end" fill="#c5cdd6" font-size="16" font-weight="700">${tick(v)}</text>`;
-  s+=sAxisX(ms,T,yb,sl);
+  s+=sAxisX(ms,T,yb,sl,lab,est);
   const fs=Math.min(22,Math.max(16,(sl-2)/Math.max(...ms.map(m=>sW(nf(vals[m]||0),1))))),put=[];let t='';
   ms.forEach((m,i)=>{const v=vals[m]||0,x=L+i*sl,cx=x+sl/2,y=Y(v),last=i===n-1,tx=nf(v),w=sW(tx,fs);
-    s+=`<rect x="${(x+(sl-bw)/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(yb-y,1).toFixed(1)}" class="obar${last?' last':''}" data-og="${g}" data-om="${m}"/>`;
+    s+=`<rect x="${(x+(sl-bw)/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(yb-y,1).toFixed(1)}" class="obar${est[m]?' est':''}${last?' last':''}" data-og="${g}" data-om="${m}"/>`;
     let ty=y-7;for(let k=0;k<4;k++){const c=put.find(p=>Math.abs(p.x-cx)<(p.w+w)/2+.5&&Math.abs(p.y-ty)<fs*.86);if(!c)break;ty=c.y-fs*.9}
     put.push({x:cx,y:ty,w});t+=sTxt(Math.min(cx,W-w/2-1),ty,tx,fs,last?'#FFCB05':'#fff');
     t+=`<rect x="${x}" y="${T-30}" width="${sl}" height="${ph+30}" class="ohit" data-og="${g}" data-om="${m}"/>`});
   return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}${t}${zoomStrip('o-'+g,ms,'slot',L,pw,yb+4,H,T,yb)}</svg></div>`}
-function sYoy(g,ms,vals){   // 전년비 꺾은선: -20~80% 밖은 끝에 ▲▼, 숫자는 전부 표시
-  ms=zoomCut('o-'+g,ms);const n=ms.length,lo=-20,hi=80,cl=v=>Math.max(lo,Math.min(hi,v)),f=v=>Math.round(v).toLocaleString();let s='',t='';
+function sYoy(g,ms,vals,o={}){   // 꺾은선 하나(전년비·비중 등): 범위 밖은 끝에 ▲▼, 숫자는 전부 표시
+  ms=zoomCut('o-'+g,ms);const n=ms.length,lo=o.lo??-20,hi=o.hi??80,stp=o.step||20,lab=o.lab||ymLab,cl=v=>Math.max(lo,Math.min(hi,v)),f=o.f||(v=>Math.round(v).toLocaleString());let s='',t='';
   const mark=(m,v,x,y,r,last)=>{const c=`class="opt${last?' last':''}" data-og="${g}" data-om="${m}"`;
     return v>hi?`<path d="M${x-r} ${y+r*.8}L${x+r} ${y+r*.8}L${x} ${y-r}Z" ${c}/>`:v<lo?`<path d="M${x-r} ${y-r*.8}L${x+r} ${y-r*.8}L${x} ${y+r}Z" ${c}/>`:`<circle cx="${x}" cy="${y}" r="${r*.8}" ${c}/>`};
   const seg=pts=>{let d='',on=false;pts.forEach(p=>{if(!p){on=false;return}d+=(on?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);on=true});return `<path d="${d}" fill="none" stroke="#5B9BD5" stroke-width="3" stroke-linejoin="round"/>`};
   if(oMobile()){   // 폰: 무게 차트와 같은 줄 — 아래로 갈수록 최근, 오른쪽일수록 많이 늘어남
     const W=360,rh=23,T=26,L=74,x0=L+44,x1=W-52,yb=T+n*rh,H=yb+42,X=v=>x0+(x1-x0)*(cl(v)-lo)/(hi-lo);
-    for(let v=lo;v<=hi;v+=20)s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${yb}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${X(v)}" y="17" text-anchor="middle" fill="#c5cdd6" font-size="13" font-weight="700">${v}</text>`;
+    for(let v=lo,q=(hi-lo)/stp>7?2:1;v<=hi;v+=stp*q)s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${yb}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${X(v)}" y="17" text-anchor="middle" fill="#c5cdd6" font-size="13" font-weight="700">${v}</text>`;
     const P=ms.map((m,i)=>vals[m]==null?null:{x:X(vals[m]),y:T+(i+.5)*rh});s+=seg(P);
     ms.forEach((m,i)=>{const y=T+i*rh,p=P[i],v=vals[m],last=i===n-1;
       if(i&&sYear(ms,i))s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
-      s+=`<text x="${L-8}" y="${y+rh*.72}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${ymLab(m)}</text>`;
+      s+=`<text x="${L-8}" y="${y+rh*.72}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${lab(m)}</text>`;
       if(p){const a=P[i-1]||p,b=P[i+1]||p,right=v>hi||(v>=lo&&(a.x+b.x)/2<=p.x);
         t+=mark(m,v,p.x,p.y,6,last)+sTxt(p.x+(right?11:-11),p.y+5.5,f(v),16,last?'#FFCB05':'#fff','',right?'start':'end')}
       t+=`<rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${m}"/>`});
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}${t}${sStrip(g,ms,W,8,W-16,yb+8)}</svg></div>`}
   const {W,L,R}=S_PC,T=56,ph=340,B=104,H=T+ph+B,yb=T+ph,pw=W-L-R,sl=pw/n,pad=34,Y=v=>yb-pad-(ph-2*pad)*(cl(v)-lo)/(hi-lo);
-  for(let v=lo;v<=hi;v+=20)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end" fill="#c5cdd6" font-size="16" font-weight="700">${v}</text>`;
-  s+=sAxisX(ms,T,yb,sl);
+  for(let v=lo;v<=hi;v+=stp)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end" fill="#c5cdd6" font-size="16" font-weight="700">${v}</text>`;
+  s+=sAxisX(ms,T,yb,sl,lab);
   const P=ms.map((m,i)=>vals[m]==null?null:{x:L+(i+.5)*sl,y:Y(vals[m])}),fs=Math.min(22,Math.max(16,sl*.5)),put=[];s+=seg(P);
   const lineY=x=>{for(let i=1;i<n;i++){const a=P[i-1],b=P[i];if(a&&b&&x>=a.x&&x<=b.x)return a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x)}return null};
   ms.forEach((m,i)=>{const p=P[i],v=vals[m],last=i===n-1;
@@ -1422,7 +1435,7 @@ function shipBody(id,d){
   all.forEach(m=>{V[m]=big?T(m)/1000:T(m);const p=(+m.slice(0,4)-1)+m.slice(4);if(T(p)>=20)yoy[m]=(T(m)/T(p)-1)*100});
   const pi=v=>(v>0?'+':'')+Math.round(v).toLocaleString()+'%',hasY=ms.some(m=>yoy[m]!=null),ck=(d.checked||'').split('-');
   OT[g]=m=>{const r=M[m]||[0,0,0];return `<b>${ymLab(m)}</b><br>무게 ${onum(r[2])}톤 · ${onum(r[0])}건 · 20피트 컨테이너 ${onum(r[1])}개 분량`+(yoy[m]!=null?`<br>작년 같은 달보다 <b>${pi(yoy[m])}</b>`:'')};
-  const P=(t,u,b)=>`<section class="panel chart-panel ship" style="--acc:#FFCB05"><div class="panel-head"><h2>${t}</h2><span class="unit">${u}</span></div>${b}</section>`,F=esc(d.flow||d.title);
+  const P=(t,u,b)=>oPanel(t,u,b),F=esc(d.flow||d.title);
   return P(`${F} 월별 해상 화물 무게`,`(단위: ${big?'천 톤':'톤'})`,sBars(g,ms,V,big))
    +(hasY?P(`${F} 해상 화물 무게 전년비`,'(단위: %)',sYoy(g,ms,yoy)):'')
    +`<section class="panel ship-note"><p>${[esc(d.who),'배로 온 화물만 셌어요. 비행기로 온 건 빠져 있고, 무게에는 포장도 들어가요.','최근 1~2개월은 자료가 늦게 붙어서 숫자가 더 늘 수 있어요.',
@@ -1554,6 +1567,8 @@ document.addEventListener('click',async e=>{
     const r=$('#result');if(r)window.scrollTo({top:r.getBoundingClientRect().top+scrollY-8,behavior:'smooth'});return}
   const t=e.target.closest('button')||e.target;   // 버튼 안의 글자·아이콘을 눌러도 버튼으로 인식
   if(t.id==='btnStart'){const r=await api('/api/keywords',{body:{name:$('#kw').value,variants:[...vals('.vck'),...split($('#vAdd').value)],own_subs:[...vals('.ock'),...split($('#oAdd').value)],mention_subs:split($('#mAdd').value)}});$('#cand').innerHTML='';$('#kw').value='';S.tab='reddit';select(r.id)}
+  else if(t.closest('.enm[data-chart]')){const b=t.closest('.enm');(S.hidden[b.dataset.chart]||(S.hidden[b.dataset.chart]=new Set())).add(b.dataset.s);render()}
+  else if(t.closest('.enm[data-k]')){const b=t.closest('.enm'),q=b.dataset.c==='amz'?'amzHide':'wmHide';(S[q]||(S[q]=new Set())).add(b.dataset.k);render()}
   else if(t.closest('.wmlg')){const k=t.closest('.wmlg').dataset.k,h=S.wmHide||(S.wmHide=new Set());h.has(k)?h.delete(k):h.add(k);render()}
   else if(t.closest('.amzlg')){const k=t.closest('.amzlg').dataset.k,h=S.amzHide||(S.amzHide=new Set());h.has(k)?h.delete(k):h.add(k);render()}
   else if(t.closest('.kcat')){S.cat=t.closest('.kcat').dataset.cat;renderSaved()}
