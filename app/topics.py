@@ -20,6 +20,7 @@ from .db import q, x
 from .sources import trends
 
 SEED = ROOT / "seed" / "topics.json"
+GTERMS = ROOT / "seed" / "google_terms.json"   # 구글(검색·유튜브·쇼핑)에만 쓰는 검색어: 딴 뜻이 섞이는 이름은 빼기(rhode -island)로
 GAP = 8
 SPIKE = ("2026-03-15", "2026-07-05")   # 상관없는 키워드가 같이 튄 구간 → 견줄 때 뺌
 WEEKLY = [("web", "WW", 0), ("youtube", "WW", 1), ("web", "US", 3), ("youtube", "US", 3), ("froogle", "WW", 4)]
@@ -68,6 +69,10 @@ def _load(force=False):
             seed = json.loads(SEED.read_text("utf8"))
         except (OSError, ValueError):
             seed = {}
+        try:
+            gt = json.loads(GTERMS.read_text("utf8"))
+        except (OSError, ValueError):
+            gt = {}
         mid, bad = {}, {tuple(r) for r in q("SELECT keyword_id,gprop,geo,kind,mid FROM topic_bad")}
         ask = {}   # 다르게 불러 찾은 후보(lancôme 등): 고른 주제가 이상할 때 이름이 똑같은 것을 다음으로 써 봄
         for r in q("SELECT name, cands FROM topics WHERE name LIKE '% ← %'"):
@@ -76,9 +81,14 @@ def _load(force=False):
             n = r["name"]
             cs = json.loads(r["cands"] or "[]") + ask.get(n, [])
             mid[n] = (_pick(r["id"], seed[n], cs, bad) if seed[n] else None) if n in seed else _auto(n, cs)
-        _C.update(t=time.time(), mid=mid, seed=seed, bad=bad,
+        _C.update(t=time.time(), mid=mid, seed=seed, bad=bad, gt=gt,
                   name={r["id"]: r["name"] for r in q("SELECT id, name FROM keywords")})
     return _C
+
+
+def gterms(name):
+    """구글에만 쓰는 검색어(seed/google_terms.json). 없으면 []: 표기(variants)를 씀."""
+    return list(_load().get("gt", {}).get(name, []))
 
 
 def mid(name):
@@ -310,6 +320,28 @@ def enqueue():
             x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued' AND next_at<?", (min(w, time.time() + 6 * 3600), time.time()))
 
 
+def _ask_ko(med):
+    """한국어 화면의 후보도 한 번씩(영어 화면에 안 나오는 주제가 있음). 'rhode ← ko:rhode' 로 따로 적어 둠."""
+    have = {r["name"] for r in q("SELECT name FROM topics WHERE name LIKE '% ← ko:%'")}
+    ks = [k["name"] for k in q("SELECT name, category FROM keywords ORDER BY IFNULL(category,'')!='뷰티', id")]
+    fail = 0
+    for n in sorted(ks, key=lambda n: n not in med):
+        key = f"{n} ← ko:{n}"
+        if key in have or q("SELECT 1 FROM meta WHERE key=? AND updated_at>?", ("ko_skip:" + n, time.time() - 86400)):
+            continue
+        try:
+            c, fail = trends.suggest(n, "ko"), 0
+        except trends.TrendsBlocked as e:   # 한 단어만 오류면 하루 뒤 다시, 셋이 이어지면 막힌 것이라 쉼
+            fail += 1
+            if fail >= 3:
+                raise
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", ("ko_skip:" + n, str(e)[:100], time.time()))
+            time.sleep(GAP * 3)
+            continue
+        x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (key, json.dumps(c, ensure_ascii=False), time.time()))
+        time.sleep(GAP)
+
+
 def _loop():
     last = 0.0
     while True:
@@ -339,6 +371,7 @@ def _loop():
                             c = []
                         x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (f"{n} ← {t}", json.dumps(c, ensure_ascii=False), time.time()))
                         time.sleep(GAP)
+            _ask_ko(med)
             fail = skip = 0
             for k in todo:
                 t = q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid LIMIT 1", (k["id"],))
@@ -372,6 +405,27 @@ def cands(todo=False, names=()):
     pick = lambda n: n.split(" ← ")[0] in names if names else (not todo or n not in seed)
     return {r["name"]: [[t["mid"], t["title"], t["type"]] for t in json.loads(r["cands"])][:5 if names else 3 if todo else 9]
             for r in q("SELECT name, cands FROM topics ORDER BY name") if pick(r["name"])}
+
+
+def audit():
+    """점검용: 고른 주제 말고 이름이 똑같은 다른 주제가 있는 키워드, 표기에 이름 자체가 없는(좁게 재는) 키워드."""
+    c = _load(True)
+    cs = {}
+    for r in q("SELECT name, cands FROM topics"):
+        cs.setdefault(r["name"].split(" ← ")[0], []).extend(json.loads(r["cands"] or "[]"))
+    other, narrow_ = {}, {}
+    for k in q("SELECT id, name FROM keywords ORDER BY name"):
+        n = k["name"]
+        sd = c["seed"].get(n)
+        ok = {_norm(n)} | ({_norm(sd[1])} if sd else set())
+        known = {c["mid"].get(n), sd[0] if sd else None} | set(sd[3] if sd and len(sd) > 3 else [])
+        o = {t["mid"]: [t["title"], t["type"]] for t in cs.get(n, []) if _norm(t["title"]) in ok and t["mid"] not in known}
+        if o:
+            other[n] = [c["mid"].get(n), o]
+        ts = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (k["id"],))]
+        if n not in ts:
+            narrow_[n] = ts
+    return {"ko": q("SELECT COUNT(*) n FROM topics WHERE name LIKE '% ← ko:%'")[0]["n"], "다른 주제": other, "이름이 표기에 없음": narrow_}
 
 
 RULE = "4"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄

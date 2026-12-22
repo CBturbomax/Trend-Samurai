@@ -912,6 +912,9 @@ def _trend_terms(kid, gprop, geo, kind):
     if geo == "JP":
         ja = q("SELECT value FROM meta WHERE key=?", (f"ja:{kid}",))
         return [json.loads(ja[0]["value"])["term"]] if ja else []
+    g = topics.gterms(topics.name(kid))
+    if g:
+        return g[:5]
     return [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))][:5]
 
 

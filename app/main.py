@@ -1812,6 +1812,13 @@ def topics_raw(names: str, geo: str = "WW"):
     return {n: topics.raw(n, geo) for n in names.split("|")[:20]}
 
 
+@app.get("/api/topics/audit")
+def topics_audit():
+    """점검용: 고르지 않은 같은 이름의 주제 · 이름 자체를 안 재는 키워드."""
+    from . import topics
+    return topics.audit()
+
+
 @app.get("/api/topics/state")
 def topics_state():
     """점검용: 주제로 바뀐 것과 검색어로 남은 것."""

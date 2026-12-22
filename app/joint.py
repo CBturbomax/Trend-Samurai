@@ -66,6 +66,8 @@ def _src(geo):
 def _terms(name):
     if name.endswith(T):
         return [topics.mid(_nm(name))]
+    if topics.gterms(name):
+        return topics.gterms(name)[:5]
     ts = [r["term"] for r in q("SELECT v.term FROM variants v JOIN keywords k ON k.id=v.keyword_id WHERE k.name=? ORDER BY v.rowid", (name,))]
     return ts or [name]
 
@@ -108,6 +110,9 @@ def _build(geo):
         ser = {}
         for n, s in d["series"].items():
             c = _node(n, d.get("terms"))
+            g = [] if c.endswith(T) else topics.gterms(c)   # 구글 검색어를 바꿨으면 옛 검색어로 잰 값은 안 봄
+            if g and list((d.get("terms") or {}).get(n) or []) != g:
+                continue
             if not c.endswith(T) or d["terms"][n][0] == (live.get(_nm(n)) or topics.mid(_nm(n))):   # 주제를 다른 것으로 바꿨으면 옛 주제 값은 안 봄
                 ser[c] = s
         reqs.append((r["id"], r["at"], r["src"], {"series": ser}))

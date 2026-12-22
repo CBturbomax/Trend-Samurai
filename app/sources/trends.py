@@ -79,13 +79,14 @@ def fetch_weekly(terms, gprop, geo):
     return _pytrends(terms[:5], gprop, geo, None, None, timeframe="today 5-y", fmt="%Y-%m-%d")
 
 
-def suggest(term):
-    """구글 트렌드 검색창의 '주제' 후보: [{mid, title, type}]. 값을 받는 요청과 다른 가벼운 자동완성 주소."""
+def suggest(term, hl="en-US"):
+    """구글 트렌드 검색창의 '주제' 후보: [{mid, title, type}]. 값을 받는 요청과 다른 가벼운 자동완성 주소.
+    화면 언어(hl)마다 나오는 주제가 다름: rhode 는 한국어 화면에만 맞는 주제가 나옴(12/22)."""
     import json
     from urllib.parse import quote
     try:
-        r = requests.get("https://trends.google.com/trends/api/autocomplete/" + quote(term, safe=""), params={"hl": "en-US", "tz": "0"},
-                         headers={"accept-language": "en-US"}, timeout=20)
+        r = requests.get("https://trends.google.com/trends/api/autocomplete/" + quote(term, safe=""), params={"hl": hl, "tz": "0"},
+                         headers={"accept-language": hl}, timeout=20)
         r.raise_for_status()
         return [{k: t.get(k, "") for k in ("mid", "title", "type")} for t in json.loads(r.text[5:])["default"]["topics"]]
     except Exception as e:
