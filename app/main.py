@@ -181,7 +181,8 @@ def _boot_run(box):
     if not C.AUTO_DISCOVER:
         x("DELETE FROM jobs WHERE kind='discover' AND status IN ('queued','hold')")
     x("UPDATE jobs SET status='queued', next_at=0, tries=0 WHERE kind='yt' AND status='hold'")
-    # 구글 트렌드: 새로 켜지면 밀어 둔 대기분을 바로 한 건 보내 봄(막혀 있으면 첫 건에서 다시 전체가 쉼)
+    # 구글 트렌드: 새로 켜지면 밀어 둔 대기분을 한 건 보내 봄(막혀 있으면 첫 건에서 다시 전체가 쉼). 요청 간격은 재시작해도 지킴
+    tr_at = q("SELECT MAX(next_at) t FROM jobs WHERE kind='trends' AND status IN ('queued','hold')")[0]["t"] or 0
     x("UPDATE jobs SET next_at=0, tries=0 WHERE kind='trends' AND status IN ('queued','hold')")
     # 구글 대기분은 비우고 아래 enqueue_keyword 가 '지금 꼭 필요한 것'만 다시 넣음(주기 규칙을 바꿔도 묵은 대기분이 줄을 막지 않게).
     # 손으로 앞당긴 것(-20)은 남김. 'running' 은 재시작 때 없음.
@@ -222,6 +223,7 @@ def _boot_run(box):
     joint.fill_all()   # 줄을 기다리는 키워드는 크기 비교로 받아 둔 같은 구글 값으로 먼저 채움
     from . import topics
     topics.enqueue()   # 검색어 자료를 주제로 바꿀 줄을 먼저 세운 뒤 수집 시작(순서대로 나가게)
+    x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued'", (min(tr_at, time.time() + autotune.gap("trends")),))
     worker.start()
     topics.start()   # 새 키워드의 구글 '주제' 찾기
     sched = BackgroundScheduler()

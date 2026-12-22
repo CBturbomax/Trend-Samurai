@@ -221,12 +221,21 @@ def _loop():
                     if f"{n} ← {t}" not in have:
                         x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (f"{n} ← {t}", json.dumps(trends.suggest(t), ensure_ascii=False), time.time()))
                         time.sleep(GAP)
+            fail = skip = 0
             for k in todo:
                 t = q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid LIMIT 1", (k["id"],))
-                c = trends.suggest(t[0]["term"] if t else k["name"])
+                try:
+                    c, fail = trends.suggest(t[0]["term"] if t else k["name"]), 0
+                except trends.TrendsBlocked as e:   # 한 단어만 구글이 오류를 줄 때(steam 등)는 건너뛰고, 셋이 이어지면 쉼
+                    fail, skip = fail + 1, 1
+                    print("topics:", k["name"], e, flush=True)
+                    if fail >= 3:
+                        raise
+                    time.sleep(GAP * 3)
+                    continue
                 x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (k["name"], json.dumps(c, ensure_ascii=False), time.time()))
                 time.sleep(GAP)
-            time.sleep(60)
+            time.sleep(900 if skip else 60)
         except Exception as e:
             print("topics:", type(e).__name__, e, flush=True)
             try:
