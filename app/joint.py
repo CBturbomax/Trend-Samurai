@@ -520,7 +520,7 @@ def fine(g, name):
     ok = g.setdefault("ok", {})
     if name not in ok:
         s = g["shape"].get(name + T)
-        ok[name] = "아직" if not s else topics.check(s, g["shape"].get(name) or {}) or topics.narrow(name, _ratio(g, name))
+        ok[name] = "아직" if not s else topics.check(s, {} if name in topics.VAGUE else g["shape"].get(name) or {}) or topics.narrow(name, _ratio(g, name))
     return not ok[name]
 
 

@@ -106,7 +106,7 @@ def set_bad(kid, gprop, geo, kind, m, why):
 
 # ── 검색어 값과 견주기 ─────────────────────────────────────
 VAGUE = {"2nd street", "cava", "celsius", "citizen watch", "coach", "equinox gym", "glock", "gu", "hims", "matcha", "monster energy", "on running",
-         "rhode", "round one", "salomon", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
+         "rhode", "round one", "salomon", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman", "refa", "tirtir"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
 NARROW = 0.85   # 주제는 검색어를 품는 것이라 더 작으면 엉뚱하거나 좁은 주제
 
 
@@ -156,7 +156,8 @@ def check(new, old):
     mn = sum(new[k] for k in com) / len(com)
     if mn <= 0 or mo <= 0:
         return "값이 거의 0"
-    unit = min(v for v in new.values() if v > 0)   # 구글이 매긴 가장 작은 눈금. 여럿을 같이 물으면 작은 값은 반올림돼 0이 됨 → 검색어로 봐서 눈금보다 커야 할 때만 '빔'
+    vs = sorted({0.0, *new.values()})
+    unit = min(max(0.3, min(b - a for a, b in zip(vs, vs[1:]))), vs[1])   # 구글이 매긴 가장 작은 눈금. 여럿을 같이 물으면 작은 값은 반올림돼 0이 됨 → 검색어로 봐서 눈금보다 커야 할 때만 '빔'
     gone = lambda k: new[k] <= 0.02 * mn and old[k] / mo * mn > 3 * unit
     last = com[-104 if wk else -24:]
     if sum(1 for k in last if gone(k)) / len(last) > 0.3:
@@ -179,6 +180,8 @@ def check(new, old):
 
 def ref(kid, gprop, geo, kind="W"):
     """견줄 검색어 값: 아직 검색어면 지금 값, 주제로 바꿨으면 따로 남긴 값, 둘 다 없으면 크기 비교 때 같이 받은 검색어 값."""
+    if name(kid) in VAGUE:   # 검색어에 다른 뜻이 섞여 모양이 다른 게 당연함 → 주제 값만 보고 더 느슨하게
+        return {}
     lv = live(kid, gprop, geo, kind)
     if kind == "W":
         out = {r["week"]: r["value"] for r in q(f"SELECT week, value FROM {'trends_w_term' if lv else 'trends_w'} WHERE keyword_id=? AND gprop=? AND geo=? AND partial=0", (kid, gprop, geo))}
@@ -363,12 +366,13 @@ def cands(todo=False, names=()):
             for r in q("SELECT name, cands FROM topics ORDER BY name") if pick(r["name"])}
 
 
-RULE = "2"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
+RULE = "3"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
 
 
 def forgive():
     if (q("SELECT value FROM meta WHERE key='topic_rule'") or [{"value": ""}])[0]["value"] != RULE:
-        x("DELETE FROM topic_bad WHERE why LIKE '%쯤부터 0'")
+        vs = ",".join("?" * len(VAGUE))
+        x(f"DELETE FROM topic_bad WHERE why LIKE '%쯤부터 0' OR (why NOT LIKE '%뿐인%' AND keyword_id IN (SELECT id FROM keywords WHERE name IN ({vs})))", tuple(VAGUE))
         x("INSERT OR REPLACE INTO meta VALUES('topic_rule',?,?)", (RULE, time.time()))
         _load(True)
 
