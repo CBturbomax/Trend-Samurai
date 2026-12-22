@@ -1466,12 +1466,12 @@ function sYoy(g,ms,vals,o={}){   // 꺾은선 하나(전년비·비중 등): 범
 function shipBody(id,d){
   const g='sh_'+id,M=d.m,M2=d.m2,all=[];
   const k0=Object.keys(M).sort().find(k=>(M[k][2]||0)>0)||'2024-01',s0=k0>'2024-01'?k0:'2024-01';for(let y=+s0.slice(0,4),m=+s0.slice(5);`${y}-${String(m).padStart(2,'0')}`<=Object.keys(M).sort().pop();m++){if(m>12){y++;m=1}all.push(`${y}-${String(m).padStart(2,'0')}`)}
-  const hid=S.wmHide||new Set(),on=M2?d.names.map(n=>!hid.has(n)):[true],Z=[0,0,0];   // 범례로 끈 갈래는 합계·전년비에서도 뺌
+  const hid=S.wmHide||new Set(),on=M2?d.names.map(n=>!hid.has(n)):[true],Z=[0,0,0];   // 범례로 끈 갈래는 합계·작년 비교에서도 뺌
   const R_=m=>{const a=on[0]?M[m]||Z:Z,b=M2&&on[1]?M2[m]||Z:Z;return a.map((v,i)=>v+b[i])},ck=(d.checked||'').split('-');
   const cut=M2&&ck.length===3&&+ck[2]<new Date(+ck[0],+ck[1],0).getDate()?ck[0]+'-'+ck[1]:'';   // 자료 날짜가 그 달 끝보다 앞이면 덜 찬 달
   const ms=visMonths(all),T=m=>R_(m)[2],big=Math.max(...all.map(T))>=3000,V={},yoy={};
   all.forEach(m=>{V[m]=big?T(m)/1000:T(m);const p=(+m.slice(0,4)-1)+m.slice(4);if(m!==cut&&T(p)>=20)yoy[m]=(T(m)/T(p)-1)*100});
-  const pi=v=>(v>0?'+':'')+Math.round(v).toLocaleString()+'%',hasY=!M2&&ms.some(m=>yoy[m]!=null);
+  const pi=v=>(v>0?'+':'')+Math.round(v).toLocaleString()+'%';
   const P=(t,u,b)=>oPanel(t,u,b),F=esc(d.flow||d.title);let bars;
   if(M2){const R=Math.max(...d.names.map(n=>txW(n,19)))+18,ser=[M,M2].map((q,i)=>({n:d.names[i],c:wcol(d.names[i]),v:Object.fromEntries(all.map(m=>[m,(q[m]||Z)[2]]))}));
     bars=wlegend(d.names)+wstack(g,ms,ser,{R,bw:.92,solo:1,part:cut?{[cut]:`${+ck[2]}일까지`}:{}})}
@@ -1479,10 +1479,9 @@ function shipBody(id,d){
   OT[g]=m=>{const r=R_(m);return `<b>${ymLab(m)}</b>${m===cut?` · ${+ck[2]}일까지`:''}<br>무게 ${onum(r[2])}톤 · ${onum(r[0])}건 · 20피트 컨테이너 ${onum(r[1])}개 분량`
     +(M2&&on[0]&&on[1]?d.names.map((n,i)=>`<br><span style="color:${wcol(n)}">${esc(n)} ${onum(((i?M2:M)[m]||Z)[2])}톤</span>`).reverse().join(''):'')+(yoy[m]!=null?`<br>작년 같은 달보다 <b>${pi(yoy[m])}</b>`:'')};
   return P(`${F} 월별 해상 화물 무게`,`(단위: ${big?'천 톤':'톤'})`,bars)
-   +(hasY?P(`${F} 해상 화물 무게 전년비`,'(단위: %)',sYoy(g,ms,yoy)):'')
    +`<section class="panel ship-note"><p>${[esc(d.who),...(d.notes||[]).map(esc),'배로 온 화물만 셌어요. 비행기로 온 건 빠져 있고, 무게에는 포장도 들어가요.','최근 1~2개월은 자료가 늦게 붙어서 숫자가 더 늘 수 있어요.',
-      hasY?`전년비는 자체 계산이에요. ▲▼는 80%보다 크거나 -20%보다 작은 달이고, 작년 같은 달이 20톤보다 적으면 비워 뒀어요.`:M2?'배가 몰리는 달이 해마다 달라서 한 달보다 여러 달을 합쳐 보는 게 맞아요.':`전년비 차트는 작년 숫자가 생기는 ${ymLab((+all[0].slice(0,4)+1)+all[0].slice(4))}부터 나와요.`,
-      `자료: 미국 세관 공개 선적 자료(<a href="${d.source}" target="_blank" rel="noopener">임포트예티</a>)${ck.length===3?` · ${ck[0].slice(2)}년 ${+ck[1]}월 ${+ck[2]}일 확인`:''}`].join('<br>')}</p></section>`;
+      M2?'배가 몰리는 달이 해마다 달라서 한 달보다 여러 달을 합쳐 보는 게 맞아요.':'',
+      `자료: 미국 세관 공개 선적 자료(<a href="${d.source}" target="_blank" rel="noopener">임포트예티</a>)${ck.length===3?` · ${ck[0].slice(2)}년 ${+ck[1]}월 ${+ck[2]}일 확인`:''}`].filter(Boolean).join('<br>')}</p></section>`;
 }
 function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)return;const g=h.dataset.og,m=h.dataset.om,tip=$('#otip');
   document.querySelectorAll('.ohl').forEach(n=>n.classList.remove('ohl'));
