@@ -157,7 +157,7 @@ def check(new, old):
     if mn <= 0 or mo <= 0:
         return "값이 거의 0"
     unit = min(v for v in new.values() if v > 0)   # 구글이 매긴 가장 작은 눈금. 여럿을 같이 물으면 작은 값은 반올림돼 0이 됨 → 검색어로 봐서 눈금보다 커야 할 때만 '빔'
-    gone = lambda k: new[k] <= 0.02 * mn and old[k] / mo * mn > 1.5 * unit
+    gone = lambda k: new[k] <= 0.02 * mn and old[k] / mo * mn > 3 * unit
     last = com[-104 if wk else -24:]
     if sum(1 for k in last if gone(k)) / len(last) > 0.3:
         return "값이 거의 0"
@@ -361,6 +361,36 @@ def cands(todo=False, names=()):
     pick = lambda n: n.split(" ← ")[0] in names if names else (not todo or n not in seed)
     return {r["name"]: [[t["mid"], t["title"], t["type"]] for t in json.loads(r["cands"])][:5 if names else 3 if todo else 9]
             for r in q("SELECT name, cands FROM topics ORDER BY name") if pick(r["name"])}
+
+
+RULE = "2"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
+
+
+def forgive():
+    if (q("SELECT value FROM meta WHERE key='topic_rule'") or [{"value": ""}])[0]["value"] != RULE:
+        x("DELETE FROM topic_bad WHERE why LIKE '%쯤부터 0'")
+        x("INSERT OR REPLACE INTO meta VALUES('topic_rule',?,?)", (RULE, time.time()))
+        _load(True)
+
+
+def raw(n, geo="WW"):
+    """점검용: 크기 비교 요청에서 받은 이 키워드의 주제·검색어 값을 분기 평균으로. 같은 줄 = 같은 요청이라 그대로 견줄 수 있음."""
+    from .joint import T
+    out = []
+    for r in q("SELECT at, data FROM joint_req WHERE geo=? ORDER BY id", (geo,)):
+        d = json.loads(r["data"])
+        row = {}
+        for k in (n, n + T):
+            s = d["series"].get(k)
+            if not s:
+                continue
+            by = {}
+            for w, v in s.items():
+                by.setdefault(f"{w[2:4]}.{(int(w[5:7]) + 2) // 3}Q", []).append(v)
+            row[(d.get("terms") or {}).get(k, [""])[0]] = " ".join(f"{sum(v) / len(v):.1f}" for _, v in sorted(by.items()))
+        if row:
+            out.append(row)
+    return out
 
 
 def state():

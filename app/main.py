@@ -222,6 +222,7 @@ def _boot_run(box):
           "AND keyword_id=(SELECT id FROM keywords WHERE name=?)", (-19 + i, n))
     from . import topics
     try:
+        topics.forgive()
         topics.recheck()   # 이미 주제로 바꾼 것도 지금 검사 기준으로 다시 봄
     except Exception as e:
         print("topics recheck:", type(e).__name__, e, flush=True)
@@ -1802,6 +1803,13 @@ def topics_list(todo: int = 0, names: str = ""):
     """점검용: 키워드별 구글 주제 후보. todo=1 이면 아직 고르지 않은 것만 세 개씩, names=a|b 면 그 키워드(다르게 불러 본 것 포함)만."""
     from . import topics
     return topics.cands(bool(todo), [n for n in names.split("|") if n])
+
+
+@app.get("/api/topics/raw")
+def topics_raw(names: str, geo: str = "WW"):
+    """점검용: 같은 요청에서 받은 주제와 검색어 값(분기 평균)."""
+    from . import topics
+    return {n: topics.raw(n, geo) for n in names.split("|")[:20]}
 
 
 @app.get("/api/topics/state")
