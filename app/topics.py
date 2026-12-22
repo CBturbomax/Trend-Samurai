@@ -106,7 +106,7 @@ def set_bad(kid, gprop, geo, kind, m, why):
 
 # ── 검색어 값과 견주기 ─────────────────────────────────────
 VAGUE = {"2nd street", "cava", "celsius", "citizen watch", "coach", "equinox gym", "glock", "gu", "hims", "matcha", "monster energy", "on running",
-         "rhode", "round one", "salomon", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman", "refa", "tirtir"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
+         "rhode", "round one", "salomon", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman", "refa", "tirtir", "tuya"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
 NARROW = 0.85   # 주제는 검색어를 품는 것이라 더 작으면 엉뚱하거나 좁은 주제
 
 
