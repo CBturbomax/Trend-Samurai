@@ -1422,7 +1422,7 @@ function sYoy(g,ms,vals,o={}){   // 꺾은선 하나(전년비·비중 등): 범
     ms.forEach((m,i)=>{const y=T+i*rh,p=P[i],v=vals[m],last=i===n-1;
       if(i&&sYear(ms,i))s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
       s+=`<text x="${L-8}" y="${y+rh*.72}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${lab(m)}</text>`;
-      if(p){const a=P[i-1]||p,b=P[i+1]||p,right=v>hi||(v>=lo&&(a.x+b.x)/2<=p.x);
+      if(p){const a=P[i-1]||p,b=P[i+1]||p,right=(v>hi||(v>=lo&&(a.x+b.x)/2<=p.x))&&p.x+11+sW(f(v),16)<=W-2;   // 네 자리 숫자가 오른쪽 끝에서 잘리면 왼쪽에
         t+=mark(m,v,p.x,p.y,6,last)+sTxt(p.x+(right?11:-11),p.y+5.5,f(v),16,last?'#FFCB05':'#fff','',right?'start':'end')}
       t+=`<rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${m}"/>`});
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}${t}${sStrip(g,ms,W,8,W-16,yb+8)}</svg></div>`}
