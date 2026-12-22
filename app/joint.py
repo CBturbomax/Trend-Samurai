@@ -21,6 +21,7 @@ from .sources import trends
 _RUN = set()
 _LOCK = threading.Lock()   # 크기 비교끼리도 한 번에 하나씩만 구글에 물음
 FAIL_WAIT = 1800
+_PART = {}   # 여러 번 나눠 묻는 중에 막히면, 받은 조각은 두었다가 다음 시도 때 나머지만 물음 {열쇠: (시각, {조각 번호: 자료})}
 
 
 def _key(names, gprop, geo):
@@ -37,11 +38,56 @@ def _paused_until():
     return until if until > time.time() else 0.0
 
 
+def compose(names, gprop, geo):
+    """이미 받아 둔 크기 비교 여러 개를 이어 붙여 만듦(구글에 새로 묻지 않음).
+
+    첫 키워드(names[0])가 같이 든 묶음끼리는 그 키워드 값의 비율로 기준을 맞출 수 있음 — _compute 가 조각을 잇는 것과 같은 방법.
+    다 채워지지 않으면 None."""
+    a0, need, base, series, ats, ups = names[0], set(names), None, {}, [], []
+    pre = _key([], gprop, geo)
+    src = []
+    for r in q("SELECT key, value, updated_at FROM meta WHERE key LIKE ? AND key NOT LIKE '%:fail'", (pre + "%",)):
+        o = json.loads(r["value"])
+        if o.get("geo") == geo and a0 in o["series"] and time.time() - r["updated_at"] < 7 * 86400:
+            src.append((len(need & set(o["series"])), r["updated_at"], o))
+    for _, up, o in sorted(src, key=lambda t: (-t[0], -t[1])):
+        new = [n for n in names if n in o["series"] and n not in series]
+        if not new:
+            continue
+        a = o["series"][a0]
+        if base is None:
+            base, f = a, 1.0
+        else:
+            common = [w for w in base if w in a]
+            sa, sr = sum(a[w] for w in common), sum(base[w] for w in common)
+            if len(common) < 100 or not sa or not sr:
+                continue
+            f = sr / sa
+        for n in new:
+            series[n] = {w: v * f for w, v in o["series"][n].items()}
+        ats.append(o["at"])
+        ups.append(up)
+    if set(series) != need:
+        return None
+    weeks = sorted(set.intersection(*(set(s) for s in series.values())))
+    mx = max((s[w] for s in series.values() for w in weeks), default=0)
+    if len(weeks) < 100 or not mx:
+        return None
+    out = {"at": min(ats), "anchor": a0, "geo": geo, "composed": len(ats),
+           "series": {n: {w: round(series[n][w] / mx * 100, 2) for w in weeks} for n in names}}
+    return out, min(ups)
+
+
 def get(names, gprop="web", geo="WW"):
     """캐시(7일)가 있으면 그것, 없거나 오래됐으면 뒤에서 새로 받기 시작."""
     k = _key(names, gprop, geo)
     row = q("SELECT value, updated_at FROM meta WHERE key=?", (k,))
     old = json.loads(row[0]["value"]) if row else None
+    if not row:
+        c = compose(names, gprop, geo)
+        if c:
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k, json.dumps(c[0], ensure_ascii=False), c[1]))
+            return c[0]
     stale = not row or time.time() - row[0]["updated_at"] > 7 * 86400
     if stale and k not in _RUN:
         fail = q("SELECT updated_at FROM meta WHERE key=?", (k + ":fail",))
@@ -117,14 +163,18 @@ def _compute(names, gprop, geo, k):
         g = "" if gprop == "web" else gprop
         vals, ref = {anchor: None}, None
         chunks = [rest[i:i + 4] for i in range(0, len(rest), 4)] or [[]]
-        for ch in chunks:
+        if k not in _PART or time.time() - _PART[k][0] > 86400:
+            _PART[k] = (time.time(), {})
+        part = _PART[k][1]
+        for ci, ch in enumerate(chunks):
             ask = [anchor] + [t for _, t in ch]
-            data = _ask(ask, g, geo)
+            data = part.get(ci) or _ask(ask, g, geo)
             done = {t: {w: v for w, v, p in rows if not p} for t, rows in data.items()}
             # 구글이 막기 직전엔 '대부분 0' 엉터리 표본을 줌 → 가장 큰 검색어도 최근 2년 절반 넘게 0이면 버림
             big = max(done.values(), key=lambda s: sum(s.values()), default={})
             if not big or _zeros([big[w] for w in sorted(big)]) >= 0.5:
                 raise trends.TrendsBlocked("엉터리 표본(대부분 0)")
+            part[ci] = data
             a = done.get(anchor, {})
             if ref is None:
                 ref, f = a, 1.0
@@ -146,6 +196,7 @@ def _compute(names, gprop, geo, k):
         out = {"at": dt.date.today().isoformat(), "anchor": anchor, "terms": terms, "geo": geo, "series": series}
         x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k, json.dumps(out, ensure_ascii=False), time.time()))
         x("DELETE FROM meta WHERE key=?", (k + ":fail",))
+        _PART.pop(k, None)
         if gprop == "web":
             fill_missing(out)
     except Exception as e:

@@ -766,8 +766,8 @@ const PEERS={};   // 키워드 → 같이 볼 키워드들(여러 묶음이면 �
 PEER_GROUPS.forEach(g=>g.names.forEach(n=>g.names.forEach(x=>{if(x!==n)(PEERS[n]||(PEERS[n]=[])).includes(x)||PEERS[n].push(x)})));
 // 크기 비교에서 혼자 튄 값·2026년 봄 일괄 급등을 축 기준에서 뺄 묶음(니베아·세라비가 그때 크게 튀어 다른 선이 눌림)
 const TRIM=new Set(PEER_GROUPS.find(g=>g.title==='글로벌 화장품').names);
-// 같이 보는 선 색: 묶음 안 자리로 정함(흐름·크기 비교가 같은 색). 8개까지는 PAL, 넘으면 겹치지 않는 색을 이어 씀
-const GPAL=[...PAL,'#FFCB05','#F06EB0','#2FA866','#8C8CFF','#B98A5E','#FFFFFF'];
+// 같이 보는 선 색: 묶음 안 자리로 정함(흐름·크기 비교가 같은 색). 8개까지는 PAL, 넘으면 14색
+const GPAL=[...PAL.slice(0,7),'#FFCB05','#FFFFFF','#FF5DC0','#2FA866','#8C8CFF','#B98A5E','#B0BEC5'],gcol=(i,n)=>(n>PAL.length?GPAL:PAL)[i%(n>PAL.length?GPAL:PAL).length];
 // 한 브랜드의 하위 라인(세이코5·프레사지 등)은 따로 두지 않고 부모 키워드 안에서 한 차트로
 const FAMILY={binggrae:['melona','banana milk'],seiko:['seiko 5','seiko presage','grand seiko'],casio:['g-shock'],arcteryx:['veilance'],'sonny angel':['smiski'],hasbro:['magic the gathering'],'takara tomy':['beyblade x'],refa:['refa dryer','refa straight iron','refa shower head','refa brush','refa carat'],'estrogen patch':['climara','dotti patch','lyllana','vivelle dot','minivelle'],prada:['miu miu'],glock:['smith & wesson','ruger','sig sauer','suppressor'],kbeauty:['kbeauty brasil','kbeauty latam','kbeauty japan','kbeauty sea','kbeauty mideast','kbeauty russia']};
 // 맞수 브랜드: 모든 탭에서 한 차트로 겹쳐 비교(하위 라인과 달리 목록에선 따로 둠)
@@ -821,7 +821,7 @@ function multiChart(d,names,cid,title,kind){   // kind: gw·gy·gs(지수, 주�
     if(keep.length<2)return '';ds=keep.map(i=>ds[i]);raw=keep.map(i=>raw[i])}   // 남는 선이 하나면 라인별 차트는 안 그림(원래 단일 차트로)
   const ser=ds.map((x,i)=>{let pts=Object.fromEntries(ks.filter(k=>raw[i][k]!=null&&!(idx&&raw[i][k]===0)).map(k=>[k,raw[i][k]]));   // 지수 0 = 검색량이 너무 적어 못 잼 → 빈칸
     if(idx)pts=spikeNorm(pts);   // 보이는 기간 최고 = 100 (2026년 봄 일괄 급등 구간은 빼고)
-    const c=x===d?0:names.indexOf(x.keyword)+1;return{name:x.keyword,color:GPAL[c%GPAL.length],bold:!c,pts}});
+    const c=x===d?0:names.indexOf(x.keyword)+1;return{name:x.keyword,color:gcol(c,names.length+1),bold:!c,pts}});
   const foot=idx?'흐름 비교: 선마다 자기 최고 = 100이라 높이(검색량 크기)는 비교 안 됨 · 크기는 위 [크기 비교] 버튼 · 2026년 3~7월 일괄 급등과 혼자 튄 값은 빼고 100에서 자름'
     :kind==='pn'||kind==='tt'?'상대 지수라 선끼리 높이 비교는 조심.':'';
   const o=kind==='rm'||kind==='fm'||kind==='am'?{months:ks,cur:null}:{daily:true,months:ks,cur:null};
@@ -831,9 +831,10 @@ function multiChart(d,names,cid,title,kind){   // kind: gw·gy·gs(지수, 주�
 // 하위 라인(FAMILY)이 있으면 부모 키워드 화면의 모든 탭에서 한 차트로 겹쳐 보여 줌
 function famChart(d,kind,cid,title){const [f,w]=grpOf(d.keyword);return f?multiChart(d,f,cid,`${title} · ${d.keyword} ${w}`,kind):''}
 function peerChart(d){const p=PEERS[d.keyword];return p&&S.geo!=='JP'?multiChart(d,p,'peer-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`,'gw'):''}
-function jointBox(names,cols,cid,title,cmp,trim){   // 크기 비교: 같이 요청해 받은 값(전체 최고=100) — 선끼리 높이 비교 가능(묶음·아무 키워드 선택 공통)
+function jointBox(names,cols,cid,title,cmp,trim,ask){   // ask: 구글에 물을 순서(같은 묶음이면 화면이 달라도 한 번 받은 값을 같이 씀)
+    // 크기 비교: 같이 요청해 받은 값(전체 최고=100) — 선끼리 높이 비교 가능(묶음·아무 키워드 선택 공통)
   if(S.geo!=='WW'&&S.geo!=='US')return '<div class="box dim">크기 비교는 전세계·미국만 돼요.</div>';
-  const key=names.join('|'),ck=S.geo+':'+key,J=S.joint||(S.joint={});
+  const key=(ask||names).join('|'),ck=S.geo+':'+key,J=S.joint||(S.joint={});
   if(!J[ck]||J[ck].pending){if(!J['_'+ck]){J['_'+ck]=1;
     const poll=()=>api('/api/joint?geo='+S.geo+'&names='+encodeURIComponent(key)).then(r=>{J[ck]=r;if(r.pending)setTimeout(poll,r.blocked?300000:30000);render()}).catch(()=>{J['_'+ck]=0});poll()}
     const b=J[ck]&&J[ck].blocked;
@@ -848,7 +849,7 @@ function jointBox(names,cols,cid,title,cmp,trim){   // 크기 비교: 같이 요
 function jointChart(d){
   let [f,w]=grpOf(d.keyword);if(!f&&PEERS[d.keyword]){f=PEERS[d.keyword];w='비교'}if(!f)return '';
   const names=[d.keyword,...f];
-  return jointBox(names,names.map((_,i)=>GPAL[i%GPAL.length]),'joint-'+S.geo+'-'+d.keyword,`구글 · 검색량 크기 비교 (${GEO[S.geo]}, 주간) · ${d.keyword} ${w}`,0,TRIM.has(d.keyword))}
+  return jointBox(names,names.map((_,i)=>gcol(i,names.length)),'joint-'+S.geo+'-'+d.keyword,`구글 · 검색량 크기 비교 (${GEO[S.geo]}, 주간) · ${d.keyword} ${w}`,0,TRIM.has(d.keyword),[...TRIM].length===names.length&&names.every(n=>TRIM.has(n))?[...TRIM]:null)}
 function hasGrp(d){return !!(grpOf(d.keyword)[0]||PEERS[d.keyword])}
 function gscaleBar(d){if(!hasGrp(d))return '';const c=S.gscale||'shape';return `<div class="filters" style="margin:18px 0 -6px"><div class="toggle-group">${[['shape','흐름 비교'],['size','크기 비교']].map(([k,n])=>`<button class="toggle gscale ${c===k?'on':''}" data-r="${k}">${n}</button>`).join('')}</div></div>`}
 function viewGoogle(d){return gscaleBar(d)+(hasGrp(d)&&S.gscale==='size'?jointChart(d):(peerChart(d)||famChart(d,'gw','fam-gw-'+S.geo,`구글 · 검색 관심도 (${GEO[S.geo]}, 주간)`)||trendChart(d,'web')))+(S.geo==='JP'?'':famChart(d,'gs','fam-gs','구글 쇼핑 · 검색 관심도 (전세계, 주간)')||shopChart(d))}   // 같이 볼 키워드가 있으면 한 차트로(범례로 끄고 켬)
