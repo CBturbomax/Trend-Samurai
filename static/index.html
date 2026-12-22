@@ -1030,7 +1030,7 @@ const wkRng=m=>{const a=new Date(m+'T00:00:00'),b=new Date(a.getTime()+6*864e5);
 function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별, 고정값) + 로워처(주간, 자동 갱신)
   const all=d.months,ms=visMonths(all),O=d.offpath,yoy={},part=d.offpath_partial||{};
   all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(O[p])yoy[m]=(O[m]/O[p]-1)*100});
-  const lm=all[all.length-1],wk=d.weeks,lw=wk[wk.length-1];
+  const lm=all[all.length-1],wk=d.weeks,lw=wk.filter(w=>d.rw_brk[w]!=null).pop()||wk[wk.length-1];
   const N={},B=d.rw_brk,C={};wk.forEach(w=>{if(d.rw_new[w]!=null)N[w]=d.rw_new[w]/1e4;if(d.rw_ccu[w]!=null)C[w]=d.rw_ccu[w]*100});
   OT.rof=m=>`<b>${om(m)}</b>${part[m]?' (1~5일)':''}<br>일주일에 새로 뜬 게임 ${onum(O[m])}개`+(yoy[m]!=null?`<br>전년비 <b>${opct(yoy[m])}</b>`:'');
   OT.rw=w=>`<b>${wkRng(w)}</b><br>신규 게임 ${onum(d.rw_new[w])}개<br>브레이크아웃 ${onum(B[w])}개<br>평균 동접 ${C[w]!=null?onum(C[w])+'만 명':'–'}`;
