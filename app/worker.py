@@ -1031,6 +1031,10 @@ def _trends_store(job, kind, t, pts, n, others, zf):
         x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"tr_none:{kid}:{gp}:{geo}:{kind}", "1", time.time()))
         return _set(job, "done", "데이터 없음(검색량 부족)")
     new = [(w, round(v * 100 / mx, 1), p) for w, v, p in pts]
+    if topic:   # 구글이 늦게 만든 주제: 생기기 전 구간을 검색어 값으로 이어 줌
+        full = topics.join({w: v for w, v, p in new if not p}, topics.ref(kid, gp, geo, kind))
+        top = max(max(full.values(), default=0), 100) / 100
+        new = [(w, round(full.get(w, v) / top, 1), p) for w, v, p in new]
     if kind == "W":
         old = {r["week"]: r["value"] for r in q("SELECT week, value FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? ORDER BY week", (kid, gp, geo))}
     else:

@@ -89,10 +89,10 @@ def _node(n, terms):
 
 
 # ── 이어 붙이기 ──────────────────────────────────────────
-def _fit(raw, shape):
+def _fit(raw, shape, need=52):
     """요청 속 값(raw) = 모양(shape) × m. → (m, 평균 raw 값, 어긋난 정도)"""
     ws = [w for w in raw if w in shape and not SPIKE[0] <= w <= SPIKE[1]]
-    if len(ws) < 52:
+    if len(ws) < need:
         return None
     a, b, c = sum(raw[w] for w in ws), sum(shape[w] for w in ws), sum(raw[w] * shape[w] for w in ws)
     if c <= 0:
@@ -121,7 +121,17 @@ def _build(geo):
         reqs.append((r["id"], r["at"], r["src"], {"series": ser}))
     names = {n for _, _, _, d in reqs for n in d["series"]}
     kids = {r["name"]: r["id"] for r in q("SELECT id, name FROM keywords")}
-    shape, at = {}, {}
+    shape, at, since, term = {}, {}, {}, {}
+    big = lambda n: max((d["series"][n] for _, _, _, d in reqs if n in d["series"]), key=lambda s: sum(s.values()) / max(1, len(s)))   # 요청 원자료 중 가장 또렷한 것
+    for n in names:   # 구글이 늦게 만든 주제: 생기기 전 0은 크기를 잴 때 빼고, 모양은 검색어 값으로 이음
+        if n.endswith(T) and _nm(n) in kids and _nm(n) not in topics.VAGUE:
+            o = {r["week"]: r["value"] for r in q(f"SELECT week, value FROM {'trends_w_term' if _nm(n) in live else 'trends_w'} WHERE keyword_id=? AND gprop=? AND geo=? AND partial=0", (kids[_nm(n)], gp, gg))}
+            a = topics.late(big(n), o)
+            if a:
+                since[n], term[n] = a[0], o
+    for *_, d in reqs:
+        for n in since.keys() & d["series"].keys():
+            d["series"][n] = {w: v for w, v in d["series"][n].items() if w >= since[n]}
     for n in names:
         if _nm(n) not in kids:
             continue
@@ -135,20 +145,24 @@ def _build(geo):
             if at[n] < "2001":   # 크기 비교 값으로 채워 둔 것(fill_missing)
                 at[n] = dt.date.fromtimestamp(max(t for _, t, _, d in reqs if n in d["series"])).isoformat()
         else:   # 아직 흐름 값이 없으면 요청 원자료 중 가장 또렷한 것을 모양으로
-            best = max((d["series"][n] for _, _, _, d in reqs if n in d["series"]), key=lambda s: sum(s.values()) / max(1, len(s)))
+            best = _whole(big(n), n, since, term)
             if sum(best.values()) > 0:
                 shape[n] = best
                 at[n] = dt.date.fromtimestamp(max(t for _, t, _, d in reqs if n in d["series"])).isoformat()
     for n in list(shape):   # 흐름 값이 같이 받은 값들과 전부 딴판이면(엉터리 표본) 같이 받은 값을 모양으로
-        fs = [f for f in (_fit(d["series"][n], shape[n]) for _, _, _, d in reqs if n in d["series"]) if f and f[1] >= 3]
+        fs = [f for f in (_fit(d["series"][n], shape[n], 20 if n in since else 52) for _, _, _, d in reqs if n in d["series"]) if f and f[1] >= 3]
         if fs and min(f[2] for f in fs) > 0.5:
             _, t, best = max(((sum(d["series"][n].values()), t, d["series"][n]) for _, t, _, d in reqs if n in d["series"]), key=lambda v: v[0])
-            shape[n], at[n] = best, dt.date.fromtimestamp(t).isoformat()
-    raw, adj, bad = {}, {n: [] for n in shape}, []
+            shape[n], at[n] = _whole(best, n, since, term), dt.date.fromtimestamp(t).isoformat()
+    raw, adj, bad, pair = {}, {n: [] for n in shape}, [], {}
     for rid, _, src, d in reqs:
         pts = []
+        for n in [n for n in d["series"] if not n.endswith(T) and n + T in d["series"]]:   # 주제와 검색어를 한 요청에서 같이 물은 것: 둘 다 재던 주만 견줌
+            a, b = d["series"][n + T], d["series"][n]
+            ws = [w for w in a if w in b and not SPIKE[0] <= w <= SPIKE[1]]
+            pair.setdefault(n, []).append((sum(a[w] for w in ws) / max(1, len(ws)), sum(b[w] for w in ws) / max(1, len(ws))))
         for n, s in d["series"].items():
-            f = _fit(s, shape[n]) if n in shape else None
+            f = _fit(s, shape[n], 20 if n in since else 52) if n in shape else None
             if not f:
                 continue
             raw[(rid, n)] = f
@@ -173,10 +187,20 @@ def _build(geo):
     size = {}
     for c in comp.values():
         size[c] = size.get(c, 0) + 1
-    g = {"t": time.time(), "shape": shape, "at": at, "raw": raw, "adj": adj, "comp": comp, "bad": bad, "last": reqs[-1][0] if reqs else 0, "n": len(reqs), "jp": gg == "JP",
+    g = {"t": time.time(), "shape": shape, "at": at, "raw": raw, "adj": adj, "comp": comp, "pair": pair, "since": since, "bad": bad, "last": reqs[-1][0] if reqs else 0, "n": len(reqs), "jp": gg == "JP",
          "main": max(size, key=size.get) if size else None, "size": size}
     g["scale"], g["cost"] = _walk(g, _hub(g)) if g["main"] else ({}, {})
     return g
+
+
+def _whole(s, n, since, term):
+    """늦게 생긴 주제(since 뒤만 남긴 값)의 앞을 검색어 값 × 비율로 채운 모양."""
+    if n not in since:
+        return s
+    ws = [w for w in s if w in term[n] and not SPIKE[0] <= w <= SPIKE[1]]
+    b = sum(term[n][w] for w in ws)
+    r = sum(s[w] for w in ws) / b if b else 0
+    return {**{w: round(v * r, 2) for w, v in term[n].items() if w < since[n]}, **s}
 
 
 def graph(geo, new=False):
@@ -539,13 +563,13 @@ def ratio(geo, name):
 def _ratio(g, name):
     """주제로 잰 크기 ÷ 검색어로 잰 크기(둘 다 또렷이 알 때만)."""
     a, b = name + T, name
-    both = [(g["raw"][(rid, a)][1], g["raw"][(rid, b)][1]) for rid, n in g["raw"] if n == a and (rid, b) in g["raw"]]
+    both = g["pair"].get(name)
     if both and max(max(p) for p in both) >= 5:   # 한 요청에서 같이 물었으면 그대로 견줌
         va, vb = max(both, key=max)
         return va / max(vb, 0.1)
     if g["cost"].get(a, 9) > 0.8 or g["cost"].get(b, 9) > 0.8:
         return None
-    ws = [w for w in g["shape"][a] if w in g["shape"][b] and not SPIKE[0] <= w <= SPIKE[1]][-104:]
+    ws = [w for w in g["shape"][a] if w in g["shape"][b] and w >= g["since"].get(a, "") and not SPIKE[0] <= w <= SPIKE[1]][-104:]
     y = sum(g["shape"][b][w] for w in ws) * g["scale"][b]
     return sum(g["shape"][a][w] for w in ws) * g["scale"][a] / y if y else None
 
@@ -562,6 +586,8 @@ def fill_missing(out):
     원래 수집은 그대로 진행되고, 받으면 통째로 바뀜. 이미 받은 자료는 건드리지 않음."""
     for n, s in (out.get("series") or {}).items():
         kid = q("SELECT id FROM keywords WHERE name=?", (_nm(n),))
+        if n.endswith(T) and n in graph(out["geo"])["since"]:   # 늦게 생긴 주제는 앞을 이어 붙인 모양으로
+            s = graph(out["geo"])["shape"].get(n) or s
         mx = max(s.values(), default=0)
         if not kid or mx <= 0:
             continue

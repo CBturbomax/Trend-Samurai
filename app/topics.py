@@ -25,7 +25,7 @@ GAP = 8
 SPIKE = ("2026-03-15", "2026-07-05")   # 상관없는 키워드가 같이 튄 구간 → 견줄 때 뺌
 WEEKLY = [("web", "WW", 0), ("youtube", "WW", 1), ("web", "US", 3), ("youtube", "US", 3), ("froogle", "WW", 4)]
 MONTHLY = [("web", "WW", 6), ("youtube", "WW", 6), ("web", "US", 6), ("youtube", "US", 6)]
-OK_TYPE = re.compile(r"^topic$|compan|brand|corporation|store|retail|chain|game|toy|character|product|software|cosmetic|skin ?care|manufactur|drink|food|noodle|restaurant|franchise|medication|clothing|footwear|website|app\b|platform", re.I)
+OK_TYPE = re.compile(r"^topic$|compan|brand|corporation|store|retail|chain|game|toy|character|product|software|cosmetic|skin ?care|manufactur|drink|food|noodle|restaurant|franchise|medication|clothing|footwear|website|app\b|platform|^주제$|회사|기업|브랜드|체인|화장품", re.I)
 AUTO = True   # seed/topics.json 에 없는(새로 넣은) 키워드는 이름이 똑같은 주제를 저절로 고름. 이상하면 check·narrow 가 걸러 검색어로 되돌림
 _C = {"t": 0.0, "mid": {}, "bad": set()}
 
@@ -145,6 +145,39 @@ def _step(v, r, ks, wk):
         if z > lim or z < 1 / lim:
             return f"{ks[i + n + gap // 2][:7]}쯤 갑자기 {'뜀' if z > 1 else '꺾임'}"
     return ""
+
+
+def late(new, old):
+    """구글이 늦게 만든 주제인가(아누아·라부부 등: 앞은 통째로 0, 어느 주부터 검색어와 나란히 감). → (시작한 주나 달, 주제 ÷ 검색어) 또는 None."""
+    ks = sorted(k for k in new if k in old)
+    wk = bool(ks) and len(ks[0]) == 10
+    need, pre, n = (20, 5, 4) if wk else (6, 2, 1)
+    if len(ks) < need + pre:
+        return None
+    out = lambda k: SPIKE[0][:len(k)] <= k <= SPIKE[1][:len(k)]
+    tail = [k for k in ks if not out(k)][-need:]
+    so = sum(old[k] for k in tail)
+    r = sum(new[k] for k in tail) / so if so else 0
+    if r <= 0:
+        return None
+    ok = [sum(new[k] for k in ks[i:i + n]) >= 0.5 * r * sum(old[k] for k in ks[i:i + n]) for i in range(len(ks) - n + 1)]
+    i = max((j + 1 for j, v in enumerate(ok) if not v), default=0)   # 여기서부터는 끝까지 검색어와 나란함
+    while 0 < i < len(ks) - 1 and new[ks[i]] < 0.5 * r * old[ks[i]]:   # 묶음 평균에 가려진 앞의 0 은 빼고 시작
+        i += 1
+    if i < pre or len(ks) - i < need:
+        return None
+    a, b = sum(new[k] for k in ks[:max(1, i - 8)]), sum(old[k] for k in ks[:max(1, i - 8)])
+    if b <= 0 or a / b > 0.1 * r:   # 앞에 찾은 사람이 아예 없었거나(채울 것 없음), 0이 아니라 작게라도 재던 주제(늦게 생긴 게 아님)
+        return None
+    use = [k for k in ks[i:] if not out(k)]
+    so = sum(old[k] for k in use)
+    return (ks[i], sum(new[k] for k in use) / so) if so else None
+
+
+def join(new, old):
+    """늦게 생긴 주제면 생기기 전 구간을 검색어 값 × 비율로 채움(안 그러면 예전이 통째로 0). 아니면 그대로."""
+    a = late(new, old)
+    return {k: old[k] * a[1] if k < a[0] and k in old else v for k, v in new.items()} if a else new
 
 
 def check(new, old):
@@ -442,13 +475,14 @@ def audit():
     return {"ko": q("SELECT COUNT(*) n FROM topics WHERE name LIKE '% ← ko:%'")[0]["n"], "다른 주제": other, "이름이 표기에 없음": narrow_}
 
 
-RULE = "4"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
+RULE = "5"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
 
 
 def forgive():
+    """검사 기준을 고쳤을 때 옛 기준으로 버린 주제를 한 번 다시 봄. 이미 다른 주제로 바꾼 키워드는 그대로 둠."""
     if (q("SELECT value FROM meta WHERE key='topic_rule'") or [{"value": ""}])[0]["value"] != RULE:
-        vs = ",".join("?" * len(VAGUE))
-        x(f"DELETE FROM topic_bad WHERE why LIKE '%쯤부터 0' OR keyword_id IN (SELECT id FROM keywords WHERE name IN ({vs}))", tuple(VAGUE))
+        x("DELETE FROM topic_bad WHERE (why LIKE '%쯤부터 0' OR why LIKE '%거의 0' OR why LIKE '%좁은 주제') AND NOT EXISTS "
+          "(SELECT 1 FROM gbasis b WHERE b.keyword_id=topic_bad.keyword_id AND b.gprop=topic_bad.gprop AND b.geo=topic_bad.geo AND b.kind=topic_bad.kind)")
         x("INSERT OR REPLACE INTO meta VALUES('topic_rule',?,?)", (RULE, time.time()))
         _load(True)
 
