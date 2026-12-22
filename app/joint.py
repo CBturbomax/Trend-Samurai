@@ -77,6 +77,34 @@ def _zeros(vals):
     return sum(1 for v in vals if not v) / len(vals) if vals else 1.0
 
 
+def fill_missing(out):
+    """아직 구글 줄을 기다리는 키워드의 '흐름 비교' 주간 선을, 크기 비교로 이미 받아 둔 값으로 먼저 채움.
+
+    같은 구글 주간 값이라 자기 최고를 100으로 다시 맞추면 흐름은 같음. updated_at 을 옛날로 적어
+    원래 수집은 그대로 진행되고, 받으면 통째로 바뀜. 이미 받은 자료는 건드리지 않음."""
+    for n, s in (out.get("series") or {}).items():
+        kid = q("SELECT id FROM keywords WHERE name=?", (n,))
+        mx = max(s.values(), default=0)
+        if not kid or mx <= 0:
+            continue
+        kid = kid[0]["id"]
+        if q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='web' AND geo=? LIMIT 1", (kid, out["geo"])):
+            continue
+        for w, v in s.items():
+            x("INSERT OR IGNORE INTO trends_w VALUES(?,?,?,?,?,?,?)",
+              (kid, "web", out["geo"], w, round(v / mx * 100, 1), 0, "2000-01-01T00:00:00+00:00"))
+        print("joint fill:", n, out["geo"], len(s), flush=True)
+
+
+def fill_all():
+    """서버 시작 때: 저장돼 있는 크기 비교 값으로 빈 키워드를 채움."""
+    for r in q("SELECT value FROM meta WHERE key LIKE 'joint:web:%' AND key NOT LIKE '%:fail'"):
+        try:
+            fill_missing(json.loads(r["value"]))
+        except Exception as e:
+            print("joint fill 실패", type(e).__name__, e, flush=True)
+
+
 def _compute(names, gprop, geo, k):
     try:
         terms = {}
@@ -118,6 +146,8 @@ def _compute(names, gprop, geo, k):
         out = {"at": dt.date.today().isoformat(), "anchor": anchor, "terms": terms, "geo": geo, "series": series}
         x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k, json.dumps(out, ensure_ascii=False), time.time()))
         x("DELETE FROM meta WHERE key=?", (k + ":fail",))
+        if gprop == "web":
+            fill_missing(out)
     except Exception as e:
         print("joint:", names, geo, type(e).__name__, e, flush=True)
         x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k + ":fail", f"{type(e).__name__}: {e}"[:200], time.time()))

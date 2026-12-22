@@ -188,6 +188,11 @@ async def lifespan(app):
         print("amzfix: 다시 받을 키워드", bad, flush=True)
     for k in q("SELECT id FROM keywords"):   # 새로 생긴 수집 항목이 있으면 기존 키워드에도 채움
         worker.enqueue_keyword(k["id"])
+    # 사용자가 먼저 보고 싶어 한 키워드의 전세계 주간 자료를 이 순서로 맨 앞에(12/22). 요청 간격은 그대로
+    for i, n in enumerate(("la roche posay", "loreal", "lancome", "nivea")):
+        x("UPDATE jobs SET priority=? WHERE kind='trends' AND gprop='web' AND geo='WW' AND month='W' AND status='queued' "
+          "AND keyword_id=(SELECT id FROM keywords WHERE name=?)", (-19 + i, n))
+    from . import joint; joint.fill_all()   # 줄을 기다리는 키워드는 크기 비교로 받아 둔 같은 구글 값으로 먼저 채움
     worker.start()
     sched = BackgroundScheduler()
     sched.add_job(worker.daily_refresh, "cron", hour=C.DAILY_HOUR, minute=10)
@@ -1706,7 +1711,7 @@ def joint_get(names: str, g: str = "web", geo: str = "WW"):
     from . import joint
     if geo not in ("WW", "US"):
         raise HTTPException(400, "전세계·미국만")
-    return joint.get([n for n in names.split("|") if n][:10], g, geo)
+    return joint.get([n for n in names.split("|") if n][:16], g, geo)
 
 
 # ── 추가 후보 ──────────────────────────────────────────
