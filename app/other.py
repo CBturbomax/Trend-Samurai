@@ -31,7 +31,7 @@ from . import amazon
 # 여러 지표를 한 탭에 보이려면 '+' 로 이음
 OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees+ship_blokees", "bandai": "ship_bandai", "binggrae": "ship_binggrae", "buldak": "walmart_samyang+ship_samyang",
                "medicube": "walmart_medicube+ship_apr", "nissin": "walmart_nissin", "anker": "walmart_anker",
-               "kbeauty": "ship_silicon2"}
+               "kbeauty": "ship_silicon2", "muse ai": "web_muse"}
 
 
 def for_keyword(name):
@@ -55,6 +55,7 @@ def init():
     wm_init()
     ship_init()
     amazon.init()
+    web_init()
 
 
 def _now():
@@ -143,7 +144,8 @@ def _loop():
     while True:
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
                          ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube),
-                         ("walmart_nissin", refresh_nissin), ("walmart_anker", refresh_anker)):
+                         ("walmart_nissin", refresh_nissin), ("walmart_anker", refresh_anker),
+                         ("web_muse", refresh_web_muse)):
             if _due(name):
                 _meta(f"other:{name}:try", _now())
                 fn()
@@ -792,3 +794,80 @@ def high_series(oid):
 # ───────────── 아마존 블로키 판매 이력(키파 이력, Apify 경유) — app/amazon.py ─────────────
 DATA["amazon_blokees"] = amazon.data
 REFRESH["amazon_blokees"] = lambda: amazon.refresh()
+
+
+# ───────────── 사이트 하루 접속 순위 (시스코 엄브렐라 상위 100만 주소) ─────────────
+"""시스코가 매일 공개하는 '가장 많이 불린 주소 100만 개' 목록에서 한 사이트의 순위만 뽑음(키·가입 없음).
+- 방문자 수가 아니라 순위. 그 주소를 부른 서로 다른 접속 주소(IP) 수 기준이라 웹·앱 접속이 섞임. 숫자가 작을수록 많이 씀.
+- 날짜별 파일이 남아 있어 과거도 받을 수 있음. 하루 파일은 1~2일 뒤에 올라옴(없으면 404).
+- 하루 방문자 수(시밀러웹)는 유료 API 뿐이라 순위로 대신함(2026-12-22 조사).
+"""
+WEB = {"web_muse": ("muse.ai", "2026-09-08")}   # 이름 → (주소, 출시일)
+UMB_URL = "https://s3-us-west-1.amazonaws.com/umbrella-static/top-1m-{d}.csv.zip"
+UMB_PAGE = "https://s3-us-west-1.amazonaws.com/umbrella-static/index.html"
+
+
+def web_init():
+    for oid in WEB:
+        for p in _seed_rows(C.ROOT / "seed" / "other" / f"{oid}.csv"):
+            _put(oid, p[0], float(p[1]), 0, replace=False)
+
+
+def parse_umbrella(blob, domain):
+    """하루 파일(zip) → 순위. 목록에 없으면 None, 목록이 짧으면(깨진 파일) 오류."""
+    import io
+    import zipfile
+    want, rank, n = domain.encode(), None, 0
+    with zipfile.ZipFile(io.BytesIO(blob)) as z, z.open(z.namelist()[0]) as fh:
+        for line in fh:   # 한 줄씩 읽어 메모리를 아낌
+            n += 1
+            r, _, name = line.strip().partition(b",")
+            if name == want:
+                rank = int(r)
+    if n < 500000:
+        raise ValueError(f"순위 목록이 {n}줄뿐 — 파일이 깨졌거나 형식이 바뀌었을 수 있음")
+    return rank
+
+
+def refresh_web(oid):
+    """마지막으로 확인한 날 다음 날부터 올라와 있는 날까지 채움."""
+    domain, first = WEB[oid]
+    try:
+        have = q("SELECT MAX(month) AS m FROM other_monthly WHERE metric=?", (oid,))[0]["m"] or first
+        seen = (q("SELECT value FROM meta WHERE key=?", (f"other:{oid}:upto",)) or [{"value": ""}])[0]["value"]
+        day, today, added = dt.date.fromisoformat(max(have, seen)) + dt.timedelta(days=1), dt.datetime.utcnow().date(), 0
+        while day < today:
+            r = requests.get(UMB_URL.format(d=day), timeout=120, headers=UA)
+            if r.status_code == 404 and (today - day).days <= 4:
+                break   # 아직 안 올라옴 → 다음에 다시
+            if r.status_code != 404:   # 오래된 404는 그날 파일이 영영 없는 것 → 건너뜀
+                r.raise_for_status()
+                rank = parse_umbrella(r.content, domain)
+                if rank:
+                    _put(oid, day.isoformat(), float(rank), 0)
+                    added += 1
+            _meta(f"other:{oid}:upto", day.isoformat())
+            day += dt.timedelta(days=1)
+            time.sleep(1)
+        latest = q("SELECT MAX(month) AS m FROM other_monthly WHERE metric=?", (oid,))[0]["m"]
+        _meta(f"other:{oid}:ok", f"{_now()}|{latest}|{added}")
+        _meta(f"other:{oid}:err", "")
+        return {"ok": True, "added": added, "latest": latest}
+    except Exception as e:
+        _meta(f"other:{oid}:err", f"{_now()}|{type(e).__name__}: {e}"[:300])
+        return {"ok": False, "error": str(e)[:200]}
+
+
+def refresh_web_muse():
+    return refresh_web("web_muse")
+
+
+def web_data(oid):
+    ok = (q("SELECT value FROM meta WHERE key=?", (f"other:{oid}:ok",)) or [{"value": ""}])[0]["value"]
+    err = (q("SELECT value FROM meta WHERE key=?", (f"other:{oid}:err",)) or [{"value": ""}])[0]["value"]
+    return {"domain": WEB[oid][0], "launch": WEB[oid][1], "rank": _om(oid), "updated": ok.split("|")[0] if ok else "",
+            "error": err, "source": UMB_PAGE}
+
+
+REFRESH["web_muse"] = refresh_web_muse
+DATA["web_muse"] = lambda: web_data("web_muse")

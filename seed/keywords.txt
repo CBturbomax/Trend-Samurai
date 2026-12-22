@@ -161,3 +161,4 @@ dotti patch           # 암닐 AMRX — 에스트로겐 패치 화면에 겹쳐 
 lyllana               # 암닐 AMRX — 에스트로겐 패치 화면에 겹쳐 봄
 vivelle dot           # 노벤(히사미쓰제약 4530) — 에스트로겐 패치 화면에 겹쳐 봄
 minivelle             # 노벤(히사미쓰제약 4530) — 에스트로겐 패치 화면에 겹쳐 봄
+muse ai               # 메타 META AI 비서(muse.ai, 26년 9월 출시) — 기타 지표에 하루 접속 순위
