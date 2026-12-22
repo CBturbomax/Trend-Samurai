@@ -1057,7 +1057,7 @@ function webRankBody(id,d){
   const keys=k=>[...new Set(L.flatMap(z=>Object.keys(z[k])))].sort(),full=(a,b)=>{const r=[];let[y,m]=[+a.slice(0,4),+a.slice(5)];for(;;){const k=y+'-'+String(m).padStart(2,'0');r.push(k);if(k>=b)return r;m+=3;if(m>12){m=1;y++}}};
   const q0=keys('q'),qs=full(d.from||q0[0],q0[q0.length-1]),wk=keys('w').filter(w=>w>=(d.weekly||'')).slice(-26);
   const o={rank:true,f:kRank};
-  let r=oPanel(ICO.other+esc(d.title)+' 접속 순위 — 분기별',`(단위: 천 위, 화~목 중간값) · 위로 갈수록 순위 높음${fail}`,wlegend(names)+wlines(g+'q',qs,ser('q'),{...o,lab:qLab,h:d.ai?560:480}),src)
+  let r=oPanel(ICO.other+esc(d.title)+' 접속 순위 — 분기별',`(단위: 천 위, 화~목 중간값) · ${oMobile()?'오른쪽으':'위'}로 갈수록 순위 높음${fail}`,wlegend(names)+wlines(g+'q',qs,ser('q'),{...o,lab:qLab,h:d.ai?560:480}),src)
    +oPanel(esc(d.title)+' 접속 순위 — 주별',`(단위: 천 위, 화~목 중간값) · ${wkLab(d.last)}까지`,wlegend(names)+wlines(g+'w',wk,ser('w'),{...o,lab:wkLab,tip:wkRng,h:d.ai?560:480}),src);
   if(!d.ai)return r+`<p class="desc">회색 선과 같이 움직이면 그 브랜드만의 변화가 아니라 목록 전체가 움직인 거예요(월마트·타겟 등 30곳의 중간 순위).</p>`;
   const R=d.daily,days=Object.keys(R).sort(),P={},f=v=>kRank(10**-v);days.forEach(x=>{P[x]=-Math.log10(R[x])});
