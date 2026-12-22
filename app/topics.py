@@ -477,7 +477,7 @@ def audit():
     return {"ko": q("SELECT COUNT(*) n FROM topics WHERE name LIKE '% ← ko:%'")[0]["n"], "다른 주제": other, "이름이 표기에 없음": narrow_}
 
 
-RULE = "5"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
+RULE = "6"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
 
 
 def forgive():
@@ -485,6 +485,8 @@ def forgive():
     if (q("SELECT value FROM meta WHERE key='topic_rule'") or [{"value": ""}])[0]["value"] != RULE:
         x("DELETE FROM topic_bad WHERE (why LIKE '%쯤부터 0' OR why LIKE '%거의 0' OR why LIKE '%좁은 주제') AND NOT EXISTS "
           "(SELECT 1 FROM gbasis b WHERE b.keyword_id=topic_bad.keyword_id AND b.gprop=topic_bad.gprop AND b.geo=topic_bad.geo AND b.kind=topic_bad.kind)")
+        vs = ",".join("?" * len(VAGUE))   # 견줄 검색어가 못 미더운 이름은 더 느슨한 기준으로 다시
+        x(f"DELETE FROM topic_bad WHERE keyword_id IN (SELECT id FROM keywords WHERE name IN ({vs}))", tuple(VAGUE))
         x("INSERT OR REPLACE INTO meta VALUES('topic_rule',?,?)", (RULE, time.time()))
         _load(True)
 
