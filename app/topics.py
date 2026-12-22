@@ -169,6 +169,7 @@ def enqueue():
     done = {(r["keyword_id"], r["gprop"], r["geo"], r["kind"]): r["mid"] for r in q("SELECT * FROM gbasis")}
     ja = {int(r["key"][3:]) for r in q("SELECT key FROM meta WHERE key GLOB 'ja:[0-9]*'")}
     med, n = _first(), 0
+    x("BEGIN")   # 다 세운 뒤 한꺼번에 보이게(먼저 들어간 것부터 하나씩 나가면 묶어 받지 못함)
     for k in q("SELECT id, name, category FROM keywords"):
         m = c["mid"].get(k["name"])
         if not m:
@@ -192,6 +193,7 @@ def enqueue():
                 n += 1
             elif j[0]["priority"] > p:
                 x("UPDATE jobs SET priority=? WHERE id=?", (p, j[0]["id"]))
+    x("COMMIT")
     if n:
         print("topics enqueue:", n, flush=True)
         w = q("SELECT MAX(next_at) t FROM jobs WHERE kind='trends' AND status='queued'")[0]["t"]   # 막혀 쉬는 중이거나 간격 중이면 새 줄도 같이 기다림
@@ -210,6 +212,15 @@ def _loop():
             med = _first()
             todo = q("SELECT k.id, k.name FROM keywords k LEFT JOIN krank r ON r.keyword_id=k.id ORDER BY IFNULL(k.category,'')!='뷰티', IFNULL(r.rank,9999), k.id")
             todo = sorted((k for k in todo if k["name"] not in have), key=lambda k: k["name"] not in med)
+            try:   # 키워드 이름으로는 주제가 안 나오는 것(popmart → pop mart): 다르게 불러서 한 번 더
+                alt = json.loads((ROOT / "seed" / "topic_ask.json").read_text("utf8"))
+            except (OSError, ValueError):
+                alt = {}
+            for n, ts in alt.items():
+                for t in ts:
+                    if f"{n} ← {t}" not in have:
+                        x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (f"{n} ← {t}", json.dumps(trends.suggest(t), ensure_ascii=False), time.time()))
+                        time.sleep(GAP)
             for k in todo:
                 t = q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid LIMIT 1", (k["id"],))
                 c = trends.suggest(t[0]["term"] if t else k["name"])

@@ -91,11 +91,11 @@ def _fit(raw, shape):
     ws = [w for w in raw if w in shape and not SPIKE[0] <= w <= SPIKE[1]]
     if len(ws) < 52:
         return None
-    a, b = sum(raw[w] for w in ws), sum(shape[w] for w in ws)
-    if a <= 0 or b <= 0:
+    a, b, c = sum(raw[w] for w in ws), sum(shape[w] for w in ws), sum(raw[w] * shape[w] for w in ws)
+    if c <= 0:
         return None
-    m = a / b
-    return m, a / len(ws), sum(abs(raw[w] - shape[w] * m) for w in ws) / a
+    m = c / sum(shape[w] ** 2 for w in ws)   # 큰 주일수록 무겁게: 작은 주는 구글이 0·1로 반올림해 단순 합이면 작은 키워드가 더 작게 나옴
+    return m, c / b, sum(abs(raw[w] - shape[w] * m) for w in ws) / a
 
 
 def _build(geo):
@@ -130,6 +130,11 @@ def _build(geo):
             if sum(best.values()) > 0:
                 shape[n] = best
                 at[n] = dt.date.fromtimestamp(max(t for _, t, _, d in reqs if n in d["series"])).isoformat()
+    for n in list(shape):   # 흐름 값이 같이 받은 값들과 전부 딴판이면(엉터리 표본) 같이 받은 값을 모양으로
+        fs = [f for f in (_fit(d["series"][n], shape[n]) for _, _, _, d in reqs if n in d["series"]) if f and f[1] >= 3]
+        if fs and min(f[2] for f in fs) > 0.5:
+            _, t, best = max(((sum(d["series"][n].values()), t, d["series"][n]) for _, t, _, d in reqs if n in d["series"]), key=lambda v: v[0])
+            shape[n], at[n] = best, dt.date.fromtimestamp(t).isoformat()
     raw, adj, bad = {}, {n: [] for n in shape}, []
     for rid, _, src, d in reqs:
         pts = []
