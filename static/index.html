@@ -290,6 +290,15 @@ svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}svg .wseg
 .legend.out .lg.off i{border:0;background:#7d8996!important}
 .legend.out .lg-cap{font-size:17px;font-weight:700;color:#fff;margin:0}
 .cnote{font-size:16px;line-height:1.6;color:#fff;margin-top:10px;text-align:center;word-break:keep-all}
+/* 기타 지표: 종류 바로가기 줄(내려도 위에 붙어 있음)과 종류 제목 */
+.onav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:1100px;background:var(--bg);padding:10px 0;margin-bottom:-22px}
+.onav button{padding:9px 20px;font-size:18px;font-weight:700;color:#fff;cursor:pointer;background:var(--panel);border:1px solid var(--line)}
+.onav button:hover,.onav button.on{border-color:var(--yellow);color:var(--yellow)}
+.osec{max-width:1100px;width:100%}.osec .panel-head{align-items:center}.osec .panel-head h2{font-size:30px}
+.osec .panel-head .unit{font-size:19px;font-weight:700;color:#fff;margin-left:0}.osec .panel-head .warn{color:var(--orange)}.osec .btn{margin-left:auto;padding:8px 16px;font-size:16px}
+.osec:not(.o1){margin-top:22px}
+@media(max-width:640px){.onav{gap:6px;padding:8px 0;margin-bottom:-14px}.onav button{padding:7px 11px;font-size:15px}
+  .osec .panel-head{gap:6px 12px}.osec .panel-head h2{font-size:24px}.osec .panel-head .unit{font-size:15px}.osec .btn{padding:6px 11px;font-size:13px}}
 .chart-box svg text,.owrap svg text{font-variant-numeric:tabular-nums}
 svg .enm{cursor:pointer}
 @media(max-width:640px){.ccard{padding:14px 8px 8px}.ccard .panel-head{margin-bottom:6px}.ccard .panel-head h2{font-size:22px}.ccard .panel-head .unit{font-size:15px}.ccard .panel-head h2 .ico{width:21px;height:21px}
@@ -1020,13 +1029,26 @@ async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading
   try{S.otherData[id]=await api('/api/other/'+id)}catch(e){S.otherErr=e.message}S.otherLoading=null;
   if(S.tab==='other'||S.tab==='amz')render()}
 function azSales(){const id='amazon_blokees',d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}return amazonBody(id,d)}
-function otherBody(id){
-  if(id.includes('+'))return id.split('+').map(otherBody).join('');
-  if(id.startsWith('ship_')){const d0=(S.otherData||{})[id];if(!d0){loadOther(id);return `<section class="panel"><div class="box dim">불러오는 중…</div></section>`}return shipBody(id,d0)}
-  const d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}
+/* 종류(해상 데이터·리뷰 수…)마다 한 구역. 종류가 둘 이상이면 맨 위에 바로가기 버튼과 구역 제목이 붙음.
+   자료마다 [{c:종류, sub:제목 옆 짧은 말, id:지금 갱신할 자료, fail:지난 갱신 실패, b:차트들}] 를 돌려줌. 새 종류는 OCAT 에 순서대로 더할 것 */
+const OCAT=['해상 데이터','리뷰 수','별점 수','판매 순위','신작 수','AI 게임','새로 뜬 게임','신규 게임','동시접속자','접속 순위'];
+const oNote=L=>`<section class="panel ship-note"><p>${L.filter(Boolean).join('<br>')}</p></section>`;   // 구역 맨 아래 설명
+const oDay=x=>`${ymLab(x.slice(0,7))} ${+x.slice(8,10)}일`,oUpd=d=>d.updated?` · ${oDay(d.updated)} 갱신`:'',oFail=d=>!!(d.error&&d.error.split('|')[1]);
+function otherBody(ids){
+  const P=ids.split('+').flatMap(otherParts),W=P.filter(p=>!p.c),C=P.filter(p=>p.c).sort((a,b)=>OCAT.indexOf(a.c)-OCAT.indexOf(b.c));
+  const wait=W.map(p=>p.b).join('');if(C.length<2)return C.map(p=>p.b).join('')+wait;
+  return `<nav class="onav" id="onav">${C.map((p,i)=>`<button data-osec="${i}">${p.c}</button>`).join('')}</nav>`
+   +C.map((p,i)=>`<section class="panel chart-panel osec${i?'':' o1'}" id="osec${i}" style="--acc:#FFCB05"><div class="panel-head"><h2>${p.c}</h2>${p.sub?`<span class="unit">${p.sub}</span>`:''}${p.fail?'<span class="unit warn">최근 갱신 실패</span>':''}${p.id?`<button class="btn" id="btnOtherRefresh" data-o="${p.id}">지금 갱신</button>`:''}</div></section>`+p.b).join('')+wait}
+function oGo(i){const n=$('#onav'),e=$('#osec'+i);if(n&&e)window.scrollTo(0,e.getBoundingClientRect().top+scrollY-n.offsetHeight-12)}   // 붙어 있는 버튼 줄에 제목이 가리지 않게
+function oSpy(){const n=$('#onav');if(!n)return;   // 지금 보고 있는 종류를 표시
+  const y=n.getBoundingClientRect().bottom+60,B=[...n.children];let k=0;B.forEach((b,i)=>{const e=$('#osec'+i);if(e&&e.getBoundingClientRect().top<=y)k=i});
+  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)k=B.length-1;B.forEach((b,i)=>b.classList.toggle('on',i===k))}
+addEventListener('scroll',oSpy,{passive:true});addEventListener('resize',oSpy);new MutationObserver(oSpy).observe($('#result'),{childList:true});
+function otherParts(id){
+  const d=(S.otherData||{})[id];if(!d){loadOther(id);return [{b:`<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}]}
+  if(id.startsWith('ship_'))return [{c:'해상 데이터',b:shipBody(id,d)}];
   if(id==='roblox')return robloxBody(id,d);
-  if(id.startsWith('web_'))return webRankBody(id,d);
-  if(id==='amazon_blokees')return amazonBody(id,d);
+  if(id.startsWith('web_'))return [{c:'접속 순위',b:webRankBody(id,d)}];
   if(id==='walmart_blokees')return wbrandBody(id,d,WB.blokees);
   if(id==='walmart_samyang')return wbrandBody(id,d,WB.samyang);
   if(id==='walmart_medicube')return wbrandBody(id,d,WB.medicube);
@@ -1034,39 +1056,38 @@ function otherBody(id){
   if(id==='walmart_anker')return wbrandBody(id,d,WB.anker);
   const all=d.months.filter(m=>m>='2023-01'),ms=visMonths(all),R=d.releases,yoy={};
   all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(R[p])yoy[m]=(R[m]/R[p]-1)*100});
-  const ams=visMonths(all.filter(m=>d.ai_count[m]!=null)),lm=all[all.length-1];
+  const ams=visMonths(all.filter(m=>d.ai_count[m]!=null));
   OT.rel=m=>`<b>${om(m)}</b>${d.est[m]?' (추정)':''}<br>신작 ${onum(R[m])}개`+(yoy[m]!=null?`<br>전년비 <b>${opct(yoy[m])}</b>`:'');
   OT.ai=m=>`<b>${om(m)}</b><br>AI 표시 게임 ${onum(d.ai_count[m])}개<br>비중 <b>${onum(d.ai_share[m])}%</b>`;
   const yv=ms.map(m=>yoy[m]).filter(v=>v!=null),yhi=Math.max(80,Math.ceil(Math.max(...yv)/20)*20+20);
-  const tg=(items,cls,cur,attr)=>`<div class="toggle-group">${items.map(([k,n])=>`<button class="toggle ${cls} ${cur===k?'on':''}" data-${attr}="${k}">${n}</button>`).join('')}</div>`;
-  const upd=d.updated?`자동 갱신 ${d.updated.slice(0,10)}`:'자동 갱신 대기 중';
-  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}스팀 게임 공급</h2><span class="unit">출처: 스팀DB(게임스차트 정리) · ${upd}${d.error&&d.error.split('|')[1]?` · <span class="warn">최근 갱신 실패</span>`:''}</span></div>
-     <div class="okpi"><div><span>${om(lm)} 신작</span><strong class="y">${onum(R[lm])}개</strong></div><div><span>전년비</span><strong>${yoy[lm]!=null?opct(yoy[lm]):'–'}</strong></div><div><span>AI 사용 표시 비중</span><strong>${d.ai_share[lm]!=null?onum(d.ai_share[lm])+'%':'–'}</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div></section>`
-   +oPanel('월별 신작 수','(단위: 개) · 2023년은 추정치',obars('rel',ms,R,{est:d.est}))
-   +oPanel('전년비','(단위: %) · 2023~24년은 추정치 기준 · 자체 계산(공식 수치 아님)',oline('rel',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,yhi,20],unit:'%',f:opct,h:460,mh:360}))
-   +oPanel('AI 사용 표시 게임 수','(단위: 개)',obars('ai',ams,d.ai_count,{}))
-   +oPanel('AI 사용 표시 비중','(단위: %) · 스팀은 2024년 1월부터 AI 사용 표시 의무화',oline('ai',ams,d.ai_share,{range:[0,Math.max(60,Math.ceil(Math.max(...ams.map(m=>d.ai_share[m]))/10)*10+10),10],unit:'%',f:v=>onum(v)+'%'}));
+  const src=`자료: <a href="${d.source}" target="_blank" rel="noopener">게임스차트</a>(스팀DB 집계)${oUpd(d)}`;
+  return [{c:'신작 수',id,fail:oFail(d),b:oPanel('스팀 월별 신작 수','(단위: 개)',obars('rel',ms,R,{est:d.est}))
+    +oPanel('스팀 신작 수 전년비','(단위: %)',oline('rel',ms,yoy,{range:[-20,yhi,20],unit:'%',f:opct,h:460,mh:360}))
+    +oNote(['2023년 월별은 추정치예요(연간 합계를 월별 비중으로 나눈 값). 그래서 2024년까지의 전년비도 추정치 기준이에요.','전년비는 자체 계산이라 공식 수치가 아니에요.',src])},
+   {c:'AI 게임',b:oPanel('스팀 AI 사용 표시 게임 수','(단위: 개)',obars('ai',ams,d.ai_count,{}))
+    +oPanel('스팀 신작 중 AI 사용 표시 비중','(단위: %)',oline('ai',ams,d.ai_share,{range:[0,Math.max(60,Math.ceil(Math.max(...ams.map(m=>d.ai_share[m]))/10)*10+10),10],unit:'%',f:v=>onum(v)+'%'}))
+    +oNote(['스팀은 2024년 1월부터 AI를 쓴 게임에 표시를 하게 했어요.',src])}];
 }
 const wkLab=m=>`${+m.slice(5,7)}/${+m.slice(8)}`;   // '2026-11-23' → '11/23'
 const wkRng=m=>{const a=new Date(m+'T00:00:00'),b=new Date(a.getTime()+6*864e5);return `${a.getMonth()+1}/${a.getDate()}~${b.getMonth()+1}/${b.getDate()}`};
 function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별, 고정값) + 로워처(주간, 자동 갱신)
   const all=d.months,ms=visMonths(all),O=d.offpath,yoy={},part=d.offpath_partial||{};
   all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(O[p])yoy[m]=(O[m]/O[p]-1)*100});
-  const lm=all[all.length-1],wk=d.weeks,lw=wk.filter(w=>d.rw_brk[w]!=null).pop()||wk[wk.length-1];
+  const wk=d.weeks,pm=Object.keys(part).sort().pop();
   const N={},B=d.rw_brk,C={};wk.forEach(w=>{if(d.rw_new[w]!=null)N[w]=d.rw_new[w]/1e4;if(d.rw_ccu[w]!=null)C[w]=d.rw_ccu[w]*100});
   OT.rof=m=>`<b>${om(m)}</b>${part[m]?' (1~5일)':''}<br>일주일에 새로 뜬 게임 ${onum(O[m])}개`+(yoy[m]!=null?`<br>전년비 <b>${opct(yoy[m])}</b>`:'');
   OT.rw=w=>`<b>${wkRng(w)}</b><br>신규 게임 ${onum(d.rw_new[w])}개<br>브레이크아웃 ${onum(B[w])}개<br>평균 동접 ${C[w]!=null?onum(C[w])+'만 명':'–'}`;
   const yv=ms.map(m=>yoy[m]).filter(v=>v!=null),yhi=Math.max(80,Math.ceil(Math.max(...yv)/40)*40+20);
   const cv=Object.values(C),clo=Math.floor(Math.min(...cv)/100)*100-100,chi=Math.ceil(Math.max(...cv)/100)*100+100;
-  const upd=d.updated?`로워처 자동 갱신 ${d.updated.slice(0,10)}`:'로워처 자동 갱신 대기 중';
-  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}로블록스 게임 공급</h2><span class="unit">${upd}${d.error&&d.error.split('|')[1]?` · <span class="warn">최근 갱신 실패</span>`:''}</span></div>
-     <div class="okpi"><div><span>${om(lm)}${part[lm]?'(1~5일)':''} 일주일에 새로 뜬 게임</span><strong class="y">${onum(O[lm])}개</strong></div><div><span>전년비</span><strong>${yoy[lm]!=null?opct(yoy[lm]):'–'}</strong></div><div><span>${wkRng(lw)} 브레이크아웃</span><strong>${onum(B[lw])}개</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
-     <p class="desc">새로 뜬 게임 = 처음으로 동시접속자 25명을 넘긴 게임(오프패스 기준). 로워처는 기준이 달라(새로 올라온 게임 전체) 숫자 크기를 서로 비교하면 안 됨.</p></section>`
-   +oPanel('일주일에 새로 뜬 게임 수 · 오프패스','(단위: 개) · 그 달의 평균 · 26.12는 1~5일만',obars('rof',ms,O,{}),'오프패스(offpath.com) 차트 이미지를 읽은 값 — 자체 추정(±50개), 원데이터 비공개라 자동 갱신 안 됨 · 최고점 7,885개(26.11.25 전후 한 주)')
-   +oPanel('전년비','(단위: %) · 자체 계산(공식 수치 아님)',oline('rof',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,yhi,yhi>200?40:20],unit:'%',f:opct,h:460,mh:360}))
-   +oPanel('주간 신규 게임 수 · 로워처','(단위: 만 개) · 월~일 · 8/24·8/31 주는 리포트 없음',obars('rw',wk.filter(w=>N[w]!=null),N,{lab:wkLab}),'로워처(RoWatcher) 주간 리포트 — 매주 자동 추가')
-   +oPanel('알고리즘 브레이크아웃 수 · 로워처','(단위: 개) · 추천 알고리즘이 띄워준 게임 수',obars('rw',wk.filter(w=>B[w]!=null),B,{lab:wkLab}),'로워처(RoWatcher) 주간 리포트')
-   +oPanel('평균 동시접속자 · 로워처','(단위: 만 명) · 로워처 추적 게임 기준, 로블록스 공식 동접 아님',oline('rw',wk.filter(w=>C[w]!=null),C,{range:[clo,chi,100],f:onum,lab:wkLab,all:true,h:420,mh:320}),'로워처(RoWatcher) 주간 리포트');
+  const rw=`자료: <a href="${d.source}" target="_blank" rel="noopener">로워처</a> 주간 리포트${oUpd(d)}`,gap='8월 24일·31일 주는 리포트가 없어서 비어 있어요.';
+  return [{c:'새로 뜬 게임',b:oPanel('로블록스에서 일주일에 새로 뜬 게임 수','(단위: 개)',obars('rof',ms,O,{}))
+    +oPanel('로블록스 새로 뜬 게임 수 전년비','(단위: %)',oline('rof',ms,yoy,{range:[-20,yhi,yhi>200?40:20],unit:'%',f:opct,h:460,mh:360}))
+    +oNote(['처음으로 동시접속자 25명을 넘긴 게임을 센 거예요. 달마다 평균이에요.',pm?`${ymLab(pm)}은 1~5일만 들어 있어요.`:'','가장 많았던 주는 26년 11월 25일 전후로 7,885개예요.','공개된 차트 그림을 읽은 추정치(±50개)라 자동으로 갱신되지 않아요. 전년비도 자체 계산이에요.','자료: 오프패스(offpath.com)'])},
+   {c:'신규 게임',id,fail:oFail(d),b:oPanel('로블록스 주간 신규 게임 수','(단위: 만 개)',obars('rw',wk.filter(w=>N[w]!=null),N,{lab:wkLab}))
+    +oPanel('로블록스 추천 알고리즘이 띄운 게임 수','(단위: 개)',obars('rw',wk.filter(w=>B[w]!=null),B,{lab:wkLab}))
+    +oNote(['새로 올라온 게임을 모두 센 거라, 위의 새로 뜬 게임 수와 크기를 비교하면 안 돼요.','한 주는 월요일부터 일요일까지예요. '+gap,rw])},
+   {c:'동시접속자',b:oPanel('로블록스 평균 동시접속자','(단위: 만 명)',oline('rw',wk.filter(w=>C[w]!=null),C,{range:[clo,chi,100],f:onum,lab:wkLab,all:true,h:420,mh:320}))
+    +oNote(['로워처가 추적하는 게임 기준이라 로블록스 공식 숫자와 달라요.',rw])}];
 }
 
 /* ───── 사이트 접속 순위 (시스코 엄브렐라) — 위(폰은 오른쪽)로 갈수록 순위가 높음(로그 눈금) ───── */
@@ -1080,11 +1101,11 @@ function webRankBody(id,d){
   const days=steps(d.d0,d.last,t=>t.setUTCDate(t.getUTCDate()+1)),lw=Math.max(...Z.flatMap(z=>Object.keys(z.w)).map(w=>Date.parse(w))),mon=new Date(d.d0+'T00:00:00Z');mon.setUTCDate(mon.getUTCDate()+(8-mon.getUTCDay())%7);   // 첫 월요일
   const wks=steps(mon.toISOString().slice(0,10),new Date(lw).toISOString().slice(0,10),t=>t.setUTCDate(t.getUTCDate()+7)),qs=steps(d.d0.slice(0,8)+'01',d.last,t=>t.setUTCMonth(t.getUTCMonth()+3)).map(x=>x.slice(0,7));
   const ser=k=>Z.map(z=>({n:z.n,c:wcol(z.n),v:k==='d'?Object.fromEntries(days.map((x,i)=>[x,z.d[i]])):z[k]}));
-  const P=(k,t,u,xs,o)=>oPanel((k==='q'?ICO.other:'')+esc(d.title)+' 접속 순위 — '+t,u,wlegend(names)+rlines(g+k,xs,()=>ser(k),{...o,ver:d.last}),src);
+  const P=(k,t,u,xs,o)=>oPanel(esc(d.title)+' 접속 순위 — '+t,u,wlegend(names)+rlines(g+k,xs,()=>ser(k),{...o,ver:d.last}),src);
   return P('q','분기별',fail.replace(' · ',''),qs,{lab:qLab})
    +P('w','주별','',wks,{long:7,tip:x=>x.slice(0,4)+'년 '+wkRng(x)})
    +P('d','일별',`${wkLab(d.last)}까지`,days,{long:1,tip:x=>`${x.slice(0,4)}년 ${wkLab(x)}(${'일월화수목금토'[new Date(x+'T00:00:00Z').getUTCDay()]})`})
-   +(d.ai?'':`<p class="desc">회색 선은 월마트·타겟 등 미국 쇼핑 사이트 30곳의 흐름이에요. 같이 움직이면 그 브랜드만의 변화가 아니에요.</p>`);
+   +(d.ai?'':oNote(['회색 선은 월마트·타겟 등 미국 쇼핑 사이트 30곳의 흐름이에요. 같이 움직이면 그 브랜드만의 변화가 아니에요.']));
 }
 const RKT=[1e6,5e5,2e5,1e5,5e4,2e4,1e4,5e3,2e3,1e3,500,200,100];
 // 숫자 자리 잡기: 점마다 위·아래·옆 자리를 견줘 다른 숫자·점·선과 가장 덜 부딪히는 곳. L=[{x,y,w,h,z}] D=점 [x,y,선] G=선 [x1,y1,x2,y2] b=[왼,위,오,아래]
@@ -1303,14 +1324,14 @@ function akname(t){const l=(t||'').toLowerCase(),mah=(l.match(/([\d,]+)\s*mah/)|
   const kind=/power bank|battery pack|magnetic battery/.test(l)?'보조배터리':/charger|charging station/.test(l)?'충전기':/cable/.test(l)?'케이블':/earbud/.test(l)?'사운드코어 이어폰':/headphone/.test(l)?'사운드코어 헤드폰':/speaker/.test(l)?'사운드코어 스피커':'기타';
   return `${mag}${kind}${mah?' '+mah+'mAh':''}${w?' '+w+'W':''}${ft?' '+ft+'ft':''}`}
 const WB={
-  nissin:{g:'ns',title:'미국 월마트 닛신',groups:['컵누들','탑라멘','차우멘','핫앤스파이시','라오','기타'],name:nsname,start:'2025-01',note:'월마트가 직접 파는 닛신 상품만 셈(외부 판매자의 묶음 상품은 뺌).',src:'월마트 닛신 검색'},
-  anker:{g:'ak',title:'미국 월마트 앤커',groups:['보조배터리','충전기','케이블','오디오','기타'],name:akname,start:'2025-01',listName:'월마트 앤커 상위 40',listDesc:'베스트셀러순 상위 약 40개 상품(월마트 직판·앤커 직영몰)',note:'상품이 1,000개 넘어 베스트셀러순 상위 약 40개만 셈(월마트 직판·앤커 직영몰).',src:'월마트 앤커 검색'},
-  blokees:{g:'wm',title:'미국 월마트 블로키',groups:['트랜스포머','마블','쥬라기 월드','스타워즈','기타'],gname:'IP',name:wname,listName:'월마트 블로키',listDesc:'베스트셀러순 상위 약 200개 상품',topN:40,note:'월마트에서 파는 블로키 상품 기준(별점 50개 넘는 상품은 글 리뷰까지 추적).',src:'월마트 블로키 페이지'},
-  samyang:{g:'sy',title:'미국 월마트 삼양식품(불닭)',groups:SYG,name:syname,start:'2024-01',note:'월마트가 직접 파는 삼양 상품만 셈(외부 판매자의 묶음 상품은 중복이라 뺌).',src:'월마트 삼양 검색'},
-  medicube:{g:'mc',title:'미국 월마트 메디큐브',start:'2026-01',groups:['PDRN 핑크','제로 모공','콜라겐','코직산·강황','비타민C','TXA','기타'],name:mcname,note:'월마트가 직접 파는 메디큐브 상품만 셈. 월마트 매장 입점은 2026년 6월.',src:'월마트 메디큐브 검색'}};
+  nissin:{g:'ns',title:'미국 월마트 닛신',groups:['컵누들','탑라멘','차우멘','핫앤스파이시','라오','기타'],name:nsname,start:'2025-01',note:'월마트가 직접 파는 닛신 상품만 셌어요. 외부 판매자의 묶음 상품은 뺐어요.',src:'월마트 닛신 검색'},
+  anker:{g:'ak',title:'미국 월마트 앤커',groups:['보조배터리','충전기','케이블','오디오','기타'],name:akname,start:'2025-01',listDesc:'베스트셀러순 상위 약 40개 상품(월마트 직판·앤커 직영몰)',note:'상품이 1,000개가 넘어서 베스트셀러순 상위 약 40개만 셌어요(월마트 직판·앤커 직영몰).',src:'월마트 앤커 검색'},
+  blokees:{g:'wm',title:'미국 월마트 블로키',groups:['트랜스포머','마블','쥬라기 월드','스타워즈','기타'],gname:'IP',name:wname,listDesc:'베스트셀러순 상위 약 200개 상품',topN:40,note:'월마트에서 파는 블로키 상품 중 별점이 50개 넘는 것만 글 리뷰를 셌어요.',src:'월마트 블로키 페이지'},
+  samyang:{g:'sy',title:'미국 월마트 삼양식품(불닭)',groups:SYG,name:syname,start:'2024-01',note:'월마트가 직접 파는 삼양 상품만 셌어요. 외부 판매자의 묶음 상품은 중복이라 뺐어요.',src:'월마트 삼양 검색'},
+  medicube:{g:'mc',title:'미국 월마트 메디큐브',start:'2026-01',groups:['PDRN 핑크','제로 모공','콜라겐','코직산·강황','비타민C','TXA','기타'],name:mcname,note:'월마트가 직접 파는 메디큐브 상품만 셌어요. 월마트 매장에는 2026년 6월에 들어갔어요.',src:'월마트 메디큐브 검색'}};
 function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·메디큐브·닛신·앤커): 묶음 = 제품군(블로키는 IP)
-  if(!d.rev.length&&!d.top.length)return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}${C.title}</h2></div><div class="box dim" style="font-size:20px;padding:30px">${d.start_after?d.start_after.replace(/-/g,'.')+' 이후 첫 일요일 밤에 첫 자료를 받아요.':'아직 받은 자료가 없어요.'}<br>처음 받을 때 과거 리뷰까지 한 번에 채워요.</div></section>`;
-  const SYG=C.groups,syname=C.name,GN=C.gname||'제품군',LN=C.listName||'월마트 직판',grp=k=>SYG.includes(k)?k:'기타';
+  if(!d.rev.length&&!d.top.length)return [{b:`<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}${C.title}</h2></div><div class="box dim" style="font-size:20px;padding:30px">${d.start_after?d.start_after.replace(/-/g,'.')+' 이후 첫 일요일 밤에 첫 자료를 받아요.':'아직 받은 자료가 없어요.'}<br>처음 받을 때 과거 리뷰까지 한 번에 채워요.</div></section>`}];
+  const SYG=C.groups,syname=C.name,GN=C.gname||'제품군',grp=k=>SYG.includes(k)?k:'기타';
   const P=d.products,gOf=pid=>grp((P[pid]||{}).ip||'기타'),pi=v=>(v>0?'+':'')+Math.round(v)+'%';
   const mon={},monG={},wk={};SYG.forEach(k=>{monG[k]={};wk[k]={}});
   const wkOf=day=>{const t=new Date(day+'T00:00:00Z'),dw=(t.getUTCDay()+6)%7;return new Date(t.getTime()-dw*864e5).toISOString().slice(0,10)};
@@ -1330,21 +1351,23 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·
   const hid=S.wmHide||new Set();
   const prow=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]).filter(pid=>!hid.has(gOf(pid))).map(pid=>[syname(P[pid].title),tot[pid],wcol(gOf(pid)),` (${fst[pid].slice(2).replace(/-/g,'.')}~)`,pid]);
   const days=d.days,DR={};SYG.forEach(k=>{DR[k]={}});days.forEach(day=>Object.entries(d.daily[day]||{}).forEach(([k,a])=>{const g=grp(k);if(DR[g])DR[g][day]=(DR[g][day]||0)+a[0]}));
-  const lastDay=days[days.length-1],lm=allM[allM.length-1],pm=allM[allM.length-2]||lm;
+  const lastDay=days[days.length-1],lm=allM[allM.length-1];
   OT[C.g]=m=>`<b>${om(m)}</b>${m===lm?' (오늘까지)':''}<br>글 리뷰 ${onum(mon[m])}개`+(yoy[m]!=null?`<br>전년비 <b>${pi(yoy[m])}</b>`:'');
-  const upd=d.updated?`자동 갱신 ${d.updated.slice(0,10)}`:'자동 갱신 대기 중',bad=d.error&&d.error.split('|')[1];
-  const top=d.top.slice(0,C.topN||d.top.length),prev=d.prev||{},sumR=d.top.reduce((s,r)=>s+(r[4]||0),0);
-  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}${C.title}</h2><span class="unit">출처: 월마트(API.SH 경유) · 매주 일요일 갱신 · ${upd}${bad?` · <span class="warn" title="${esc(d.error)}">지난 갱신 실패</span>`:''}</span></div>
-     <div class="okpi"><div><span>${om(pm)} 글 리뷰</span><strong class="y">${onum(mon[pm]||0)}개</strong></div><div><span>${om(pm)} 전년비</span><strong>${yoy[pm]!=null?pi(yoy[pm]):'–'}</strong></div><div><span>${lastDay?lastDay.slice(5).replace("-","/"):""} ${LN} ${d.top.length}개 별점 합계</span><strong>${onum(sumR)}개</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
-     <p class="desc">${C.note}<br>글 리뷰 = 상품 페이지에 글로 남긴 리뷰(날짜 있음). 별점만 남긴 평가는 날짜가 없어 월별 그래프에서 빠지고 아래 '별점 수'에만 들어감.<br>판매량을 대신하는 어림값 · 자체 집계(공식 수치 아님).</p></section>`
-   +oPanel('월별 글 리뷰 수 — 전체','(단위: 개) · 이번 달은 오늘까지',obars(C.g,ms,mon,{}))
-   +(ms.some(m=>yoy[m]!=null)?oPanel('전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼로 표시 · 전년 같은 달 리뷰 10개 이상일 때만 · 자체 계산(공식 수치 아님)',oline(C.g,ms,yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340})):'')
-   +oPanel('일반 리뷰 vs 인센티브 리뷰','(단위: 개) · 인센티브 리뷰 = 체험용 제품을 받고 쓴 리뷰(월마트 표시) · 막대 위는 합계',wlegend(['일반 리뷰','인센티브 리뷰'])+wstack(C.g+'5',ms,['일반 리뷰','인센티브 리뷰'].map(k=>({n:k,c:wcol(k),v:INC[k]})),{}))
-   +oPanel(`${GN}별 월별 글 리뷰 수`,`(단위: 개) · 이번 달은 오늘까지 · 막대 안은 ${GN}별, 위는 합계`,wlegend(SYG)+wstack(C.g+'1',ms,ser(MG),{}))
-   +oPanel('최근 12주 주별 글 리뷰 수',`(단위: 개) · 월요일 시작 주 · 막대 안은 ${GN}별, 위는 합계`,wlegend(SYG)+wstack(C.g+'2',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
-   +oPanel('제품별 글 리뷰 수 (전체 기간)','(단위: 개) · 괄호 안은 월마트 첫 리뷰 날짜',wlegend(SYG)+whbars(C.g+'3',prow,{x0:330,tip:r=>`글 리뷰 ${onum(r[1])}개<br>첫 리뷰 ${fst[r[4]]}`}))
-   +oPanel(`${GN}별 월마트 별점 수 합계 — 주간`,`(단위: 개) · ${C.listDesc||'직판 상품'}의 별점 수(누적)를 매주 기록 · ${days[0]||''}부터`,wlegend(SYG)+wlines(C.g+'4',days,ser(DR),{lab:x=>x.slice(5).replace('-','/'),tip:x=>x,h:420}))
-   +oPanel(`${LN} 베스트셀러순 · ${lastDay||''}`,'별점 수 · 지난주 대비 증가',`<table class="wtbl"><tr><th>순위</th><th>상품</th><th>${GN}</th><th style="text-align:right">별점 수</th><th style="text-align:right">지난주 대비</th></tr>${top.map(r=>`<tr><td class="n">${r[0]}</td><td>${esc(syname(r[2]))}</td><td style="color:${wcol(grp(r[3]))}">${esc(r[3])}</td><td class="n">${r[4]==null?'–':onum(r[4])}</td><td class="n">${prev[r[1]]!=null&&r[4]!=null?'+'+onum(r[4]-prev[r[1]]):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">${C.src}</a>`);
+  const top=d.top.slice(0,C.topN||d.top.length),prev=d.prev||{},B=C.title.replace('미국 ',''),hasY=ms.some(m=>yoy[m]!=null);
+  const src=`자료: <a href="${d.source}" target="_blank" rel="noopener">${C.src}</a>(API.SH 경유, 매주 일요일)${oUpd(d)}`,own='판매량을 대신해서 보는 어림값이에요. 자체 집계라 공식 수치가 아니에요.',out=[];
+  if(d.rev.length)out.push({c:'리뷰 수',sub:C.title,id,fail:oFail(d),b:oPanel(`${B} 월별 글 리뷰 수`,'(단위: 개)',obars(C.g,ms,mon,{}))
+   +(hasY?oPanel(`${B} 글 리뷰 수 전년비`,'(단위: %)',oline(C.g,ms,yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340})):'')
+   +oPanel(`${B} ${GN}별 월별 글 리뷰 수`,'(단위: 개)',wlegend(SYG)+wstack(C.g+'1',ms,ser(MG),{}))
+   +oPanel(`${B} ${GN}별 주별 글 리뷰 수`,'(단위: 개)',wlegend(SYG)+wstack(C.g+'2',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
+   +oPanel(`${B} 일반 리뷰와 인센티브 리뷰`,'(단위: 개)',wlegend(['일반 리뷰','인센티브 리뷰'])+wstack(C.g+'5',ms,['일반 리뷰','인센티브 리뷰'].map(k=>({n:k,c:wcol(k),v:INC[k]})),{}))
+   +oPanel(`${B} 제품별 글 리뷰 수`,'(단위: 개)',wlegend(SYG)+whbars(C.g+'3',prow,{x0:330,tip:r=>`글 리뷰 ${onum(r[1])}개<br>첫 리뷰 ${fst[r[4]]}`}))
+   +oNote([C.note,"글 리뷰는 상품 페이지에 글로 남긴 리뷰예요. 별점만 남긴 평가는 날짜가 없어서 '별점 수'에만 들어가요.",'인센티브 리뷰는 체험용 제품을 받고 쓴 리뷰예요(월마트 표시).','이번 달과 이번 주는 오늘까지 숫자예요. 제품별은 전체 기간이고, 괄호 안은 월마트에 첫 리뷰가 달린 날이에요.',
+     hasY?'전년비 ▲▼는 80%보다 크거나 -20%보다 작은 달이고, 작년 같은 달 리뷰가 10개보다 적으면 비워 뒀어요.':'',own,src])});
+  if(days.length)out.push({c:'별점 수',sub:C.title,...(d.rev.length?{}:{id,fail:oFail(d)}),b:oPanel(`${B} ${GN}별 별점 수 합계`,'(단위: 개)',wlegend(SYG)+wlines(C.g+'4',days,ser(DR),{lab:x=>x.slice(5).replace('-','/'),tip:x=>x,h:420}))
+   +oNote([`${C.listDesc||'월마트가 직접 파는 상품'}에 지금까지 쌓인 별점 수예요. ${oDay(days[0])}부터 매주 적고 있어요.`,src])});
+  if(top.length)out.push({c:'판매 순위',sub:C.title,b:oPanel(`${B} 베스트셀러 순위`,`(${oDay(lastDay)})`,`<table class="wtbl"><tr><th>순위</th><th>상품</th><th>${GN}</th><th style="text-align:right">별점 수</th><th style="text-align:right">지난주 대비</th></tr>${top.map(r=>`<tr><td class="n">${r[0]}</td><td>${esc(syname(r[2]))}</td><td style="color:${wcol(grp(r[3]))}">${esc(r[3])}</td><td class="n">${r[4]==null?'–':onum(r[4])}</td><td class="n">${prev[r[1]]!=null&&r[4]!=null?'+'+onum(r[4]-prev[r[1]]):'–'}</td></tr>`).join('')}</table>`)
+   +oNote([src])});
+  return out;
 }
 /* ───── 아마존 블로키 (키파 판매 순위 이력 → 월 판매 추정, app/amazon.py) ───── */
 function amazonBody(id,d){
@@ -1448,18 +1471,17 @@ function shipBody(id,d){
   const cut=M2&&ck.length===3&&+ck[2]<new Date(+ck[0],+ck[1],0).getDate()?ck[0]+'-'+ck[1]:'';   // 자료 날짜가 그 달 끝보다 앞이면 덜 찬 달
   const ms=visMonths(all),T=m=>R_(m)[2],big=Math.max(...all.map(T))>=3000,V={},yoy={};
   all.forEach(m=>{V[m]=big?T(m)/1000:T(m);const p=(+m.slice(0,4)-1)+m.slice(4);if(m!==cut&&T(p)>=20)yoy[m]=(T(m)/T(p)-1)*100});
-  const pi=v=>(v>0?'+':'')+Math.round(v).toLocaleString()+'%',hasY=ms.some(m=>yoy[m]!=null);
-  const P=(t,u,b)=>oPanel(t,u,b),F=esc(d.flow||d.title);let bars,yo={};
+  const pi=v=>(v>0?'+':'')+Math.round(v).toLocaleString()+'%',hasY=!M2&&ms.some(m=>yoy[m]!=null);
+  const P=(t,u,b)=>oPanel(t,u,b),F=esc(d.flow||d.title);let bars;
   if(M2){const R=Math.max(...d.names.map(n=>txW(n,19)))+18,ser=[M,M2].map((q,i)=>({n:d.names[i],c:wcol(d.names[i]),v:Object.fromEntries(all.map(m=>[m,(q[m]||Z)[2]]))}));
-    bars=wlegend(d.names)+wstack(g,ms,ser,{R,bw:.92,solo:1,part:cut?{[cut]:`${+ck[2]}일까지`}:{}});
-    const top=Math.max(0,...ms.map(m=>yoy[m]||0));yo={R,lo:-100,hi:top>300?700:300,step:100}}   // 막 크는 중이라 80% 눈금으로는 전부 넘침
+    bars=wlegend(d.names)+wstack(g,ms,ser,{R,bw:.92,solo:1,part:cut?{[cut]:`${+ck[2]}일까지`}:{}})}
   else bars=sBars(g,ms,V,big);
   OT[g]=m=>{const r=R_(m);return `<b>${ymLab(m)}</b>${m===cut?` · ${+ck[2]}일까지`:''}<br>무게 ${onum(r[2])}톤 · ${onum(r[0])}건 · 20피트 컨테이너 ${onum(r[1])}개 분량`
     +(M2&&on[0]&&on[1]?d.names.map((n,i)=>`<br><span style="color:${wcol(n)}">${esc(n)} ${onum(((i?M2:M)[m]||Z)[2])}톤</span>`).reverse().join(''):'')+(yoy[m]!=null?`<br>작년 같은 달보다 <b>${pi(yoy[m])}</b>`:'')};
   return P(`${F} 월별 해상 화물 무게`,`(단위: ${big?'천 톤':'톤'})`,bars)
-   +(hasY?P(`${F} 해상 화물 무게 전년비`,'(단위: %)',sYoy(g,ms,yoy,yo)):'')
+   +(hasY?P(`${F} 해상 화물 무게 전년비`,'(단위: %)',sYoy(g,ms,yoy)):'')
    +`<section class="panel ship-note"><p>${[esc(d.who),...(d.notes||[]).map(esc),'배로 온 화물만 셌어요. 비행기로 온 건 빠져 있고, 무게에는 포장도 들어가요.','최근 1~2개월은 자료가 늦게 붙어서 숫자가 더 늘 수 있어요.',
-      hasY?`전년비는 자체 계산이에요. ▲▼는 ${yo.hi||80}%보다 크거나 ${yo.lo??-20}%보다 작은 달이고, 작년 같은 달이 20톤보다 적으면 비워 뒀어요.${M2?' 배가 몰리는 달이 해마다 달라서 한 달보다 여러 달을 합쳐 보는 게 맞아요.':''}`:`전년비 차트는 작년 숫자가 생기는 ${ymLab((+all[0].slice(0,4)+1)+all[0].slice(4))}부터 나와요.`,
+      hasY?`전년비는 자체 계산이에요. ▲▼는 80%보다 크거나 -20%보다 작은 달이고, 작년 같은 달이 20톤보다 적으면 비워 뒀어요.`:M2?'배가 몰리는 달이 해마다 달라서 한 달보다 여러 달을 합쳐 보는 게 맞아요.':`전년비 차트는 작년 숫자가 생기는 ${ymLab((+all[0].slice(0,4)+1)+all[0].slice(4))}부터 나와요.`,
       `자료: 미국 세관 공개 선적 자료(<a href="${d.source}" target="_blank" rel="noopener">임포트예티</a>)${ck.length===3?` · ${ck[0].slice(2)}년 ${+ck[1]}월 ${+ck[2]}일 확인`:''}`].join('<br>')}</p></section>`;
 }
 function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)return;const g=h.dataset.og,m=h.dataset.om,tip=$('#otip');
@@ -1596,6 +1618,7 @@ document.addEventListener('click',async e=>{
   else if(t.closest('.amzlg')){const k=t.closest('.amzlg').dataset.k,h=S.amzHide||(S.amzHide=new Set());h.has(k)?h.delete(k):h.add(k);render()}
   else if(t.closest('.kcat')){S.cat=t.closest('.kcat').dataset.cat;renderSaved()}
   else if(t.classList.contains('sortby')){S.sortBy=t.dataset.o;ls('kt_sort',S.sortBy);renderSaved()}
+  else if(t.dataset.osec)oGo(+t.dataset.osec);
   else if(t.id==='btnOtherRefresh'){const o=t.dataset.o;t.textContent='받는 중…';try{const r=await api('/api/other/'+o+'/refresh',{});if(!r.ok)alert('갱신 실패: '+r.error)}catch(err){alert(err.message)}loadOther(o,true)}
   else if(t.classList.contains('kwbtn'))select(+t.dataset.id);
   else if(t.classList.contains('grpby')){S.groupBy=t.dataset.g;ls('kt_group',S.groupBy);renderSaved()}
