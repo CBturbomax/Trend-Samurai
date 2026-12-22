@@ -1477,7 +1477,7 @@ async function pollStatus(){
     p.innerHTML=`<div class="pstat">
       <span class="pchip">${ICO.reddit}레딧 ${st(!pend(['mention','totals','discover']),pend(['mention','totals','discover'])?'받는 중':'완료')}</span>
       <span class="pchip">${ICO.yt}유튜브 ${st(!pend(['yt','ytstats']),pend(['yt','ytstats'])?'받는 중':'완료')}</span>
-      <span class="pchip">${ICO.google}구글 ${st(!pend(['trends']),pend(['trends'])?'받는 중':'완료')}</span>
+      <span class="pchip">${ICO.google}구글 ${(g=>st(g,g?'완료':'받는 중'))(!pend(['trends'])||(d.trends_w||[]).some(t=>t.gprop==='web'&&t.geo==='WW'&&Object.keys(t.points).length))}</span>
       <span class="pchip">${ICO.pin}핀터레스트 ${(d.trends_w||[]).some(t=>t.gprop==='pinterest'&&Object.keys(t.points).length)?st(true,'완료'):pend(['pin'])?st(false,'받는 중'):'<span class="pst none">자료 없음</span>'}</span>
       <span class="pchip">${ICO.tiktok}틱톡 ${(d.tiktok_history||[]).length>1?(d.tiktok_src||{}).unit==='views'?st(true,'완료'):'<span class="pst none">참고만</span>':'<span class="pst none">자료 없음</span>'}</span></div>`;
     if(lastDone===-2)lastDone=done;   // 방금 불러왔으면 다시 받지 않음
