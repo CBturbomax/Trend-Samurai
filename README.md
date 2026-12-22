@@ -78,10 +78,12 @@ GitHub만으로는 서버를 돌릴 수 없다(GitHub Pages는 고정 페이지�
   - 로워처(RoWatcher) 'The Roblox Week in Numbers' 주간 신규 게임·알고리즘 브레이크아웃·평균 동접 — `seed/other/roblox_rowatcher.csv` 로 첫 값, 서버가 12시간마다 `rowatcher.com/news/roblox-week-in-numbers-YYYY-wNN`(ISO 주, 월~일)을 찾아 새 주를 추가. 숫자는 요약 문장('… new games and … algorithm breakouts', 'averaging …M')에서 읽음.
   - 두 출처는 세는 기준이 달라 숫자 크기를 서로 비교하면 안 됨.
 
-- **muse ai** 키워드: 메타 AI 비서 사이트 muse.ai 의 하루 접속 순위.
-  - 출처: 시스코 엄브렐라가 매일 공개하는 상위 100만 주소 목록(키 없음, 날짜별 과거 파일 있음). `seed/other/web_muse.csv` 로 출시일(2026-09-08)부터 첫 값, 서버가 12시간마다 새 날짜를 추가(하루 파일은 1~2일 뒤에 올라옴).
-  - **방문자 수가 아니라 순위**. 시밀러웹 하루 방문자 수는 기업용 API(견적제)에만 있어 넣지 않음. 다른 사이트를 더 넣으려면 `app/other.py` 의 `WEB` 에 주소를 추가.
-
+- **접속 순위**(muse ai · roblox · on running · mercari · oura ring · hims · nike · ulta · uniqlo 키워드): 그 사이트 주소의 접속 순위.
+  - 출처: 시스코 엄브렐라가 매일 공개하는 상위 100만 주소 목록(키 없음). 방문자 수가 아니라 접속한 곳의 수로 매긴 순위. 하루 방문자 수(시밀러웹)는 유료 API 뿐.
+  - 과거: `seed/other/web_rank.json` 2019년부터 화·수·목(2024-10-23 하루는 원본이 없음). 서버는 12시간마다 새 하루 파일을 한 번만 받아 모든 주소를 같이 읽음(`refresh_web`).
+  - 분기·주 값은 화~목 중앙값(평일·주말 차이가 큼). 뮤즈는 출시일(2026-09-08)부터 하루 차트도 있음(`web_muse.csv`).
+  - 회색 선 = 미국 쇼핑 사이트 30곳의 중간 순위. 같이 움직이면 그 브랜드만의 변화가 아님.
+  - 키워드 더하기: `app/other.py` 의 `WEB`(주소)과 `OTHER_BY_KW`, 새 주소면 과거 순위를 `web_rank.json` 의 `ranks` 에 채워야 함(없으면 오류).
 ## 키워드·틱톡 과거 추이 미리 넣기 (seed/)
 
 - `seed/keywords.txt`: 한 줄에 키워드 하나. 서버가 켜질 때 없는 키워드를 자동으로 추가한다(변형은 기본 체크된 것, 서브레딧은 이름이 똑같은 것만 자동). 화면에서 지운 키워드는 다시 안 생긴다.

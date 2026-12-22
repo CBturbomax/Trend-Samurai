@@ -29,9 +29,11 @@ from . import amazon
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
 # 여러 지표를 한 탭에 보이려면 '+' 로 이음
-OTHER_BY_KW = {"steam": "steam", "roblox": "roblox", "blokees": "walmart_blokees+ship_blokees", "bandai": "ship_bandai", "binggrae": "ship_binggrae", "buldak": "walmart_samyang+ship_samyang",
+OTHER_BY_KW = {"steam": "steam", "roblox": "roblox+web_roblox", "blokees": "walmart_blokees+ship_blokees", "bandai": "ship_bandai", "binggrae": "ship_binggrae", "buldak": "walmart_samyang+ship_samyang",
                "medicube": "walmart_medicube+ship_apr", "nissin": "walmart_nissin", "anker": "walmart_anker",
-               "kbeauty": "ship_silicon2", "muse ai": "web_muse"}
+               "kbeauty": "ship_silicon2", "muse ai": "web_muse",
+               "on running": "web_on", "mercari": "web_mercari", "oura ring": "web_oura", "hims": "web_hims",
+               "nike": "web_nike", "ulta": "web_ulta", "uniqlo": "web_uniqlo"}
 
 
 def for_keyword(name):
@@ -55,7 +57,6 @@ def init():
     wm_init()
     ship_init()
     amazon.init()
-    web_init()
 
 
 def _now():
@@ -145,7 +146,7 @@ def _loop():
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
                          ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube),
                          ("walmart_nissin", refresh_nissin), ("walmart_anker", refresh_anker),
-                         ("web_muse", refresh_web_muse)):
+                         ("web", refresh_web)):
             if _due(name):
                 _meta(f"other:{name}:try", _now())
                 fn()
@@ -796,78 +797,142 @@ DATA["amazon_blokees"] = amazon.data
 REFRESH["amazon_blokees"] = lambda: amazon.refresh()
 
 
-# ───────────── 사이트 하루 접속 순위 (시스코 엄브렐라 상위 100만 주소) ─────────────
-"""시스코가 매일 공개하는 '가장 많이 불린 주소 100만 개' 목록에서 한 사이트의 순위만 뽑음(키·가입 없음).
+# ───────────── 사이트 접속 순위 (시스코 엄브렐라 상위 100만 주소) ─────────────
+"""시스코가 매일 공개하는 '가장 많이 불린 주소 100만 개' 목록에서 정한 사이트들의 순위만 뽑음(키·가입 없음).
 - 방문자 수가 아니라 순위. 그 주소를 부른 서로 다른 접속 주소(IP) 수 기준(브라우저 밖 접속도 포함). 숫자가 작을수록 많이 씀.
-- 날짜별 파일이 남아 있어 과거도 받을 수 있음. 하루 파일은 1~2일 뒤에 올라옴(없으면 404).
 - 하루 방문자 수(시밀러웹)는 유료 API 뿐이라 순위로 대신함(2026-12-22 조사).
+- 하루 파일(약 13MB)은 한 번만 받아 모든 주소를 같이 읽음. 1~2일 뒤에 올라옴(없으면 404).
+- 과거: seed/other/web_rank.json — 2019년부터 화·수·목만. 새 날짜는 DB(other_monthly, metric 'web:주소').
+- 요일에 따라 크게 흔들려(회사 접속이 많은 목록) 분기·월·주 값은 화·수·목의 중앙값으로 냄. 하루 차트만 모든 날.
+- 목록 구성이 바뀌면 여러 사이트가 같이 움직임 → 미국 쇼핑 사이트 30곳의 중간 순위(web:_us)를 회색 선으로 같이 보여 줌.
+- 주소를 옮긴 회사(온: on-running.com→on.com, 힘스: forhims.com→hims.com, 챗지피티: chat.openai.com→chatgpt.com, 제미나이: bard→gemini.google.com)는 그날 더 높은 순위를 씀.
 """
-WEB = {"web_muse": ("muse.ai", "2026-09-08")}   # 이름 → (주소, 출시일)
 UMB_URL = "https://s3-us-west-1.amazonaws.com/umbrella-static/top-1m-{d}.csv.zip"
 UMB_PAGE = "https://s3-us-west-1.amazonaws.com/umbrella-static/index.html"
+WEB = {   # 이름 → 제목, 선[(이름, [주소…], 시작일)]
+    "web_muse": {"title": "AI 사이트", "from": "2023-01", "weekly": "2026-09-07", "daily": "muse.ai", "lines": [
+        ("뮤즈", ["muse.ai"], "2026-09-08"),   # 그 전 순위는 같은 주소를 쓰던 다른 서비스라 뺌
+        ("챗지피티", ["chatgpt.com", "chat.openai.com"], ""), ("제미나이", ["gemini.google.com", "bard.google.com"], ""),
+        ("클로드", ["claude.ai"], ""), ("그록", ["grok.com"], ""), ("딥시크", ["deepseek.com"], ""), ("커서", ["cursor.com"], "")]},
+    "web_roblox": {"title": "로블록스", "lines": [("roblox.com", ["roblox.com"], "")]},
+    "web_on": {"title": "온", "lines": [("on.com", ["on.com", "on-running.com"], "")]},
+    "web_mercari": {"title": "메루카리", "lines": [("mercari.com", ["mercari.com"], ""), ("jp.mercari.com", ["jp.mercari.com"], "")]},
+    "web_oura": {"title": "오우라", "lines": [("ouraring.com", ["ouraring.com"], "")]},
+    "web_hims": {"title": "힘스앤허스", "lines": [("hims.com", ["hims.com", "forhims.com"], ""), ("forhers.com", ["forhers.com"], "")]},
+    "web_nike": {"title": "나이키", "lines": [("nike.com", ["nike.com"], "")]},
+    "web_ulta": {"title": "울타뷰티", "lines": [("ulta.com", ["ulta.com"], "")]},
+    "web_uniqlo": {"title": "유니클로", "lines": [("uniqlo.com", ["uniqlo.com"], "")]},
+}
+# 회색 선: 미국 쇼핑 사이트 30곳(차트에 나오는 브랜드는 뺌). 바꾸면 과거 값(_us)도 다시 계산해야 함
+WEB_US = ("walmart.com target.com costco.com homedepot.com lowes.com bestbuy.com kohls.com macys.com nordstrom.com gap.com "
+          "sephora.com lululemon.com ugg.com crocs.com hoka.com underarmour.com levi.com abercrombie.com ae.com "
+          "urbanoutfitters.com victoriassecret.com bathandbodyworks.com wayfair.com etsy.com ebay.com chewy.com "
+          "dickssportinggoods.com footlocker.com rei.com petco.com").split()
+WEB_DOMS = sorted({a for w in WEB.values() for _, doms, _ in w["lines"] for a in doms})
+WEB_OUT = 1000001   # 100만 위 밖
+_web_seed = None
+_web_lock = threading.Lock()
 
 
-def web_init():
-    for oid in WEB:
-        for p in _seed_rows(C.ROOT / "seed" / "other" / f"{oid}.csv"):
-            _put(oid, p[0], float(p[1]), 0, replace=False)
+def _web_hist():
+    """seed 의 과거 값: (날짜 목록, {주소: [순위 또는 None]})."""
+    global _web_seed
+    if _web_seed is None:
+        j = json.loads((C.ROOT / "seed" / "other" / "web_rank.json").read_text(encoding="utf-8"))
+        _web_seed = (j["dates"], j["ranks"])
+    return _web_seed
 
 
-def parse_umbrella(blob, domain):
-    """하루 파일(zip) → 순위. 목록에 없으면 None, 목록이 짧으면(깨진 파일) 오류."""
+def parse_umbrella(blob, want):
+    """하루 파일(zip) → {주소: 순위}. 목록이 짧으면(깨진 파일) 오류."""
     import io
     import zipfile
-    want, rank, n = domain.encode(), None, 0
+    want, out, n = {w.encode() for w in want}, {}, 0
     with zipfile.ZipFile(io.BytesIO(blob)) as z, z.open(z.namelist()[0]) as fh:
         for line in fh:   # 한 줄씩 읽어 메모리를 아낌
             n += 1
             r, _, name = line.strip().partition(b",")
-            if name == want:
-                rank = int(r)
+            if name in want:
+                out[name.decode()] = int(r)
     if n < 500000:
         raise ValueError(f"순위 목록이 {n}줄뿐 — 파일이 깨졌거나 형식이 바뀌었을 수 있음")
-    return rank
+    return out
 
 
-def refresh_web(oid):
-    """마지막으로 확인한 날 다음 날부터 올라와 있는 날까지 채움."""
-    domain, first = WEB[oid]
+def refresh_web():
+    """마지막으로 확인한 날 다음 날부터 올라와 있는 날까지, 하루 파일 하나로 모든 주소를 채움."""
+    import statistics
+    if not _web_lock.acquire(blocking=False):
+        return {"ok": False, "error": "이미 받는 중"}
     try:
-        have = q("SELECT MAX(month) AS m FROM other_monthly WHERE metric=?", (oid,))[0]["m"] or first
-        seen = (q("SELECT value FROM meta WHERE key=?", (f"other:{oid}:upto",)) or [{"value": ""}])[0]["value"]
-        day, today, added = dt.date.fromisoformat(max(have, seen)) + dt.timedelta(days=1), dt.datetime.utcnow().date(), 0
+        seen = (q("SELECT value FROM meta WHERE key='other:web:upto'") or [{"value": ""}])[0]["value"]
+        day, today, added = dt.date.fromisoformat(max(_web_hist()[0][-1], seen)) + dt.timedelta(days=1), dt.datetime.utcnow().date(), 0
         while day < today:
             r = requests.get(UMB_URL.format(d=day), timeout=120, headers=UA)
             if r.status_code == 404 and (today - day).days <= 4:
                 break   # 아직 안 올라옴 → 다음에 다시
             if r.status_code != 404:   # 오래된 404는 그날 파일이 영영 없는 것 → 건너뜀
                 r.raise_for_status()
-                rank = parse_umbrella(r.content, domain)
-                if rank:
-                    _put(oid, day.isoformat(), float(rank), 0)
-                    added += 1
-            _meta(f"other:{oid}:upto", day.isoformat())
+                got = parse_umbrella(r.content, [*WEB_DOMS, *WEB_US])
+                for dom in WEB_DOMS:
+                    if dom in got:
+                        _put(f"web:{dom}", day.isoformat(), float(got[dom]), 0)
+                _put("web:_us", day.isoformat(), float(statistics.median([got.get(u, WEB_OUT) for u in WEB_US])), 0)
+                added += 1
+            _meta("other:web:upto", day.isoformat())
             day += dt.timedelta(days=1)
             time.sleep(1)
-        latest = q("SELECT MAX(month) AS m FROM other_monthly WHERE metric=?", (oid,))[0]["m"]
-        _meta(f"other:{oid}:ok", f"{_now()}|{latest}|{added}")
-        _meta(f"other:{oid}:err", "")
+        latest = max([_web_hist()[0][-1]] + [r["m"] for r in q("SELECT MAX(month) AS m FROM other_monthly WHERE metric='web:_us'") if r["m"]])
+        _meta("other:web:ok", f"{_now()}|{latest}|{added}")
+        _meta("other:web:err", "")
         return {"ok": True, "added": added, "latest": latest}
     except Exception as e:
-        _meta(f"other:{oid}:err", f"{_now()}|{type(e).__name__}: {e}"[:300])
+        _meta("other:web:err", f"{_now()}|{type(e).__name__}: {e}"[:300])
         return {"ok": False, "error": str(e)[:200]}
+    finally:
+        _web_lock.release()
 
 
-def refresh_web_muse():
-    return refresh_web("web_muse")
+def _web_agg(days, start=""):
+    """{날짜: 순위(밖이면 WEB_OUT)} → 분기·월·주(월요일) 중앙값. 화·수·목만 씀."""
+    import statistics
+    b = {"q": {}, "m": {}, "w": {}}
+    for d, v in days.items():
+        t = dt.date.fromisoformat(d)
+        if t.weekday() not in (1, 2, 3) or d < start:
+            continue
+        b["q"].setdefault(f"{d[:4]}-{(t.month - 1) // 3 * 3 + 1:02d}", []).append(v)
+        b["m"].setdefault(d[:7], []).append(v)
+        b["w"].setdefault((t - dt.timedelta(days=t.weekday())).isoformat(), []).append(v)
+    return {k: {p: round(m) for p, vs in x_.items() if (m := statistics.median(vs)) < WEB_OUT} for k, x_ in b.items()}
 
 
 def web_data(oid):
-    ok = (q("SELECT value FROM meta WHERE key=?", (f"other:{oid}:ok",)) or [{"value": ""}])[0]["value"]
-    err = (q("SELECT value FROM meta WHERE key=?", (f"other:{oid}:err",)) or [{"value": ""}])[0]["value"]
-    return {"domain": WEB[oid][0], "launch": WEB[oid][1], "rank": _om(oid), "updated": ok.split("|")[0] if ok else "",
-            "error": err, "source": UMB_PAGE}
+    cfg, (dates, hist) = WEB[oid], _web_hist()
+    db = {}
+    for r in q("SELECT metric, month, value FROM other_monthly WHERE metric LIKE 'web:%'"):
+        db.setdefault(r["metric"][4:], {})[r["month"]] = r["value"]
+    newdays = [d for d in db.get("_us", {}) if d > dates[-1]]
+
+    def series(doms):   # 그날 더 높은 순위(주소를 옮긴 회사는 이어짐)
+        out = {d: min((hist[a][i] or WEB_OUT) for a in doms) for i, d in enumerate(dates)}
+        out.update({d: min(db.get(a, {}).get(d, WEB_OUT) for a in doms) for d in newdays})
+        return out
+
+    lines = [{"n": n, **_web_agg(series(doms), st)} for n, doms, st in cfg["lines"]]
+    daily = {}
+    if cfg.get("daily"):   # 출시일부터 모든 날(주말 포함)
+        for p in _seed_rows(C.ROOT / "seed" / "other" / "web_muse.csv"):
+            daily[p[0]] = int(p[1])
+        daily.update({d: int(v) for d, v in db.get(cfg["daily"], {}).items() if d > dates[-1]})
+    us = {} if cfg.get("daily") else _web_agg({**{d: hist["_us"][i] for i, d in enumerate(dates)}, **{d: db["_us"][d] for d in newdays}})
+    ok = (q("SELECT value FROM meta WHERE key='other:web:ok'") or [{"value": ""}])[0]["value"]
+    err = (q("SELECT value FROM meta WHERE key='other:web:err'") or [{"value": ""}])[0]["value"]
+    return {"title": cfg["title"], "ai": bool(cfg.get("daily")), "from": cfg.get("from", ""), "weekly": cfg.get("weekly", ""),
+            "daily_domain": cfg.get("daily", ""), "lines": lines, "us": us, "daily": daily, "last": max([dates[-1], *newdays]),
+            "updated": ok.split("|")[0] if ok else "", "error": err, "source": UMB_PAGE}
 
 
-REFRESH["web_muse"] = refresh_web_muse
-DATA["web_muse"] = lambda: web_data("web_muse")
+for _oid in WEB:
+    REFRESH[_oid] = refresh_web
+    DATA[_oid] = (lambda o: (lambda: web_data(o)))(_oid)
