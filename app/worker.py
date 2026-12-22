@@ -952,6 +952,12 @@ def _trends_batch(job, qy):
             x("UPDATE jobs SET status='queued' WHERE id=? AND status='running'", (j["id"],))
     try:
         ask = [t for _, _, t in items] + ([br[1]] if br else [])
+        own = {}   # 자리가 남으면 그 키워드의 검색어도 같이 물어 주제가 너무 좁지 않은지 견줌(요청 수는 그대로)
+        for n, j, t in items if kind == "W" and gp == "web" else []:
+            v = q("SELECT term FROM variants WHERE keyword_id=?", (j["keyword_id"],))
+            if len(ask) < 5 and t.startswith("/") and len(v) == 1 and v[0]["term"] not in ask and joint.ratio(gkey, names[j["keyword_id"]]) is None:
+                own[names[j["keyword_id"]]] = v[0]["term"]
+                ask.append(v[0]["term"])
         g, r_ = "" if gp == "web" else gp, "" if geo == "WW" else geo
         data = trends.fetch_weekly(ask, g, r_) if kind == "W" else trends.fetch(ask, g, r_, C.START_DATE, today().isoformat())
     except trends.TrendsBlocked:
@@ -971,6 +977,8 @@ def _trends_batch(job, qy):
         tm = {n: [t] for n, _, t in items}
         if br:
             ser[br[0]], tm[br[0]] = {w: v for w, v, p in data.get(br[1], []) if not p}, [br[1]]
+        for n, t in own.items():
+            ser[n], tm[n] = {w: v for w, v, p in data.get(t, []) if not p}, [t]
         try:
             joint.save_batch(gkey, ser, tm)
         except Exception as e:
@@ -998,6 +1006,12 @@ def _trends_store(job, kind, t, pts, n, others, zf):
     topic, batch = t.startswith("/"), f"{kid}:{gp}:{geo}"
     mx = max((v for _, v, _ in pts), default=0)
     again = lambda why: _set(job, "queued", why, time.time() + autotune.gap("trends"), job["tries"] + 1)
+    if topic and kind == "W" and topics.live(kid, gp, geo, kind) != t:   # 같은 요청들로 잰 크기: 주제가 검색어 하나보다 훨씬 작으면 엉뚱하거나 좁은 주제
+        z = joint.ratio(geo if gp == "web" else f"{gp}:{geo}", topics.name(kid))
+        if z and z < 0.6:
+            why = f"검색어의 {z:.0%}뿐인 좁은 주제"
+            topics.set_bad(kid, gp, geo, kind, t, why)
+            return _set(job, "done", f"주제 값이 이상해({why}) 다른 주제나 검색어를 씀")
     if mx < 45 and n > 1 and job["tries"] < 4:
         return again("크기 차이가 커서 다시 받음")
     if mx <= 0:
@@ -1025,9 +1039,6 @@ def _trends_store(job, kind, t, pts, n, others, zf):
     was = topics.live(kid, gp, geo, kind)
     if topic and was != t:
         why = topics.check({w: v for w, v, p in new if not p}, old if not was else {})
-        if not why and kind == "W":   # 같은 요청들로 잰 크기: 주제가 검색어 하나보다 훨씬 작으면 엉뚱하거나 좁은 주제
-            z = joint.ratio(geo if gp == "web" else f"{gp}:{geo}", topics.name(kid))
-            why = f"검색어의 {z:.0%}뿐인 좁은 주제" if z and z < 0.6 else ""
         if why:
             topics.set_bad(kid, gp, geo, kind, t, why)
             return _set(job, "done", f"주제 값이 이상해({why}) 검색어를 씀")

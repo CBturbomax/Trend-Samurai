@@ -71,7 +71,8 @@ def _terms(name):
 
 
 def _save(geo, src, series, terms):
-    series, terms = {_nm(n): v for n, v in series.items()}, {_nm(n): v for n, v in terms.items()}
+    key = lambda n: n if _nm(n) in series and _nm(n) + T in series else _nm(n)   # 주제와 검색어를 같이 물었으면 따로 적음
+    series, terms = {key(n): v for n, v in series.items()}, {key(n): v for n, v in terms.items()}
     x("INSERT OR REPLACE INTO joint_req(geo,at,src,data) VALUES(?,?,?,?)",
       (geo, time.time(), src, json.dumps({"series": series, "terms": terms}, ensure_ascii=False)))
     g = graph(geo, True)
@@ -82,7 +83,7 @@ def _save(geo, src, series, terms):
 
 def _node(n, terms):
     t = (terms or {}).get(n)
-    return n + T if t and str(t[0]).startswith("/") else n
+    return n if n.endswith(T) else n + T if t and str(t[0]).startswith("/") else n
 
 
 # ── 이어 붙이기 ──────────────────────────────────────────
@@ -107,7 +108,7 @@ def _build(geo):
         ser = {}
         for n, s in d["series"].items():
             c = _node(n, d.get("terms"))
-            if c == n or d["terms"][n][0] == (live.get(n) or topics.mid(n)):   # 주제를 다른 것으로 바꿨으면 옛 주제 값은 안 봄
+            if not c.endswith(T) or d["terms"][n][0] == (live.get(_nm(n)) or topics.mid(_nm(n))):   # 주제를 다른 것으로 바꿨으면 옛 주제 값은 안 봄
                 ser[c] = s
         reqs.append((r["id"], r["at"], r["src"], {"series": ser}))
     names = {n for _, _, _, d in reqs for n in d["series"]}
@@ -517,6 +518,10 @@ def ratio(geo, name):
     """주제로 잰 크기 ÷ 검색어로 잰 크기(둘 다 또렷이 알 때만)."""
     g = graph(geo)
     a, b = name + T, name
+    both = [(g["raw"][(rid, a)][1], g["raw"][(rid, b)][1]) for rid, n in g["raw"] if n == a and (rid, b) in g["raw"]]
+    if both and max(max(p) for p in both) >= 5:   # 한 요청에서 같이 물었으면 그대로 견줌
+        va, vb = max(both, key=max)
+        return va / max(vb, 0.1)
     if g["cost"].get(a, 9) > 0.8 or g["cost"].get(b, 9) > 0.8:
         return None
     ws = [w for w in g["shape"][a] if w in g["shape"][b] and not SPIKE[0] <= w <= SPIKE[1]][-104:]

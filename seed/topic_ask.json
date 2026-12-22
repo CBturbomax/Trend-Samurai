@@ -1,1 +1,15 @@
-{"popmart": ["pop mart"], "biore": ["bioré", "biore uv"], "kose": ["kosé", "kose cosmetics"], "curel": ["curél", "curel skin care"], "d'alba": ["d'alba piedmont", "dalba"], "biodance": ["biodance mask", "biodance collagen"]}
+{
+"biodance": ["biodance mask", "biodance collagen"],
+"biore": ["bioré", "biore uv"],
+"curel": ["curél", "curel skin care"],
+"d'alba": ["d'alba piedmont", "dalba"],
+"decorte": ["cosme decorte"],
+"ebay": ["ebay.com", "ebay inc"],
+"kose": ["kosé", "kose cosmetics"],
+"mercari": ["mercari app", "メルカリ"],
+"orbis": ["オルビス"],
+"pokemon cards": ["pokemon trading card game", "pokemon tcg"],
+"popmart": ["pop mart"],
+"sega": ["sega corporation", "sega games"],
+"sharkninja": ["shark ninja"]
+}
