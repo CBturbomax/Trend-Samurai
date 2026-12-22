@@ -520,8 +520,8 @@ def fine(g, name):
     ok = g.setdefault("ok", {})
     if name not in ok:
         s = g["shape"].get(name + T)
-        ok[name] = bool(s) and not topics.check(s, g["shape"].get(name) or {}) and not topics.narrow(name, _ratio(g, name))
-    return ok[name]
+        ok[name] = "아직" if not s else topics.check(s, g["shape"].get(name) or {}) or topics.narrow(name, _ratio(g, name))
+    return not ok[name]
 
 
 def ratio(geo, name):
@@ -585,6 +585,7 @@ def state(geo):
     out = {"requests": g["n"], "linked": sum(1 for c in g["comp"].values() if c == g["main"]), "groups": sorted(g["size"].values(), reverse=True),
            "keywords": q("SELECT COUNT(*) n FROM keywords")[0]["n"], "running": sorted(_RUN), "want": [a for a, _ in _WANT.get(geo, [])],
            "wait": max(0, int(_wait_until(geo) - time.time())), "bad": g["bad"],
+           "topic_no": {n[:-1]: g["ok"][n[:-1]] for n in g["shape"] if n.endswith(T) and not fine(g, n[:-1])},
            "size": {n.replace(T, " (주제)"): [round(_peak(g, n), 3), round(g["cost"][n], 2)] for n in sorted(g["scale"], key=lambda n: -_peak(g, n))}, "old": [],
            "fits": {f"{rid}:{n.replace(T, ' (주제)')}": [round(f[1], 1), round(f[2], 2)] for (rid, n), f in g["raw"].items() if f[2] > 0.25}}
     for r in q("SELECT src, data FROM joint_req WHERE geo=? AND src LIKE 'old:%'", (geo,)):
