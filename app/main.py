@@ -4,9 +4,13 @@ import calendar
 import datetime as dt
 from datetime import datetime, timezone
 import csv
+import gzip
+import hashlib
 import io
+import inspect
 import json
 import os
+import traceback
 from pathlib import Path
 import secrets
 import threading
@@ -15,13 +19,13 @@ import requests
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config as C
-from . import autotune, baidu, db, discover, other, seed, spike, tg, variants, worker
+from . import autotune, baidu, cache, db, discover, joint, other, seed, spike, tg, variants, worker
 from .db import q, x
 from .sources import arctic, youtube
 
@@ -31,6 +35,27 @@ async def lifespan(app):
     db.init()
     seed.load()   # seed/ 폴더의 키워드·틱톡 과거 추이를 채움
     other.init()   # 기타 지표(스팀 신작·AI 비중, 로블록스 신작·브레이크아웃): seed 로 첫 값, 이후 12시간마다 자동 갱신
+    cache.init_db()
+    joint.init()
+    cache.setup(build, _info, _lite, [inspect.getsource(f) for f in (
+        build, title_months, _info, _lite, _metrics, base_alerts, _highs, momentum, _wk_mom, worker.reddit_terms, worker.covered, spike.lone_spikes)])
+    cache.load()   # 저장해 둔 화면 자료 → 서버를 새로 올려도 바로 보여 줌
+    box = {}
+    threading.Thread(target=_boot, args=(box,), daemon=True, name="boot").start()   # 정리·대기열 채우기(20초쯤)를 기다리지 않고 화면부터 엶
+    yield
+    if box.get("sched"):
+        box["sched"].shutdown(wait=False)
+
+
+def _boot(box):
+    try:
+        _boot_run(box)
+    except Exception:   # 예전엔 여기서 실패하면 서버가 안 켜져 레일웨이가 다시 띄웠음 → 똑같이
+        traceback.print_exc()
+        os._exit(1)
+
+
+def _boot_run(box):
     other.start()
     try:   # 더우인 지수: DataXAPI로 받아 둔 응답을 주간 값으로(추가 호출 없음)
         from . import dataxapi
@@ -192,7 +217,7 @@ async def lifespan(app):
     for i, n in enumerate(("la roche posay", "loreal", "lancome", "nivea")):
         x("UPDATE jobs SET priority=? WHERE kind='trends' AND gprop='web' AND geo='WW' AND month='W' AND status='queued' "
           "AND keyword_id=(SELECT id FROM keywords WHERE name=?)", (-19 + i, n))
-    from . import joint; joint.fill_all()   # 줄을 기다리는 키워드는 크기 비교로 받아 둔 같은 구글 값으로 먼저 채움
+    joint.fill_all()   # 줄을 기다리는 키워드는 크기 비교로 받아 둔 같은 구글 값으로 먼저 채움
     worker.start()
     sched = BackgroundScheduler()
     sched.add_job(worker.daily_refresh, "cron", hour=C.DAILY_HOUR, minute=10)
@@ -205,12 +230,13 @@ async def lifespan(app):
     sched.add_job(discover.run, "cron", day_of_week="sun", hour=18, minute=20)   # 추가 후보: 매주(한국 월요일 아침 전에 끝나게)
     sched.add_job(worker.ip_enqueue, "cron", hour="3,15", minute=25)   # 전용 커뮤니티 IP별 글 수(이번 달·지난 달 다시)
     threading.Thread(target=worker.ip_enqueue, daemon=True).start()
+    cache.start()   # 새 자료가 온 키워드만 뒤에서 다시 계산
     threading.Thread(target=refresh_rank, daemon=True).start()
     threading.Thread(target=tg_job, daemon=True).start()
     threading.Thread(target=worker.refresh_current, daemon=True).start()   # 재시작해도 이번 달 숫자가 오래 묵지 않게
     sched.start()
-    yield
-    sched.shutdown(wait=False)
+    box["sched"] = sched
+    print("boot: 준비 끝", flush=True)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -237,9 +263,16 @@ async def auth(request, call_next):
 app.mount("/static", StaticFiles(directory=C.ROOT / "static"), name="static")
 
 
+_PAGE = (C.ROOT / "static" / "index.html").read_bytes()
+_PAGE_TAG = f'"{hashlib.sha1(_PAGE).hexdigest()[:16]}"'
+
+
 @app.get("/")
-def index():
-    return FileResponse(C.ROOT / "static" / "index.html")
+def index(request: Request):
+    h = {"ETag": _PAGE_TAG, "Cache-Control": "no-cache"}
+    if _PAGE_TAG.strip('"') in request.headers.get("if-none-match", ""):   # 압축하면 W/ 가 붙으므로 값만 비교
+        return Response(status_code=304, headers=h)
+    return Response(_PAGE, media_type="text/html; charset=utf-8", headers=h)
 
 
 # ── 1) 키워드 입력 → 후보 ─────────────────────────────────
@@ -675,35 +708,61 @@ def other_refresh(name: str):
     return other.REFRESH[name]()
 
 
+def _metrics(kid):
+    """키워드끼리 바로 비교되는 절대값(최근 12개월): 유튜브 조회수 합·영상 수, 레딧 글 수."""
+    since_d = worker.today().replace(day=1) - dt.timedelta(days=365)
+    since, since_m = since_d.isoformat(), since_d.isoformat()[:7]
+    y = q("SELECT SUM(views) v, COUNT(*) n FROM yt_videos WHERE keyword_id=? AND published>=?", (kid, since))[0]
+    subs = q("SELECT name,kind FROM subreddits WHERE keyword_id=?", (kid,))
+    own = [s["name"] for s in subs if s["kind"] == "own"]
+    men = [s["name"] for s in subs if s["kind"] == "mention"]
+    ph = lambda v: ",".join("?" * len(v))
+    rp, has_r = 0, False   # 아직 받은 데이터가 없는 지표는 '없음'(0점이 아니라 점수 계산에서 뺌)
+    if own:
+        rp += q(f"SELECT IFNULL(SUM(posts),0) v FROM sub_monthly WHERE month>=? AND sub IN ({ph(own)})", (since_m, *own))[0]["v"]
+        has_r = bool(q(f"SELECT 1 FROM sub_monthly WHERE sub IN ({ph(own)}) LIMIT 1", own))
+    terms = worker.reddit_terms(kid)
+    if men and terms:
+        r = q(f"SELECT IFNULL(SUM(count),0) v, COUNT(*) n FROM mention_windows WHERE start>=? AND status!='split' "
+              f"AND sub IN ({ph(men)}) AND term IN ({ph(terms)})", (since, *men, *terms))[0]
+        rp += r["v"]
+        has_r = has_r or r["n"] > 0
+    return {"yt_views": (y["v"] or 0) if y["n"] else None, "yt_videos": y["n"] or None, "reddit_posts": rp if has_r else None}
+
+
+def _info(d):
+    """목록·신고가 표·텔레그램에 쓰는 값. 화면 자료를 계산할 때 한 번만 뽑아 저장(cache.py)."""
+    return {"id": d["id"], "keyword": d["keyword"], "category": d["category"], "other": d["other"], "cur_month": d["cur_month"],
+            "m": _metrics(d["id"]), "mom": momentum(d), "mfull": _mention_full(d),
+            "alerts": [{k: v for k, v in a.items() if k != "series"} for a in base_alerts(d)]}   # 차트용 값은 텔레그램 보낼 때만 다시 계산
+
+
+def _lite(d):
+    """다른 키워드 차트에 겹쳐 그릴 때 필요한 것만(screen 의 rawPts 가 읽는 칸). 레딧은 커뮤니티 합계로."""
+    own, men, menc = {}, {}, {}
+    for ms in d["own"].values():
+        for m, v in ms.items():
+            a = own.setdefault(m, [0, 0])
+            a[0] += v[0]; a[1] += v[1]
+    for src, dst in ((d["mentions"], men), (d["mentions_c"], menc)):
+        for ms in src.values():
+            for m, by in ms.items():
+                dst[m] = {"_": dst.get(m, {}).get("_", 0) + sum(by.values())}
+    return {**{k: d[k] for k in ("id", "keyword", "category", "country", "months", "cur_month", "days_elapsed", "today", "ja", "zh",
+                                 "trends_w", "tiktok_history", "tiktok_src")},
+            "lite": 1, "own": {"_": own} if own else {}, "mentions": {"_": men} if men else {}, "mentions_c": {"_": menc} if menc else {},
+            "youtube": {k: d["youtube"][k] for k in ("daily", "filmot", "title_m")}}
+
+
 @app.get("/api/keywords")
 def keywords():
     """목록 + 인기 점수. 키워드끼리 바로 비교되는 절대값만 씀(최근 12개월):
     유튜브 영상 조회수 합, 유튜브 영상 수, 레딧 글 수(전용 커뮤니티 전체 + 다른 커뮤니티 언급).
     지표마다 키워드 사이 백분위(0~100)를 매기고 평균 → 인기 점수. 구글·틱톡은 키워드마다 따로 정규화된 값이라 제외."""
-    import datetime as _dt
-    since_d = worker.today().replace(day=1) - _dt.timedelta(days=365)
-    since, since_m = since_d.isoformat(), since_d.isoformat()[:7]
     ks = [dict(r) for r in q("SELECT id,name,category,country FROM keywords")]
-    ytv = {r["keyword_id"]: (r["v"] or 0, r["n"]) for r in q(
-        "SELECT keyword_id, SUM(views) v, COUNT(*) n FROM yt_videos WHERE published>=? GROUP BY keyword_id", (since,))}
+    inf = cache.infos()   # 키워드마다 계산해 둔 값(_info). 아직 없는 키워드는 '수집 중'
     for k in ks:
-        kid = k["id"]
-        subs = q("SELECT name,kind FROM subreddits WHERE keyword_id=?", (kid,))
-        own = [x["name"] for x in subs if x["kind"] == "own"]
-        men = [x["name"] for x in subs if x["kind"] == "mention"]
-        rp = 0
-        if own:
-            rp += q(f"SELECT IFNULL(SUM(posts),0) v FROM sub_monthly WHERE month>=? AND sub IN ({','.join('?'*len(own))})", (since_m, *own))[0]["v"]
-        terms = [t for t in worker.reddit_terms(kid)]
-        if men and terms:
-            rp += q(f"SELECT IFNULL(SUM(count),0) v FROM mention_windows WHERE start>=? AND status!='split' "
-                    f"AND sub IN ({','.join('?'*len(men))}) AND term IN ({','.join('?'*len(terms))})", (since, *men, *terms))[0]["v"]
-        v, n = ytv.get(kid, (0, 0))
-        # 아직 받은 데이터가 없는 지표는 '없음'(0점이 아니라 점수 계산에서 뺌)
-        has_r = bool(own and q(f"SELECT 1 FROM sub_monthly WHERE sub IN ({','.join('?'*len(own))}) LIMIT 1", own)) or \
-            bool(men and terms and q(f"SELECT 1 FROM mention_windows WHERE status!='split' AND start>=? AND sub IN ({','.join('?'*len(men))}) "
-                                     f"AND term IN ({','.join('?'*len(terms))}) LIMIT 1", (since, *men, *terms)))
-        k["m"] = {"yt_views": v if n else None, "yt_videos": n if n else None, "reddit_posts": rp if has_r else None}
+        k["m"] = dict((inf.get(k["id"]) or {}).get("m") or {"yt_views": None, "yt_videos": None, "reddit_posts": None})
     for key in ("yt_views", "yt_videos", "reddit_posts"):
         vals = sorted(k["m"][key] for k in ks if k["m"][key] is not None)
         for k in ks:   # 백분위: 데이터가 있는 키워드 중 나보다 작은 비율
@@ -718,10 +777,8 @@ def keywords():
     rank = {n: i for i, n in enumerate(order)}
     for k in ks:
         k["rank"] = rank.get(k["name"], 10 ** 6)
-    if not _MOM:
-        alerts()
     for k in ks:
-        k.update(_MOM.get(k["id"]) or {"mom": None, "near": None, "yoy": None})
+        k.update((inf.get(k["id"]) or {}).get("mom") or {"mom": None, "near": None, "yoy": None})
     return sorted(ks, key=lambda r: (-(r["mom"] if r["mom"] is not None else -1), -r["score"], r["name"]))
 
 
@@ -1213,9 +1270,6 @@ def build(kid: int):
     def mention_counts(tms):
         """서브레딧 → 달 → 검색어별 건수. 아직 덜 받은 달은 뺌."""
         ph = ",".join("?" * len(tms))
-        pending = {(r["sub"], r["month"]) for r in q(
-            f"SELECT DISTINCT sub, month FROM jobs WHERE kind='mention' AND term IN ({ph}) "
-            "AND status IN ('queued','running','hold')", tms)}
         out = {}
         for s in (s["name"] for s in subs if s["kind"] == "mention"):
             roots, cnt = set(), {}
@@ -1372,6 +1426,10 @@ def _highs(name, pts, cur, min_n=12, tie_ok=False, full=None):
 
 
 def keyword_alerts(d):
+    return base_alerts(d) + other_alerts(d)
+
+
+def base_alerts(d):
     cur = d["cur_month"]
     out = []
     tw = {(t["gprop"], t["geo"]): t["points"] for t in d.get("trends_w", []) if t["points"]}
@@ -1420,11 +1478,17 @@ def keyword_alerts(d):
     if (d.get("tiktok_src") or {}).get("unit") == "exolyt":   # 해시태그 월별(마지막 달은 진행 중이라 빼고 비교)
         cm = d["cur_month"] + "-01"
         out.append(_highs("틱톡 조회수", tt, cm, 12))
-    for name, pts, n, floor in _other_series(d):   # 기타 지표(월마트·해상 수입·스팀·로블록스, 12/15)
+    return [a for a in out if a]
+
+
+def other_alerts(d):
+    """기타 지표(월마트·해상 수입·스팀·로블록스, 12/15). 따로 갱신되는 표라 저장하지 않고 그때그때 봄."""
+    out = []
+    for name, pts, n, floor in _other_series(d):
         a = _highs(name, pts, d["cur_month"], n)
         if a and a.get("prev", floor) >= floor:
             out.append(a)
-    return [a for a in out if a]
+    return out
 
 
 def _other_series(d):
@@ -1495,38 +1559,32 @@ def momentum(d):
             "yoy": round(sum(yoys) / len(yoys)) if yoys else None, "n": len(sc)}
 
 
-_MOM = {}
-
-
 @app.get("/api/alerts")
 def alerts():
-    """지표별 신고가(최근 완료 기간이 역대 최고 초과) 또는 근접(최고의 95% 이상) 키워드. 10분 캐시."""
-    if _ALERT["v"] is not None and time.time() - _ALERT["t"] < 600:
+    """지표별 신고가(최근 완료 기간이 역대 최고 초과) 또는 근접(최고의 95% 이상) 키워드.
+    키워드마다 저장해 둔 결과(cache.py)를 모으기만 함 — 예전엔 부를 때마다 245개를 다시 계산해 2~4분 걸렸음."""
+    if _ALERT["v"] is not None and time.time() - _ALERT["t"] < 60:
         return _ALERT["v"]
-    prev = _ALERT["v"]
-    if prev is None:   # 서버가 막 켜졌으면 마지막으로 저장해 둔 결과
+    inf, ids = cache.infos(), [r["id"] for r in q("SELECT id FROM keywords")]
+    old = {}
+    if len(inf) < len(ids):   # 아직 계산 안 된 키워드는 마지막으로 저장해 둔 결과로
         r = q("SELECT value FROM meta WHERE key='alerts_cache'")
-        prev = json.loads(r[0]["value"]) if r else []
-    res, fails, old = [], 0, {r["id"]: r for r in prev}
-    for k in q("SELECT id FROM keywords"):
-        try:
-            d = build(k["id"])
-        except Exception:   # 서버가 막 켜졌거나 DB가 바쁠 때 실패 → 그 키워드는 예전 결과를 그대로(전엔 빠져서 신고가가 사라져 보였음)
-            fails += 1
-            if k["id"] in old:
-                res.append(old[k["id"]])
+        old = {r["id"]: r for r in json.loads(r[0]["value"])} if r else {}
+    res = []
+    for kid in ids:
+        i = inf.get(kid)
+        if not i:
+            if kid in old:
+                res.append(old[kid])
             continue
-        _MOM[d["id"]] = momentum(d)
-        a = [{k: v for k, v in z.items() if k != "series"} for z in keyword_alerts(d)]   # 차트용 값은 텔레그램 보낼 때만 다시 계산
+        a = i["alerts"] + [{k: v for k, v in z.items() if k != "series"} for z in (other_alerts(i) if i["other"] else [])]
         if a:
-            res.append({"id": d["id"], "keyword": d["keyword"], "category": d["category"], "alerts": a,
-                        "highs": sum(x["kind"] == "high" for x in a)})
+            res.append({"id": kid, "keyword": i["keyword"], "category": i["category"], "alerts": a,
+                        "highs": sum(z["kind"] == "high" for z in a)})
     res.sort(key=lambda r: (-r["highs"], -len(r["alerts"]), r["keyword"]))
-    _ALERT.update(t=time.time() - (540 if fails else 0), v=res)   # 실패가 있었으면 1분 뒤 다시 계산
-    if fails:
-        print(f"alerts: {fails} keywords failed to build", flush=True)
-    else:
+    if res != _ALERT["v"] and len(inf) >= len(ids) * 0.9:
         x("INSERT OR REPLACE INTO meta VALUES('alerts_cache',?,?)", (json.dumps(res, ensure_ascii=False), time.time()))
+    _ALERT.update(t=time.time(), v=res)
     return res
 
 
@@ -1546,9 +1604,8 @@ def refresh_rank():
         pass
 
 
-def _mention_full(kid):
+def _mention_full(d):
     """레딧 언급이 2023-01부터 지난달까지 거의 다 채워졌는지(덜 찬 상태의 '신고가'는 착시라 알림 안 함)."""
-    d = build(kid)
     done = [m for m in d["months"] if "2023-01" <= m < d["cur_month"]]
     ms = d.get("mentions") or {}
     return bool(ms) and all(len([m for m in v if m in done]) >= len(done) - 1 for v in ms.values())
@@ -1574,7 +1631,7 @@ def tg_job():
             for a in r["alerts"]:
                 if a["kind"] != "high":
                     continue
-                if a["metric"] == "레딧 글 수" and not _mention_full(r["id"]):
+                if a["metric"] == "레딧 글 수" and not (cache.infos().get(r["id"]) or {}).get("mfull"):
                     continue
                 items.append((r["id"], r["keyword"], a["metric"], a["at"]))
         first = not q("SELECT 1 FROM high_log LIMIT 1")
@@ -1707,11 +1764,16 @@ def tg_chart_preview(kid: int, which: int = 0):
 
 @app.get("/api/joint")
 def joint_get(names: str, g: str = "web", geo: str = "WW"):
-    """크기 비교(같이 요청해 같은 기준으로) — 묶음이든 화면에서 고른 아무 키워드든. 처음엔 pending — 1~3분 뒤 다시."""
-    from . import joint
+    """크기 비교 — 어떤 조합이든 저장된 값으로 바로. 아직 못 잰 키워드는 missing 에 넣고 뒤에서 그것만 받음."""
     if geo not in ("WW", "US"):
         raise HTTPException(400, "전세계·미국만")
-    return joint.get([n for n in names.split("|") if n][:16], g, geo)
+    return joint.get([n for n in names.split("|") if n][:40], geo)
+
+
+@app.get("/api/joint/state")
+def joint_state(geo: str = "WW"):
+    """점검용: 크기 비교로 이어진 키워드 수, 키워드별 크기, 예전 묶음 결과와 비교."""
+    return joint.state(geo if geo in joint.GEOS else "WW")
 
 
 # ── 추가 후보 ──────────────────────────────────────────
@@ -1838,8 +1900,25 @@ def tg_test():
 
 
 @app.get("/api/keywords/{kid}/data")
-def data(kid: int):
-    return build(kid)
+def data(kid: int, request: Request, fresh: int = 0, lite: int = 0):
+    """저장해 둔 화면 자료를 바로 줌(다시 계산은 cache.py 가 뒤에서). fresh=1: 방금 고친 것까지 계산해서. lite=1: 비교 차트용."""
+    if not q("SELECT 1 FROM keywords WHERE id=?", (kid,)):
+        raise HTTPException(404)
+    b = cache.get(kid, bool(fresh))
+    tag = f'"{b["etag"]}{"l" if lite else ""}"'
+    h = {"ETag": tag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+    if request.headers.get("if-none-match", "") == tag:
+        return Response(status_code=304, headers=h)
+    raw = b["lite" if lite else "gz"]
+    if "gzip" not in request.headers.get("accept-encoding", ""):
+        return Response(gzip.decompress(raw), media_type="application/json", headers=h)
+    return Response(raw, media_type="application/json", headers={**h, "Content-Encoding": "gzip"})
+
+
+@app.get("/api/cache")
+def cache_state():
+    """점검용: 저장된 화면 자료 수, 다시 계산할 것, 계산이 오래 걸리는 키워드."""
+    return cache.state()
 
 
 # ── 5) 내보내기: CSV (속성은 별도 열) ───────────────────────

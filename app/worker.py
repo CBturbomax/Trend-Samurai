@@ -1,11 +1,12 @@
 """작업 큐. 워커 1개가 순서대로 처리: ① 월별 총계 → ② 구글 트렌드 → ③ 언급 검색(최신 달부터)."""
 import json
 import datetime as dt
+import hashlib
 import threading
 import re
 import time
 
-from . import autotune
+from . import autotune, joint
 from . import config as C
 from .db import q, x
 from .sources import arctic, momentum, pinterest, pullpush, tiktok, trends, youtube, youtube_web
@@ -125,9 +126,9 @@ def last_done_week():
     return (sun - dt.timedelta(days=7)).isoformat()
 
 
-def enqueue_keyword(kid, refresh=False):
+def enqueue_keyword(kid, refresh=False, daily=False):
     try:
-        _enqueue_keyword(kid, refresh)
+        _enqueue_keyword(kid, refresh, daily)
     except Exception:
         try:   # 중간에 실패하면 트랜잭션이 열린 채 남아 DB 쓰기 잠금을 계속 쥐고 있게 됨 → 반드시 되돌림
             x("ROLLBACK")
@@ -136,7 +137,7 @@ def enqueue_keyword(kid, refresh=False):
         raise
 
 
-def _enqueue_keyword(kid, refresh=False):
+def _enqueue_keyword(kid, refresh=False, daily=False):
     terms = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=?", (kid,))]
     subs = q("SELECT name,kind FROM subreddits WHERE keyword_id=?", (kid,))
     full = bool(q("SELECT 1 FROM meta WHERE key=?", (f"full:{kid}",)))   # 과거(2019~)까지 받기로 고른 키워드
@@ -218,8 +219,9 @@ def _enqueue_keyword(kid, refresh=False):
                 recent = all_months()[-2:]   # 오래된 달은 유튜브가 영상을 숨겨 다시 받아도 줄기만 함 → 지난 달·이번 달만(그 뒤엔 그 값으로 고정)
                 old = []
                 for m in set(recent + old):   # 지우지 않고 예전과 같은 깊이로 다시 받음(얕게 받아 숫자가 들쭉날쭉하던 것)
-                    w = q("SELECT start, end, capped, n FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
-                    if w:
+                    w = q("SELECT start, end, capped, n, updated_at FROM yt_windows WHERE keyword_id=? AND substr(start,1,7)=?", (kid, m))
+                    # 매일 도는 때: 이번 달은 12시간마다(refresh_current) 이미 받고, 끝난 지난달은 사흘에 한 번이면 충분(12/22)
+                    if w and (not daily or (w[0]["updated_at"] or "") < ago(0.45 if m == recent[-1] else 3)):
                         gp = None   # 얕게만(영상 목록·조회수용)
                         _add(kid, "yt", 4, month=m, start=w[0]["start"], end=w[0]["end"], **({"gprop": gp} if gp else {}))
         have = {(r["start"], r["end"]) for r in q("SELECT start, end FROM yt_windows WHERE keyword_id=?", (kid,))}
@@ -244,6 +246,8 @@ def _enqueue_keyword(kid, refresh=False):
                 redo = {r["m"] for r in q(
                     "SELECT DISTINCT substr(start,1,7) m FROM mention_windows "
                     "WHERE sub=? AND term=? AND status='open'", (s["name"], t))} | {cur}
+                if daily and not t.startswith(CPFX):   # 이번 달·지난달 글은 refresh_current 가 6시간마다 다시 셈 → 매일 지우고 또 세지 않음(12/22)
+                    redo -= set(all_months()[-2:])
                 for m in redo:
                     x("DELETE FROM mention_windows WHERE sub=? AND term=? AND substr(start,1,7)=?",
                       (s["name"], t, m))
@@ -345,7 +349,7 @@ def daily_refresh():
     for k in q("SELECT id FROM keywords"):
         for i in range(3):
             try:
-                enqueue_keyword(k["id"], refresh=True)
+                enqueue_keyword(k["id"], refresh=True, daily=True)
                 ok += 1
                 break
             except Exception as e:
@@ -517,6 +521,37 @@ def enqueue_scans(sub, kid, prio=3):
             _add(kid, "scan", -25 if m == cur else -20 if m == prev else prio, sub=sub, month=m)   # 이번 달은 가벼우니 맨 앞(차트 끝이 비지 않게)
 
 
+def _resume(key, start, sig):
+    """이번 달 통째 세기를 이어서(12/22): 지난번에 센 곳(12시간 전까지)은 다시 받지 않고 그 뒤 글만 받음.
+    예전엔 몇 시간마다 이번 달 글을 1일부터 전부 다시 받았음. 검색어 목록(sig)이 바뀌었으면 처음부터."""
+    r = q("SELECT value FROM meta WHERE key=?", ("ck" + key,))
+    c = json.loads(r[0]["value"]) if r else {}
+    t0 = int(time.time()) - 12 * 3600
+    if c.get("sig") == sig:
+        return {"after": c["after"], "skip": c["after"], "ids": [], "cnt": c["cnt"], "n": c["n"], "t0": t0}
+    return {"after": start, "skip": 0, "ids": [], "cnt": {}, "n": 0, "t0": t0}
+
+
+def _mark(p, d):
+    """d 를 세기 직전에 부름. 이미 센 글이면 False. 12시간 전을 넘어가는 순간의 값을 '확정'으로 떼어 둠."""
+    if d["created_utc"] <= p.get("skip", 0):
+        return False
+    if p.get("t0") and "base" not in p and d["created_utc"] > p["t0"]:
+        p["base"] = {"cnt": dict(p["cnt"]), "n": p["n"]}
+    p["n"] += 1
+    return True
+
+
+def _keep(key, p, sig, m):
+    """다 셌으면 이어 셀 자리를 저장. 끝난 달은 빠진 글이 없게 처음부터 다시 센 것이므로 지움."""
+    x("DELETE FROM meta WHERE key=?", (key,))
+    if m == all_months()[-1] and p.get("t0"):
+        b = p.get("base") or {"cnt": p["cnt"], "n": p["n"]}
+        x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", ("ck" + key, json.dumps({"after": p["t0"], "sig": sig, **b}), time.time()))
+    else:
+        x("DELETE FROM meta WHERE key=?", ("ck" + key,))
+
+
 def do_scan(job):
     import json
     sub, m = job["sub"], job["month"]
@@ -526,7 +561,8 @@ def do_scan(job):
     pats = {t: _pat(t) for t in terms}
     title_only = False   # 통째로 받을 땐 본문도 이미 받으므로 큰 커뮤니티도 제목+본문(제목만이면 실측 2.5배 적게 셈)
     r = q("SELECT value FROM meta WHERE key=?", (key,))
-    p = json.loads(r[0]["value"]) if r else {"after": a, "ids": [], "cnt": {}, "n": 0}
+    sig = "|".join(terms)
+    p = json.loads(r[0]["value"]) if r else _resume(key, a, sig) if m == all_months()[-1] else {"after": a, "ids": [], "cnt": {}, "n": 0}
     cnt = p["cnt"]
     while True:
         try:
@@ -544,12 +580,13 @@ def do_scan(job):
         seen = set(p["ids"])
         new = [d for d in page if d["id"] not in seen]
         for d in new:
+            if not _mark(p, d):
+                continue
             txt = (d.get("title") or "") if title_only else (d.get("title") or "") + "\n" + (d.get("selftext") or "")
             txt = txt.lower()
             for t, pt in pats.items():
                 if pt and pt.search(txt):
                     cnt[t] = cnt.get(t, 0) + 1
-        p["n"] += len(new)
         if len(page) < 100 or not new:
             break
         last = page[-1]["created_utc"]
@@ -565,7 +602,7 @@ def do_scan(job):
             x("INSERT OR REPLACE INTO mention_windows VALUES(?,?,?,?,?,?,?)", (nm, t, a, b, cnt.get(t, 0), st, now_iso()))
     x("DELETE FROM jobs WHERE kind='mention' AND lower(sub)=lower(?) AND month=? AND (term IS NULL OR term NOT LIKE 'c:%') "
       "AND status IN ('queued','hold')", (sub, m))
-    x("DELETE FROM meta WHERE key=?", (key,))
+    _keep(key, p, sig, m)
     _set(job, "done", f"글 {p['n']}개 받아 {len(terms)}개 검색어 셈")
 
 
@@ -579,7 +616,8 @@ def do_ipscan(job):
     tb = int(dt.datetime.fromisoformat(b).replace(tzinfo=dt.timezone.utc).timestamp())
     key = f"ipscan:{sub.lower()}:{m}"
     r = q("SELECT value FROM meta WHERE key=?", (key,))
-    p = json.loads(r[0]["value"]) if r else {"after": ta, "ids": [], "cnt": {}, "n": 0}
+    sig = hashlib.sha1("|".join(n + rx.pattern for n, rx in ipmap.IPMAP.get(sub.lower(), [])).encode()).hexdigest()[:12]
+    p = json.loads(r[0]["value"]) if r else _resume(key, ta, sig) if m == all_months()[-1] else {"after": ta, "ids": [], "cnt": {}, "n": 0}
     cnt = p["cnt"]
     while True:
         try:
@@ -597,32 +635,33 @@ def do_ipscan(job):
         seen = set(p["ids"])
         new = [d for d in page if d["id"] not in seen]
         for d in new:
+            if not _mark(p, d):
+                continue
             ips = ipmap.classify(sub, (d.get("title") or "") + "\n" + (d.get("selftext") or ""))
             for ip in ips or ["_none"]:
                 cnt[ip] = cnt.get(ip, 0) + 1
-        p["n"] += len(new)
         if len(page) < 100 or not new:
             break
         last = page[-1]["created_utc"]
         p["ids"] = [d["id"] for d in page if d["created_utc"] == last]
         p["after"] = last
+    _keep(key, p, sig, m)
     cnt["_total"] = p["n"]
     x("DELETE FROM ip_counts WHERE lower(sub)=lower(?) AND month=?", (sub, m))
     for ip, n in cnt.items():
         x("INSERT INTO ip_counts VALUES(?,?,?,?,?)", (sub.lower(), m, ip, n, now_iso()))
-    x("DELETE FROM meta WHERE key=?", (key,))
     _set(job, "done", f"글 {p['n']}개 IP별로 셈")
 
 
 def ip_enqueue():
-    """IP 사전이 있는 전용 커뮤니티: 안 센 달 + 이번 달·지난 달(다시 셈)."""
+    """IP 사전이 있는 전용 커뮤니티: 안 센 달 + 이번 달. 지난달은 달이 끝난 뒤 한 번만 더."""
     from . import ipmap
     ms = [m for m in all_months() if m >= C.MENTION_POST_START]   # 다른 레딧 차트와 같은 기간(커뮤니티 생기기 전 달은 0개로 끝남)
     for sub in ipmap.IPMAP:
-        have = {r["month"] for r in q("SELECT DISTINCT month FROM ip_counts WHERE sub=?", (sub,))}
+        have = {r["month"]: r["u"] or "" for r in q("SELECT month, MAX(updated_at) u FROM ip_counts WHERE sub=? GROUP BY month", (sub,))}
         kid = (q("SELECT keyword_id FROM subreddits WHERE lower(name)=? LIMIT 1", (sub,)) or [{"keyword_id": 0}])[0]["keyword_id"]
         for m in ms:
-            if m not in have or m in ms[-2:]:
+            if m not in have or m == ms[-1] or m == ms[-2] and have[m] < ms[-1] + "-01T03":
                 _add(kid, "ipscan", 1 if m in ms[-2:] else 4, sub=sub, month=m)
 
 
@@ -876,11 +915,20 @@ def do_trends(job):
     gprop = "" if job["gprop"] == "web" else job["gprop"]
     geo = "" if job["geo"] == "WW" else job["geo"]
     weekly = job.get("month") == "W"
+    # 크기 비교: 아직 기준이 안 맞춰진 키워드면 작은 '다리' 검색어 하나를 같은 요청에 얹음(요청 수는 그대로)
+    br = joint.bridge_for(kid, job["geo"], terms) if weekly and job["gprop"] == "web" else None
     try:
-        data = trends.fetch_weekly(terms, gprop, geo) if weekly else trends.fetch(terms, gprop, geo, C.START_DATE, today().isoformat())
+        data = trends.fetch_weekly(terms + [br[1]] if br else terms, gprop, geo) if weekly else trends.fetch(terms, gprop, geo, C.START_DATE, today().isoformat())
     except trends.TrendsBlocked as e:
         # 구글이 429로 막으면 계속 두드릴수록 오래 막힘 → 트렌드 작업 전체를 40분, 80분, 160분… 최대 6시간 뒤로 미룸
         return _trends_pause(job, "요청 과다(429)로 잠시 막음")
+    if br:
+        keep = joint.save_weekly(kid, job["geo"], terms, data, br)
+        data.pop(br[1], None)
+        if not keep:   # 다리가 더 커서 이 키워드 값이 눌림 → 크기만 쓰고, 흐름 값은 다음 차례에 혼자 다시(키워드당 한 번뿐)
+            _set(job, "queued", "크기 기준 받음 · 흐름 값은 다음 차례에", time.time() + autotune.gap("trends"))
+            _trends_gap()
+            return _trends_ok()
     if weekly:   # 주간: 표기별 값을 합쳐 키워드 하나의 주간 선으로 저장
         tot = {}
         for term, pts in data.items():

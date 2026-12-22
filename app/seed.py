@@ -123,8 +123,11 @@ def load():
             if not r:
                 continue
             rows = [ln.split(",") for ln in f.read_text(encoding="utf-8").split() if "," in ln]
+            old = {h["week"]: h["value"] for h in q("SELECT week, value FROM tt_history WHERE keyword_id=?", (r[0]["id"],))}
             for wk, v in rows:
                 try:   # 제목 줄·잘못된 줄은 건너뜀(서버 시작이 멈추지 않게)
+                    if old.get(wk) == float(v):   # 그대로면 안 씀(쓰면 서버를 올릴 때마다 화면 자료를 다시 계산하게 됨)
+                        continue
                     x("INSERT OR REPLACE INTO tt_history VALUES(?,?,?)", (r[0]["id"], wk, float(v)))
                 except ValueError:
                     continue

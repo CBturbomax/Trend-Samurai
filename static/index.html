@@ -323,8 +323,15 @@ svg .enm{cursor:pointer}
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const api=async(u,o)=>{const r=await fetch(u,o&&{method:o.method||'POST',headers:{'content-type':'application/json'},body:o.body&&JSON.stringify(o.body)});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||r.status);return r.json()};
+/* 저장분 먼저: 지난번에 받은 것을 바로 그리고(cb), 뒤에서 새로 받아 달라졌으면 한 번 더 그림. 서버도 계산해 둔 값을 줌(app/cache.py) */
+const CK='ts-1';
+async function apiC(u,cb){let c=null,old=null;
+  try{c=await caches.open(CK);const r=await c.match(u);if(r){old=await r.text();cb(JSON.parse(old),true)}}catch(e){}
+  try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);const t=await r.text();
+    if(t!==old){if(c)c.put(u,new Response(t)).catch(()=>{});cb(JSON.parse(t),false)}}
+  catch(e){if(old==null)throw e}}   // 서버를 새로 올리는 중이어도 저장분은 보임
 const PAL=['#5B9BD5','#ED7D31','#70C1B3','#C792EA','#E06C75','#9CCC65','#4DD0E1','#B0BEC5'], Y='#FFCB05';
-const S={sel:[],geo:'WW',pgeo:'AVG',unit:'total',kid:null,data:null,tab:'reddit',range:'all',allLabels:false,cmp:new Set(),cmpData:{},hidden:{}};
+const S={sel:[],geo:'WW',pgeo:'AVG',unit:'total',kid:null,data:null,tab:'reddit',range:'all',allLabels:false,cmp:new Set(),cmpData:{},liteData:{},hidden:{}};
 const REG={};
 
 /* ───── 숫자·날짜 ───── */
@@ -776,11 +783,12 @@ const RIVALS={};RIVAL_GROUPS.forEach(g=>g.forEach(n=>RIVALS[n]=g.filter(x=>x!==n
 function grpOf(k){return FAMILY[k]?[FAMILY[k],'라인별']:RIVALS[k]?[RIVALS[k],'비교']:[null,'']}
 const SUB_OF={};Object.entries(FAMILY).forEach(([p,c])=>c.forEach(n=>SUB_OF[n]=p));
 Object.entries(FAMILY).forEach(([p,c])=>{PEERS[p]=[...c,...(PEERS[p]||[]).filter(x=>!c.includes(x))]});
-function kwDatas(d,names){   // 다른 키워드 자료를 받아 둠(없으면 받고 다시 그림)
-  const ids=names.map(n=>((S.ks||[]).find(k=>k.name===n)||{}).id).filter(Boolean),miss=ids.filter(i=>!S.cmpData[i]);
-  if(miss.length){const kid=S.kid,fl=S.fetching||(S.fetching=new Set());   // 같은 자료를 겹쳐 받지 않음(카시오 등은 10초+)
-    miss.filter(i=>!fl.has(i)).forEach(i=>{fl.add(i);api('/api/keywords/'+i+'/data').then(r=>{S.cmpData[i]=r}).catch(()=>{}).finally(()=>{fl.delete(i);if(S.kid===kid&&!miss.some(j=>fl.has(j)))render()})});return null}
-  return [d,...ids.map(i=>S.cmpData[i])]}
+function kwDatas(d,names){   // 같이 그릴 다른 키워드 자료(비교에 필요한 것만 가볍게 받음). 저장분이 있으면 바로, 새 값이 오면 다시 그림
+  const L=S.liteData,has=i=>S.cmpData[i]||L[i],ids=names.map(n=>((S.ks||[]).find(k=>k.name===n)||{}).id).filter(Boolean),miss=ids.filter(i=>!has(i));
+  if(miss.length){const kid=S.kid,fl=S.fetching||(S.fetching=new Set()),again=()=>{if(S.kid===kid&&!miss.some(i=>!has(i)&&fl.has(i)))redraw()};   // 같은 자료를 겹쳐 받지 않음
+    miss.filter(i=>!fl.has(i)).forEach(i=>{fl.add(i);apiC('/api/keywords/'+i+'/data?lite=1',r=>{L[i]=r;again()}).catch(()=>{}).finally(()=>{fl.delete(i);again()})});return null}
+  return [d,...ids.map(has)]}
+let rdT=0;function redraw(){clearTimeout(rdT);rdT=setTimeout(render,30)}   // 여러 키워드가 잇달아 와도 한 번만 그림
 function ytWeekPts(x){const dy=(x.youtube||{}).daily||{},W={},Wn={};
   Object.keys(dy).forEach(dd=>{const t=new Date(dd+'T00:00:00Z'),k=new Date(t-((t.getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);W[k]=(W[k]||0)+dy[dd][0];Wn[k]=(Wn[k]||0)+1});
   return Object.fromEntries(Object.keys(W).filter(k=>Wn[k]===7).map(k=>[k,W[k]]))}
@@ -835,17 +843,22 @@ function jointBox(names,cols,cid,title,cmp,trim,ask){   // ask: 구글에 물을
     // 크기 비교: 같이 요청해 받은 값(전체 최고=100) — 선끼리 높이 비교 가능(묶음·아무 키워드 선택 공통)
   if(S.geo!=='WW'&&S.geo!=='US')return '<div class="box dim">크기 비교는 전세계·미국만 돼요.</div>';
   const key=(ask||names).join('|'),ck=S.geo+':'+key,J=S.joint||(S.joint={});
-  if(!J[ck]||J[ck].pending){if(!J['_'+ck]){J['_'+ck]=1;
-    const poll=()=>api('/api/joint?geo='+S.geo+'&names='+encodeURIComponent(key)).then(r=>{J[ck]=r;if(r.pending)setTimeout(poll,r.blocked?300000:30000);render()}).catch(()=>{J['_'+ck]=0});poll()}
-    const b=J[ck]&&J[ck].blocked;
-    return `<div class="box dim">구글 · 크기 비교: ${b?`구글이 잠시 막아서 ${new Date(b*1000).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 이후에 받아요`:`같은 기준으로 받는 중(${names.length>8?'10분쯤':'1~5분'}, 처음 한 번만)`}</div>`}
-  const r=J[ck];let ks=[...new Set(Object.values(r.series).flatMap(s=>Object.keys(s)))].sort();
+  const u='/api/joint?geo='+S.geo+'&names='+encodeURIComponent(key);
+  if(!J['_'+ck]){J['_'+ck]=1;   // 이어져 있는 키워드는 저장된 값으로 바로, 아직 못 잰 키워드만 기다림
+    const poll=()=>apiC(u,x=>{J[ck]=x;redraw()}).then(()=>{if(J[ck].pending)setTimeout(poll,J[ck].blocked?300000:30000)}).catch(()=>{J['_'+ck]=0});poll()}
+  const r=J[ck],b=r&&r.blocked,at=b?new Date(b*1000).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}):'';
+  const box=t=>`<div class="box dim">구글 · 크기 비교: ${t}</div>`,wait=x=>x.join(', ')+(b?` 값은 구글이 잠시 막아서 ${at} 이후에 받아요`:' 값은 받는 중이에요');
+  if(!r)return box('불러오는 중');
+  const got=names.filter(n=>r.series[n]),miss=r.missing||[],none=r.none||[];
+  const notes=[miss.length?wait(miss):'',none.length?none.join(', ')+' 검색량이 너무 적어 크기를 못 재요':''].filter(Boolean).map(esc);
+  if(got.length<2)return box(notes.join(' · ')||'같이 볼 값이 없어요');
+  let ks=[...new Set(got.flatMap(n=>Object.keys(r.series[n])))].sort();
   const n=S.range==='1y'?53:S.range==='3y'?157:ks.length;ks=ks.slice(-n);if(ks.length<2)return '';
-  const ser=names.map((nm,i)=>({name:nm,color:cols[i],bold:!cmp&&!i,pts:Object.fromEntries(ks.filter(k=>(r.series[nm]||{})[k]!=null).map(k=>[k,r.series[nm][k]]))}));
+  const ser=names.map((nm,i)=>({name:nm,color:cols[i],bold:!cmp&&!i,miss:!r.series[nm],pts:Object.fromEntries(ks.filter(k=>(r.series[nm]||{})[k]!=null).map(k=>[k,r.series[nm][k]]))})).filter(x=>!x.miss);
   if(trim){   // 혼자 튄 값·2026년 봄 일괄 급등을 뺀 '전체 최고'를 100으로(모든 선에 같은 비율이라 크기 비교는 그대로)
     let mx=0;ser.forEach(s=>{const kk=Object.keys(s.pts).sort(),bad=loneSpikes(kk.map(k=>s.pts[k]));kk.forEach((k,i)=>{if(!bad.has(i)&&(k<SPIKE[0]||k>SPIKE[1])&&s.pts[k]>mx)mx=s.pts[k]})});
     if(mx>0)ser.forEach(s=>Object.keys(s.pts).forEach(k=>s.pts[k]=Math.min(100,Math.round(s.pts[k]/mx*1000)/10)))}
-  return chart(cid,{daily:true,months:ks,cur:null,title,desc:'',source:'Google Trends',foot:`같이 받은 값이라 선끼리 크기 비교 가능 (전체 최고 = 100) · ${r.at} 받음`,series:ser})}
+  return (notes.length?box(notes.join(' · ')):'')+chart(cid,{daily:true,months:ks,cur:null,title,desc:'',source:'Google Trends',foot:`같은 기준으로 맞춘 값이라 선끼리 크기 비교 가능 (전체 최고 = 100) · ${r.at} 받음${(r.rough||[]).length?` · ${esc(r.rough.join(', '))} 값은 아주 작아 대략값`:''}`,series:ser})}
 function jointChart(d){
   let [f,w]=grpOf(d.keyword);if(!f&&PEERS[d.keyword]){f=PEERS[d.keyword];w='비교'}if(!f)return '';
   const names=[d.keyword,...f];
@@ -1473,7 +1486,7 @@ async function pollStatus(){
   setTimeout(pollStatus,document.hidden?30000:S.busy===false?15000:3000);
 }
 async function loadData(force=true){
-  if(!S.kid)return;S.data=await api('/api/keywords/'+S.kid+'/data');S.cmpData[S.kid]=S.data;
+  if(!S.kid)return;const kid=S.kid,d=await api('/api/keywords/'+kid+'/data'+(force?'?fresh=1':''));S.cmpData[kid]=d;if(S.kid!==kid)return;S.data=d;   // 받는 사이 다른 키워드를 눌렀으면 그 화면을 덮지 않음
   const a=document.activeElement;if(force||!(a&&(a.id==='addSubs'||a.id==='ytKey'))&&!document.querySelector('details.manage[open]')&&!document.querySelector('.candck:checked'))render();
 }
 /* 저장된 키워드: 카테고리별 / 국가별로 묶어서 보여 줌 */
@@ -1520,10 +1533,11 @@ function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최�
   return `<aside class="al-log"><h4>신고가 기록 · 최신 순</h4>${out}</aside>`;
 }
 function renderSaved(){const a=document.activeElement,typing=a&&a.id==='kwFilter',pos=typing?a.selectionStart:0;$('#savedBox').innerHTML=S.ks.length?savedHtml():'';if(typing){const i=$('#kwFilter');i.focus();i.setSelectionRange(pos,pos)}}
-async function loadAlerts(){try{api('/api/high_log').then(r=>{S.highLog=r;renderSaved()}).catch(()=>{});S.alerts=await api('/api/alerts');S.alertIds={};S.alerts.forEach(r=>{if(r.highs)S.alertIds[r.id]=1});renderSaved()}catch(e){setTimeout(loadAlerts,15000)}}   // 서버 재시작 중이면 실패 → 15초 뒤 다시(전엔 새로고침 전까지 신고가 모니터가 안 보였음)
+async function loadAlerts(){try{apiC('/api/high_log',r=>{S.highLog=r;renderSaved()}).catch(()=>{});await apiC('/api/alerts',r=>{S.alerts=r;S.alertIds={};r.forEach(r=>{if(r.highs)S.alertIds[r.id]=1});renderSaved()})}catch(e){setTimeout(loadAlerts,15000)}}   // 서버 재시작 중이면 실패 → 15초 뒤 다시(전엔 새로고침 전까지 신고가 모니터가 안 보였음)
 setInterval(loadAlerts,600000);
 async function loadSaved(){
-  S.ks=await api('/api/keywords');renderSaved();if(!S.alerts)loadAlerts();if(!S.data)render();
+  if(!S.alerts)loadAlerts();   // 목록과 신고가 표를 같이 부름
+  await apiC('/api/keywords',r=>{S.ks=r;renderSaved();if(!S.data)render()});
 
 }
 let selTok=0;
@@ -1532,9 +1546,11 @@ async function select(id){   // 누를 때마다 선택에 넣고/빼기. 2개 �
   renderSaved();   // 누른 즉시 선택 표시
   if(!S.sel.length){S.kid=null;S.data=null;$('#progress').style.display='none';render();return}
   const tok=++selTok;if(S.kid!==S.sel[S.sel.length-1])S.zoom={};S.kid=S.sel[S.sel.length-1];
+  const G=S.gotAt||(S.gotAt={}),now=Date.now();
   if(S.cmpData[S.kid]){S.data=S.cmpData[S.kid];render()}   // 받아 둔 게 있으면 바로 그림
   else{S.data=null;$('#result').innerHTML='<section class="panel"><div class="box dim">불러오는 중…</div></section>'}
-  try{await Promise.all(S.sel.filter(i=>!S.cmpData[i]).map(async i=>{S.cmpData[i]=await api('/api/keywords/'+i+'/data')}))}catch(e){}
+  const kid=S.kid,sel=[...S.sel],draw=()=>{if(tok===selTok&&S.cmpData[kid]&&sel.every(i=>S.cmpData[i])){S.data=S.cmpData[kid];redraw()}};
+  try{await Promise.all(sel.filter(i=>!S.cmpData[i]||now-(G[i]||0)>300000).map(i=>apiC('/api/keywords/'+i+'/data',r=>{S.cmpData[i]=r;G[i]=Date.now();draw()})))}catch(e){}
   if(tok!==selTok)return;   // 그 사이 다른 걸 눌렀으면 이전 응답은 버림
   S.data=S.cmpData[S.kid]||null;lastLoad=Date.now();lastDone=-2;render()}
 
