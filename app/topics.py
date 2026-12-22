@@ -25,7 +25,7 @@ SPIKE = ("2026-03-15", "2026-07-05")   # 상관없는 키워드가 같이 튄 �
 WEEKLY = [("web", "WW", 0), ("youtube", "WW", 1), ("web", "US", 3), ("youtube", "US", 3), ("froogle", "WW", 4)]
 MONTHLY = [("web", "WW", 6), ("youtube", "WW", 6), ("web", "US", 6), ("youtube", "US", 6)]
 OK_TYPE = re.compile(r"^topic$|compan|brand|corporation|store|retail|chain|game|toy|character|product|software|cosmetic|skin ?care|manufactur|drink|food|noodle|restaurant|franchise|medication|clothing|footwear|website|app\b|platform", re.I)
-AUTO = False   # seed/topics.json 에 없는 키워드도 이름이 똑같은 주제를 저절로 고를지(처음 한 번 전부 확인하는 동안은 끔)
+AUTO = True   # seed/topics.json 에 없는(새로 넣은) 키워드는 이름이 똑같은 주제를 저절로 고름. 이상하면 check·narrow 가 걸러 검색어로 되돌림
 _C = {"t": 0.0, "mid": {}, "bad": set()}
 
 

@@ -286,7 +286,7 @@ svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}svg .wseg
 .csrc{font-size:15px;font-weight:600;color:#fff;text-align:right;margin-top:4px}.csrc a{color:#fff}
 .legend.out{justify-content:center;gap:4px 28px;margin:14px 0 0}
 .legend.out .lg{border:0;background:none;padding:4px 0;gap:10px;font-size:21px;font-weight:800;color:#fff}
-.legend.out .lg i{width:28px;height:5px}.legend.out .lg.off{opacity:.35;text-decoration:none}
+.legend.out .lg i{width:28px;height:5px}.legend.out .lg small{font-size:.72em;font-weight:600;opacity:.75;margin-left:2px}.legend.out .lg.off{opacity:.35;text-decoration:none}
 .legend.out .lg.off i{border:0;background:#7d8996!important}
 .legend.out .lg-cap{font-size:17px;font-weight:700;color:#fff;margin:0}
 .cnote{font-size:16px;line-height:1.6;color:#fff;margin-top:10px;text-align:center;word-break:keep-all}
@@ -409,7 +409,7 @@ function chart(id,o){
   if(f0>0)months=months.slice(f0);
   months=zoomCut(id,months);
   REG[id]={months,series,o};
-  const chip=s=>{const none=s.part&&!Object.values(s.pts).some(v=>v!=null);return `<button class="lg ${hid.has(s.name)?'off':''} ${none?'pend':''}" data-chart="${id}" data-s="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${none?' · 수집 중':''}</button>`};
+  const chip=s=>{const none=s.part&&!Object.values(s.pts).some(v=>v!=null);return `<button class="lg ${hid.has(s.name)?'off':''} ${none?'pend':''}" data-chart="${id}" data-s="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${s.tag?`<small>${s.tag}</small>`:''}${none?' · 수집 중':''}</button>`};
   const lg=parts.length?`<span class="lg-cap">합계 포함 ${inc.length}/${parts.length}</span>${parts.map(chip).join('')}`:o.series.length>1?o.series.map(chip).join(''):'';
   const empty=!series.some(s=>months.some(m=>s.pts[m]!=null));
   const u=(o.desc||'').replace(/^(개|회)\/(일|주|월)/,'(단위: $&)');
@@ -856,7 +856,7 @@ function jointBox(names,cols,cid,title,cmp,trim,ask){   // ask: 구글에 물을
   if(got.length<2)return box(notes.join(' · ')||'같이 볼 값이 없어요');
   let ks=[...new Set(got.flatMap(n=>Object.keys(r.series[n])))].sort();
   const n=S.range==='1y'?53:S.range==='3y'?157:ks.length;ks=ks.slice(-n);if(ks.length<2)return '';
-  const ser=names.map((nm,i)=>({name:nm,color:cols[i],bold:!cmp&&!i,miss:!r.series[nm],pts:Object.fromEntries(ks.filter(k=>(r.series[nm]||{})[k]!=null).map(k=>[k,r.series[nm][k]]))})).filter(x=>!x.miss);
+  const tm=new Set(r.term||[]),ser=names.map((nm,i)=>({name:nm,tag:tm.has(nm)?'검색어':'',color:cols[i],bold:!cmp&&!i,miss:!r.series[nm],pts:Object.fromEntries(ks.filter(k=>(r.series[nm]||{})[k]!=null).map(k=>[k,r.series[nm][k]]))})).filter(x=>!x.miss);
   if(trim){   // 혼자 튄 값·2026년 봄 일괄 급등을 뺀 '전체 최고'를 100으로(모든 선에 같은 비율이라 크기 비교는 그대로)
     let mx=0;ser.forEach(s=>{const kk=Object.keys(s.pts).sort(),bad=loneSpikes(kk.map(k=>s.pts[k]));kk.forEach((k,i)=>{if(!bad.has(i)&&(k<SPIKE[0]||k>SPIKE[1])&&s.pts[k]>mx)mx=s.pts[k]})});
     if(mx>0)ser.forEach(s=>Object.keys(s.pts).forEach(k=>s.pts[k]=Math.min(100,Math.round(s.pts[k]/mx*1000)/10)))}
