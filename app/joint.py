@@ -104,14 +104,17 @@ def _fit(raw, shape):
 def _build(geo):
     gp, gg = _src(geo)
     live = {r["name"]: r["mid"] for r in q("SELECT k.name, b.mid FROM gbasis b JOIN keywords k ON k.id=b.keyword_id WHERE b.gprop=? AND b.geo=? AND b.kind='W'", (gp, gg))}
-    reqs = []
-    for r in q("SELECT * FROM (SELECT * FROM joint_req WHERE geo=? ORDER BY id DESC LIMIT ?) UNION SELECT * FROM joint_req WHERE geo=? AND src LIKE 'old:%' ORDER BY id", (geo, KEEP, geo)):
+    reqs, fresh = [], set()
+    rows = q("SELECT * FROM (SELECT * FROM joint_req WHERE geo=? ORDER BY id DESC LIMIT ?) UNION SELECT * FROM joint_req WHERE geo=? AND src LIKE 'old:%' ORDER BY id", (geo, KEEP, geo))
+    for r in rows:
+        d = json.loads(r["data"])
+        fresh |= {n for n in d["series"] if topics.gterms(n) and list((d.get("terms") or {}).get(n) or []) == topics.gterms(n)}
+    for r in rows:
         d = json.loads(r["data"])
         ser = {}
         for n, s in d["series"].items():
             c = _node(n, d.get("terms"))
-            g = [] if c.endswith(T) else topics.gterms(c)   # 구글 검색어를 바꿨으면 옛 검색어로 잰 값은 안 봄
-            if g and list((d.get("terms") or {}).get(n) or []) != g:
+            if not c.endswith(T) and c in fresh and list((d.get("terms") or {}).get(n) or []) != topics.gterms(c):   # 새로 정한 구글 검색어 값이 들어왔으면 옛 검색어 값은 안 봄(들어오기 전엔 옛 값을 계속 보여 줌: 화면에서 사라지지 않게)
                 continue
             if not c.endswith(T) or d["terms"][n][0] == (live.get(_nm(n)) or topics.mid(_nm(n))):   # 주제를 다른 것으로 바꿨으면 옛 주제 값은 안 봄
                 ser[c] = s

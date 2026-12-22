@@ -281,6 +281,18 @@ def _first():
     return set(out)
 
 
+def _new_terms(c):
+    """구글에만 쓰는 검색어(google_terms.json)를 새로 정했거나 고친 키워드 번호. 한 번만 나옴."""
+    out = set()
+    for kid, n in c["name"].items():
+        g = json.dumps(c["gt"][n], ensure_ascii=False) if n in c["gt"] else ""
+        old = q("SELECT value FROM meta WHERE key=?", (f"gterm:{kid}",))
+        if g != (old[0]["value"] if old else ""):
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"gterm:{kid}", g, time.time()))
+            out.add(kid)
+    return out
+
+
 def enqueue():
     """아직 검색어인 자료를 주제로 받을 줄 세우기. 이미 줄에 있으면 순서만 앞당김."""
     from . import worker
@@ -288,17 +300,19 @@ def enqueue():
     done = {(r["keyword_id"], r["gprop"], r["geo"], r["kind"]): r["mid"] for r in q("SELECT * FROM gbasis")}
     ja = {int(r["key"][3:]) for r in q("SELECT key FROM meta WHERE key GLOB 'ja:[0-9]*'")}
     med, n = _first(), 0
+    again = _new_terms(c)
     x("BEGIN")   # 다 세운 뒤 한꺼번에 보이게(먼저 들어간 것부터 하나씩 나가면 묶어 받지 못함)
     for k in q("SELECT id, name, category FROM keywords"):
         m = c["mid"].get(k["name"])
-        if not m:
+        if not m and k["id"] not in again:
             continue
         jobs = [(g, r, p, "W") for g, r, p in WEEKLY] + [(g, r, p, "M") for g, r, p in MONTHLY]
         if k["id"] in ja:
             jobs += [("web", "JP", 1, "W"), ("youtube", "JP", 1, "W")]
         for g, r, p, kind in jobs:
-            if done.get((k["id"], g, r, kind)) == m or (k["id"], g, r, kind, m) in c["bad"]:
-                continue
+            if not m or done.get((k["id"], g, r, kind)) == m or (k["id"], g, r, kind, m) in c["bad"]:   # 주제로 받을 일이 없음: 구글 검색어를 새로 정했을 때만 한 번 다시 받음
+                if k["id"] not in again or r == "JP" or m and done.get((k["id"], g, r, kind)) == m:
+                    continue
             main = (g, r, kind) == ("web", "WW", "W")   # 화면에서 제일 많이 보는 전세계 구글을 뷰티 전부 먼저, 그다음 뷰티의 나머지 자료
             if k["name"] in med:
                 p = -18 if main else p - 13

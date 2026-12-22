@@ -965,7 +965,7 @@ def _trends_batch(job, qy):
         ask = [t for _, _, t in items] + ([br[1]] if br else [])
         own = {}   # 자리가 남으면 그 키워드의 검색어도 같이 물어 주제가 너무 좁지 않은지 견줌(요청 수는 그대로)
         for n, j, t in items if kind == "W" and gp == "web" else []:
-            v = q("SELECT term FROM variants WHERE keyword_id=?", (j["keyword_id"],))
+            v = [{"term": g_} for g_ in topics.gterms(names[j["keyword_id"]])] or q("SELECT term FROM variants WHERE keyword_id=?", (j["keyword_id"],))
             if len(ask) < 5 and t.startswith("/") and len(v) == 1 and v[0]["term"] not in ask and joint.ratio(gkey, names[j["keyword_id"]]) is None:
                 own[names[j["keyword_id"]]] = v[0]["term"]
                 ask.append(v[0]["term"])
