@@ -1049,23 +1049,91 @@ function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별,
 
 /* ───── 사이트 접속 순위 (시스코 엄브렐라) — 위(폰은 오른쪽)로 갈수록 순위가 높음(로그 눈금) ───── */
 const WREF='미국 쇼핑 사이트 중간',qLab=m=>`${(+m.slice(5,7)+2)/3}Q${m.slice(2,4)}`;
-const kRank=v=>v>=1e4?Math.round(v/1e3).toLocaleString():(Math.round(v/100)/10).toString();   // 천 위
+const fRank=v=>Math.round(v).toLocaleString()+'위';   // 45604 → '45,604위'
 function webRankBody(id,d){
-  const g='wr_'+id,L=d.lines,bad=d.error&&d.error.split('|')[1],fail=bad?' · <span class="warn">최근 갱신 실패</span>':'';
+  const g='wr_'+id,L=d.lines,fail=d.error&&d.error.split('|')[1]?' · <span class="warn">최근 갱신 실패</span>':'';
   const src=`<a href="${d.source}" target="_blank" style="color:#9ecbff">시스코 엄브렐라</a> · 방문자 수가 아니라 접속한 곳의 수로 매긴 순위`;
-  const names=L.map(z=>z.n).concat(d.ai?[]:[WREF]),ser=k=>L.map(z=>({n:z.n,c:wcol(z.n),v:z[k]})).concat(d.ai?[]:[{n:WREF,c:wcol(WREF),v:d.us[k]}]);
-  const keys=k=>[...new Set(L.flatMap(z=>Object.keys(z[k])))].sort(),full=(a,b)=>{const r=[];let[y,m]=[+a.slice(0,4),+a.slice(5)];for(;;){const k=y+'-'+String(m).padStart(2,'0');r.push(k);if(k>=b)return r;m+=3;if(m>12){m=1;y++}}};
-  const q0=keys('q'),qs=full(d.from||q0[0],q0[q0.length-1]),wk=keys('w').filter(w=>w>=(d.weekly||'')).slice(-26);
-  const o={rank:true,f:kRank};
-  let r=oPanel(ICO.other+esc(d.title)+' 접속 순위 — 분기별',`(단위: 천 위, 화~목 중간값) · ${oMobile()?'오른쪽으':'위'}로 갈수록 순위 높음${fail}`,wlegend(names)+wlines(g+'q',qs,ser('q'),{...o,lab:qLab,h:d.ai?560:480}),src)
-   +oPanel(esc(d.title)+' 접속 순위 — 주별',`(단위: 천 위, 화~목 중간값) · ${wkLab(d.last)}까지`,wlegend(names)+wlines(g+'w',wk,ser('w'),{...o,lab:wkLab,tip:wkRng,h:d.ai?560:480}),src);
-  if(!d.ai)return r+`<p class="desc">회색 선과 같이 움직이면 그 브랜드만의 변화가 아니라 목록 전체가 움직인 거예요(월마트·타겟 등 30곳의 중간 순위).</p>`;
-  const R=d.daily,days=Object.keys(R).sort(),P={},f=v=>kRank(10**-v);days.forEach(x=>{P[x]=-Math.log10(R[x])});
-  const v=Object.values(P),lo=Math.min(...v),hi=Math.max(...v),p=(hi-lo)*.12||.1;
-  OT[g+'d']=x=>`<b>${wkLab(x)}</b><br><b>${R[x].toLocaleString()}위</b>`;
-  return r+oPanel(esc(d.daily_domain)+' 접속 순위 — 하루',`(단위: 천 위) · ${wkLab(days[days.length-1])}까지`,oline(g+'d',days,P,{range:[lo-p,hi+p*1.6,1],ticks:RKT.map(t=>[-Math.log10(t),kRank(t)]).filter(([t])=>t>=lo-p&&t<=hi+p*1.6),f,lab:wkLab,pick:(i,n,mob)=>n<=(mob?8:24)||(n-1-i)%(mob?21:7)===0,h:460,mh:360}),src);
+  const names=L.map(z=>z.n).concat(d.ai?[]:[WREF]),Z=L.concat(d.ai?[]:[{n:WREF,...d.us}]);
+  const steps=(a,b,add)=>{const r=[],t=new Date(a+'T00:00:00Z');for(;;){const k=t.toISOString().slice(0,10);if(k>b)return r;r.push(k);add(t)}};
+  const days=steps(d.d0,d.last,t=>t.setUTCDate(t.getUTCDate()+1)),lw=Math.max(...Z.flatMap(z=>Object.keys(z.w)).map(w=>Date.parse(w))),mon=new Date(d.d0+'T00:00:00Z');mon.setUTCDate(mon.getUTCDate()+(8-mon.getUTCDay())%7);   // 첫 월요일
+  const wks=steps(mon.toISOString().slice(0,10),new Date(lw).toISOString().slice(0,10),t=>t.setUTCDate(t.getUTCDate()+7)),qs=steps(d.d0.slice(0,8)+'01',d.last,t=>t.setUTCMonth(t.getUTCMonth()+3)).map(x=>x.slice(0,7));
+  const ser=k=>Z.map(z=>({n:z.n,c:wcol(z.n),v:k==='d'?Object.fromEntries(days.map((x,i)=>[x,z.d[i]])):z[k]}));
+  const P=(k,t,u,xs,o)=>oPanel((k==='q'?ICO.other:'')+esc(d.title)+' 접속 순위 — '+t,u,wlegend(names)+rlines(g+k,xs,()=>ser(k),{...o,ver:d.last}),src);
+  return P('q','분기별',`(화~목 중간값) · ${oMobile()?'오른쪽으':'위'}로 갈수록 순위 높음${fail}`,qs,{lab:qLab})
+   +P('w','주별','(화~목 중간값)',wks,{long:7,tip:x=>x.slice(0,4)+'년 '+wkRng(x)})
+   +P('d','일별',`${wkLab(d.last)}까지`,days,{long:1,tip:x=>`${x.slice(0,4)}년 ${wkLab(x)}(${'일월화수목금토'[new Date(x+'T00:00:00Z').getUTCDay()]})`})
+   +(d.ai?'':`<p class="desc">회색 선과 같이 움직이면 그 브랜드만의 변화가 아니라 목록 전체가 움직인 거예요(월마트·타겟 등 30곳의 중간 순위).</p>`);
 }
 const RKT=[1e6,5e5,2e5,1e5,5e4,2e4,1e4,5e3,2e3,1e3,500,200,100];
+// 숫자 자리 잡기: 점마다 위·아래·옆 자리를 견줘 다른 숫자·점·선과 가장 덜 부딪히는 곳. L=[{x,y,w,h}] D=점 [x,y] G=선 [x1,y1,x2,y2] b=[왼,위,오,아래]
+function placeLabels(L,D,G,b){
+  const hit=(p,q)=>Math.max(0,Math.min(p[2],q[2])-Math.max(p[0],q[0]))*Math.max(0,Math.min(p[3],q[3])-Math.max(p[1],q[1]));
+  const cut=(r,g)=>{let t0=0,t1=1;const dx=g[2]-g[0],dy=g[3]-g[1];for(const [p,q] of [[-dx,g[0]-r[0]],[dx,r[2]-g[0]],[-dy,g[1]-r[1]],[dy,r[3]-g[1]]]){if(!p){if(q<0)return 0;continue}const t=q/p;if(p<0){if(t>t1)return 0;if(t>t0)t0=t}else{if(t<t0)return 0;if(t<t1)t1=t}}return (t1-t0)*Math.hypot(dx,dy)};
+  const D0=D,G0=G;L.forEach(l=>{l.c=[];const rx=l.w*1.1+16,ry=l.h+64;   // 가까운 점·선만 견줌
+    const D=D0.filter(d=>Math.abs(d[0]-l.x)<rx&&Math.abs(d[1]-l.y)<ry),G=G0.filter(g=>Math.min(g[0],g[2])<l.x+rx&&Math.max(g[0],g[2])>l.x-rx&&Math.min(g[1],g[3])<l.y+ry&&Math.max(g[1],g[3])>l.y-ry);const add=(dx,dy)=>{const x=l.x+dx,y=l.y+dy,r=[x-l.w/2-1.5,y-l.h/2,x+l.w/2+1.5,y+l.h/2];if(r[0]<b[0]||r[2]>b[2]||r[1]<b[1]||r[3]>b[3])return;
+      let k=Math.abs(dy)+Math.abs(dx)*.7;k+=Math.max(0,k-22)*1.6;if(l.e)k*=2.5;D.forEach(d=>{const own=d[0]===l.x&&d[1]===l.y;if(d[0]>r[0]-4&&d[0]<r[2]+4&&d[1]>r[1]-3&&d[1]<r[3]+3)k+=own?200:90;else if(!own&&Math.hypot(d[0]-x,d[1]-y)<Math.hypot(dx,dy)-2)k+=70});
+      G.forEach(g=>{k+=cut(r,g)*.8});l.c.push({x,y,r,k})};
+    const v=l.h/2+7;for(let e=0;e<=54;e+=6)for(const f of [0,-.22,.22,-.45,.45])for(const z of [-1,1])add(f*l.w,z*(v+e));
+    for(const z of [-1,1])for(const e of [0,-7,7,-14,14])add(z*(l.w/2+9),e);
+    l.c.sort((p,q)=>p.k-q.k);l.p=l.c[0]||{x:l.x,y:l.y-v,r:[l.x-l.w/2,l.y-v-l.h/2,l.x+l.w/2,l.y-v+l.h/2],k:0}});
+  for(let n=0,ch=1;ch&&n<12;n++){ch=0;L.forEach(l=>{const N=L.filter(m=>m!==l&&Math.abs(m.x-l.x)<l.w*2+m.w*2&&Math.abs(m.y-l.y)<170),f=c=>c.k+N.reduce((a,m)=>{const h=hit(c.r,m.p.r);return a+(h?400+h*4:0)},0);
+    let B=l.p,bv=f(l.p);l.c.forEach(c=>{if(c.k<bv){const v=f(c);if(v<bv-.01){B=c;bv=v}}});if(B!==l.p){l.p=B;ch=1}})}
+  return L}
+const RC={},RK={};   // rlines: 그려 둔 그림 · 긴 차트의 마우스 자리
+function rlines(g,xs,mk,o){   // 순위 여러 선: 로그 눈금, 숫자가 작을수록 위(폰 분기 차트는 오른쪽). 숫자는 겹치지 않게, 선 끝에 이름
+  // o.long: 주별·일별처럼 점이 많은 차트(며칠 간격인지). 칸이 모자라면 숫자는 일정 간격으로, 확대하면 더 촘촘히
+  const hd=S.wmHide||new Set(),mob=oMobile(),zm=S.zoom['o-'+g],ck=[mob,[...hd].sort(),zm&&zm.a,zm&&zm.b,o.ver].join('|');if(RC[g]&&RC[g].k===ck)return RC[g].s;
+  xs=zoomCut('o-'+g,xs);const ser=mk().filter(z=>!hd.has(z.n)),n=xs.length,k=ser.length,long=o.long,ver=mob&&!long,span=long?n*long:0;let s='',t='';
+  const lab=o.lab||(span>400?om2:wkLab),fin=h=>{RC[g]={k:ck,s:h};return h};
+  OT[g]=x=>`<b>${o.tip?o.tip(x):lab(x)}</b>`+ser.map(z=>z.v[x]!=null?`<br><span style="color:${z.c}">${z.n} ${fRank(z.v[x])}</span>`:'').join('');
+  const a=ser.flatMap(z=>xs.map(x=>z.v[x])).filter(v=>v!=null).map(v=>-Math.log10(v));if(!a.length)return fin('<div class="box dim">이 기간에는 순위가 없어요</div>');
+  let l=a[0],u=a[0];a.forEach(v=>{if(v<l)l=v;if(v>u)u=v});const pd=Math.max((u-l)*.07,.03),lo=l-pd,hi=u+pd,pos=v=>(-Math.log10(v)-lo)/(hi-lo);
+  // 선 끝 이름
+  const nf=mob?(long?13:12):k>4?20:18,nm=z=>z.n===WREF?['미국 쇼핑','사이트 중간']:[mob?z.n.replace('.com',''):z.n],nw=q=>nf*[...q].reduce((p,c)=>p+(c>'가'?.95:c===' '?.3:c==='.'||c==='i'||c==='j'||c==='r'?.38:.65),0),NW=Math.max(...ser.map(z=>Math.max(...nm(z).map(nw))));
+  const W=mob?360:1100,rh=ver?(k>4?60:k>2?38:30):0,Lm=ver?46:mob?64:92,Rm=ver?10:NW+(mob?10:20),T=ver?30:mob?34:46,pw=W-Lm-Rm,sl=pw/n;
+  const PXv=v=>Lm+8+(pw-34)*pos(v),E=ser.map(z=>{let i=n-1;while(i>=0&&z.v[xs[i]]==null)i--;return i<0?null:{z,i,v:z.v[xs[i]],t:nm(z),w:Math.max(...nm(z).map(nw))}}).filter(Boolean),tier=[];
+  if(ver)E.sort((p,q)=>PXv(p.v)-PXv(q.v)).forEach(e=>{const x0=Math.max(2,Math.min(W-2-e.w,PXv(e.v)-e.w/2));let r=tier.findIndex(q=>q+6<=x0);if(r<0){r=tier.length;tier.push(0)}tier[r]=x0+e.w;e.x=x0;e.r=r});
+  const NH=nf+3,B=ver?14+tier.length*NH*(k<5?2:1):mob?44:84,H=ver?T+n*rh+B:mob?(k>4?620:460):k>4?860:k>2?700:k>1?600:460,ph=H-T-B;
+  const PX=(v,i)=>ver?PXv(v):Lm+sl*(i+.5),PY=(v,i)=>ver?T+(i+.5)*rh:T+ph-ph*pos(v);
+  const ok=l=>l.filter(v=>pos(v)>=0&&pos(v)<=1);let tk=ok(RKT);if(tk.length<4)tk=ok([1.5,2,3,4,6,8,10].flatMap(m=>[1e2,1e3,1e4,1e5].map(q=>m*q))).sort((p,q)=>q-p);
+  let px=-99;tk.forEach(v=>{if(ver){const x=PX(v,0);if(x-px<52)return;px=x;s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${H-B}" stroke="#fff" stroke-opacity=".07"/><text x="${x}" y="${T-13}" text-anchor="middle" fill="#7d8996" font-size="10.5">${fRank(v)}</text>`}
+    else{const y=PY(v,0);s+=`<line x1="${Lm}" x2="${W-Rm}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".06"/><text x="${Lm-6}" y="${y+4}" text-anchor="end" fill="#7d8996" font-size="${mob?10:14}">${fRank(v)}</text>`}});
+  // 숫자를 다는 칸
+  const all=!long||n<=(mob?(k>4?4:6):k>4?16:32),cols=mob?(k>4?4:5):k>4?14:k>2?17:22,st=all?1:Math.ceil((n-1)/(cols-1)),pk=i=>(n-1-i)%st===0;let yx=-99;
+  xs.forEach((x,i)=>{const nw=!i||x.slice(0,4)!==xs[i-1].slice(0,4),X=Lm+sl*i;
+    if(ver){const y=T+i*rh;if(i&&nw)s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;s+=`<text x="${Lm-8}" y="${y+rh/2+4}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(x)}</text>`;return}
+    if(nw){if(i)s+=`<line x1="${X}" x2="${X}" y1="${T-16}" y2="${H-B+(mob?26:70)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;if(X-yx>(mob?28:44)){yx=X;s+=`<text x="${X+(mob?3:6)}" y="${T-(mob?18:24)}" fill="#9aa7b4" font-size="${mob?11:14}" font-weight="700">${mob?x.slice(2,4)+'년':x.slice(0,4)}</text>`}}
+    if(!pk(i))return;const cx=X+sl/2;
+    if(mob)s+=`<text x="${cx}" y="${H-B+18}" text-anchor="middle" fill="#e6ecf1" font-size="10.5" font-weight="700">${lab(x)}</text>`;
+    else{const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(x)}</text>`}});
+  const D=[],G=[],P=[],dense=n>60,gs=Math.max(1,Math.round(3*n/pw));
+  ser.forEach(z=>{let q=null,qi=-9,d='',gq=null;xs.forEach((x,i)=>{const v=z.v[x];if(v==null)return;const X=PX(v,i),Y=PY(v,i),f=X.toFixed(1)+','+Y.toFixed(1),br=!q||(long&&i-qi>(long===7?2:7));
+      d+=(br?'M'+f:'')+'L'+f;if(i%gs===0||i===n-1){if(gq&&!br)G.push([gq[0],gq[1],X,Y]);gq=[X,Y]}q=[X,Y];qi=i;
+      if(!pk(i)){if(!dense)s+=`<circle cx="${f.split(',')[0]}" cy="${f.split(',')[1]}" r="2.5" fill="${z.c}"/>`;return}
+      const e=i===n-1,fs=mob?(e?12:ver?11.5:10.5):e?16:n>22&&all?13:14,tx=fRank(v);D.push([X,Y]);
+      P.push({x:X,y:Y,z,m:x,e,fs,tx,h:fs*.95,w:fs*(tx.replace(/[^0-9]/g,'').length*.62+(tx.split(',').length-1)*.28+.92)})});
+    s+=`<path d="${d}" fill="none" stroke="${z.c}" stroke-width="${dense?(long===1?(mob?.8:1.2):mob?1.3:1.8):mob?2:2.6}" stroke-linejoin="round" stroke-linecap="round"/>`});
+  placeLabels(P,D,G,ver?[Lm-6,T-8,W-1,H-B+4]:[Lm-(mob?14:30),T-(mob?14:18),W-Rm+4,H-B+2]).forEach(p=>{
+    s+=`<circle cx="${p.x}" cy="${p.y}" r="${mob?(p.e?4:3):p.e?6:4}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${p.m}"/>`;
+    t+=`<text x="${p.p.x.toFixed(1)}" y="${(p.p.y+p.fs*.36).toFixed(1)}" text-anchor="middle" fill="${p.z.c}" font-size="${p.fs}" font-weight="800" stroke="#11171d" stroke-width="3" paint-order="stroke">${p.tx}</text>`});
+  // 이름: 끝점 높이에 두고, 붙으면 위아래로 벌림
+  const nt=(e,x,y)=>e.t.forEach((q,j)=>t+=`<text x="${x.toFixed(1)}" y="${(y+j*NH).toFixed(1)}" fill="${e.z.c}" font-size="${nf}" font-weight="800" class="rnm">${esc(q)}</text>`);
+  if(ver)E.forEach(e=>nt(e,e.x,H-B+8+NH*(k<5?2:1)*e.r+nf));
+  else{E.forEach(e=>{e.h=e.t.length*NH;e.y=PY(e.v,e.i)});E.sort((p,q)=>p.y-q.y);
+    for(let r=0;r<200;r++){let mv=0;for(let i=1;i<E.length;i++){const p=E[i-1],q=E[i],ov=(p.h+q.h)/2+2-(q.y-p.y);if(ov>.1){p.y-=ov/2;q.y+=ov/2;mv=1}}E.forEach(e=>{const c=Math.max(T-14+e.h/2,Math.min(H-B+6-e.h/2,e.y));if(c!==e.y){e.y=c}});if(!mv)break}
+    E.forEach(e=>nt(e,W-Rm+(mob?7:14),e.y-e.h/2+nf*.88))}
+  s+=t;
+  if(long){RK[g]={xs,ser,L:Lm,pw,PX,PY};s+=`<g class="rgl" data-g="${g}"></g><rect class="rhit" data-g="${g}" x="${Lm}" y="${T-10}" width="${pw}" height="${ph+20}" fill="transparent" style="cursor:crosshair"/>`}
+  else xs.forEach((x,i)=>{s+=ver?`<rect x="0" y="${T+i*rh}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`:`<rect x="${Lm+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${x}"/>`});
+  if(!ver)s+=zoomStrip('o-'+g,xs,'slot',Lm,pw,H-B+(mob?2:12),H,T,T+ph);
+  return fin(`<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`)}
+const om2=m=>m.slice(2,4)+'.'+m.slice(5,7);   // '2026-11-23' → '26.11'
+function rhover(e){const h=e.target.closest&&e.target.closest('.rhit'),tip=$('#otip');if(!h){if(rhover.on){rhover.on.innerHTML='';rhover.on=null;tip.style.display='none'}return}
+  const g=h.dataset.g,r=RK[g],svg=h.ownerSVGElement,p=e.touches?e.touches[0]:e,i=Math.max(0,Math.min(r.xs.length-1,Math.floor((zPt(svg,p)-r.L)/r.pw*r.xs.length))),x=r.xs[i],G=svg.querySelector('.rgl');
+  if(rhover.on&&rhover.on!==G)rhover.on.innerHTML='';rhover.on=G;const X=r.PX(1,i),y=+h.getAttribute('y');
+  G.innerHTML=`<line x1="${X}" x2="${X}" y1="${y}" y2="${y+ +h.getAttribute('height')}" stroke="#FFCB05" stroke-opacity=".6"/>`+r.ser.map(z=>z.v[x]==null?'':`<circle cx="${X}" cy="${r.PY(z.v[x],i)}" r="4.5" fill="${z.c}" stroke="#fff" stroke-width="1.5"/>`).join('');
+  tip.innerHTML=OT[g](x);tip.style.display='block';tip.style.left=Math.max(4,Math.min(p.clientX+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(4,p.clientY-tip.offsetHeight-12)+'px'}
+document.addEventListener('mousemove',rhover);document.addEventListener('touchstart',rhover,{passive:true});
 
 /* ───── 월마트 블로키 (blokees 키워드의 기타 지표) ───── */
 const WIP=['트랜스포머','마블','쥬라기 월드','스타워즈'],WCOL={'트랜스포머':'#5B9BD5','마블':'#FFCB05','쥬라기 월드':'#7FC97F','스타워즈':'#ED7D31',
@@ -1080,14 +1148,11 @@ function wlegend(keys){const h=S.wmHide||new Set();return `<div class="legend">$
 function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) · 겹치면 위로 쌓음
   xs=zoomCut('o-'+g,xs);
   const h=S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||om;
-  OT[g]=x=>`<b>${o.tip?o.tip(x):lab(x)}</b>`+ser.map(z=>z.v[x]!=null?`<br><span style="color:${z.c}">${z.n} ${o.rank?Math.round(z.v[x]).toLocaleString()+'위':onum(z.v[x])}</span>`:'').join('');
+  OT[g]=x=>`<b>${o.tip?o.tip(x):lab(x)}</b>`+ser.map(z=>z.v[x]!=null?`<br><span style="color:${z.c}">${z.n} ${onum(z.v[x])}</span>`:'').join('');
   let mx=0;ser.forEach(z=>xs.forEach(x=>{if(z.v[x]!=null&&z.v[x]>mx)mx=z.v[x]}));const [ym,st]=nice(Math.max(mx,4)),ft=o.f||onum;let s='';
-  // 순위(o.rank): 로그 눈금 + 뒤집기(숫자가 작을수록 위/오른쪽). pos = 0(낮음)~1(높음)
-  let pos=v=>v/ym,ticks=[];for(let v=0;v<=ym+1e-9;v+=st)ticks.push([v,tick(v)]);
-  if(o.rank){const a=ser.flatMap(z=>xs.map(x=>z.v[x])).filter(v=>v!=null).map(v=>-Math.log10(v)),l=Math.min(...a),u=Math.max(...a),p=Math.max((u-l)*.07,.05),lo=l-p,hi=u+p*(mob?1.5:2.2);
-    pos=v=>(-Math.log10(v)-lo)/(hi-lo);const tk=l=>l.map(t=>[t,kRank(t)]).filter(([t])=>pos(t)>=0&&pos(t)<=1);ticks=a.length?tk(RKT):[];if(a.length&&ticks.length<4)ticks=tk([1.5,2,3,4,6,8,10].flatMap(m=>[1e2,1e3,1e4,1e5].map(k=>m*k)))}
+  const pos=v=>v/ym,ticks=[];for(let v=0;v<=ym+1e-9;v+=st)ticks.push([v,tick(v)]);
   if(mob){const W=360,rh=24,T=28,L=50,R=12,H=T+n*rh+10,pw=W-L-R,X=v=>L+pw*pos(v),Y=i=>T+i*rh+rh/2;
-    ticks.filter((t,i)=>o.rank||i%2===0).forEach(([v,t])=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T-6}" y2="${H-6}" stroke="#fff" stroke-opacity=".07"/><text x="${X(v)}" y="${T-12}" text-anchor="middle" fill="#7d8996" font-size="11">${t}</text>`);
+    ticks.filter((t,i)=>i%2===0).forEach(([v,t])=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T-6}" y2="${H-6}" stroke="#fff" stroke-opacity=".07"/><text x="${X(v)}" y="${T-12}" text-anchor="middle" fill="#7d8996" font-size="11">${t}</text>`);
     xs.forEach((x,i)=>{if(i&&x.slice(0,4)!==xs[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${Y(i)-rh/2}" y2="${Y(i)-rh/2}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
       s+=`<text x="${L-8}" y="${Y(i)+4}" text-anchor="end" fill="#e6ecf1" font-size="12" font-weight="700">${lab(x)}</text>`});
     ser.forEach(z=>{s+=`<polyline points="${xs.map((x,i)=>z.v[x]==null?null:X(z.v[x])+','+Y(i)).filter(Boolean).join(' ')}" fill="none" stroke="${z.c}" stroke-width="2.2"/>`});
@@ -1097,7 +1162,7 @@ function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) ·
       s+=tx+`<rect x="0" y="${Y(i)-rh/2}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`});
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
   const W=1100,H=o.h||470,L=64,R=30,T=40,B=84,pw=W-L-R,ph=H-T-B,sl=pw/n,X=i=>L+sl*(i+.5),Y=v=>T+ph-ph*pos(v);
-  ticks.forEach(([v,t])=>{const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v||o.rank?.06:.22}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#7d8996" font-size="14">${t}</text>`});
+  ticks.forEach(([v,t])=>{const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.06:.22}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#7d8996" font-size="14">${t}</text>`});
   xs.forEach((x,i)=>{if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-10}" y2="${H-B+70}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
     s+=`<text x="${L+i*sl+6}" y="${T-18}" fill="#9aa7b4" font-size="14" font-weight="700">${x.slice(0,4)}</text>`}
     const lx=X(i)+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#e6ecf1" font-size="15" font-weight="700">${lab(x)}</text>`});
@@ -1299,7 +1364,7 @@ function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)
   const p=e.touches?e.touches[0]:e;tip.innerHTML=OT[g]?OT[g](m):m;tip.style.display='block';
   tip.style.left=Math.max(4,Math.min(p.clientX+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(4,p.clientY-tip.offsetHeight-12)+'px'}
 document.addEventListener('mouseover',e=>ohover(e,true));document.addEventListener('mouseout',e=>ohover(e,false));
-document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.ohit'))ohover(e,true);else{const t=$('#otip');if(t)t.style.display='none'}},{passive:true});
+document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.ohit'))ohover(e,true);else if(!(e.target.closest&&e.target.closest('.rhit'))){const t=$('#otip');if(t)t.style.display='none'}},{passive:true});
 
 /* ───── 진행 패널 ───── */
 let lastDone=-1,lastLoad=0;

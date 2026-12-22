@@ -802,15 +802,15 @@ REFRESH["amazon_blokees"] = lambda: amazon.refresh()
 - 방문자 수가 아니라 순위. 그 주소를 부른 서로 다른 접속 주소(IP) 수 기준(브라우저 밖 접속도 포함). 숫자가 작을수록 많이 씀.
 - 하루 방문자 수(시밀러웹)는 유료 API 뿐이라 순위로 대신함(2026-12-22 조사).
 - 하루 파일(약 13MB)은 한 번만 받아 모든 주소를 같이 읽음. 1~2일 뒤에 올라옴(없으면 404).
-- 과거: seed/other/web_rank.json — 2019년부터 화·수·목만. 새 날짜는 DB(other_monthly, metric 'web:주소').
-- 요일에 따라 크게 흔들려(회사 접속이 많은 목록) 분기·월·주 값은 화·수·목의 중앙값으로 냄. 하루 차트만 모든 날.
+- 과거: seed/other/web_rank.json — 2019년부터 모든 날. 새 날짜는 DB(other_monthly, metric 'web:주소').
+- 요일에 따라 크게 흔들려(회사 접속이 많은 목록) 분기·주 값은 화·수·목의 중앙값으로 냄. 일별 차트만 모든 날.
 - 목록 구성이 바뀌면 여러 사이트가 같이 움직임 → 미국 쇼핑 사이트 30곳의 중간 순위(web:_us)를 회색 선으로 같이 보여 줌.
 - 주소를 옮긴 회사(온: on-running.com→on.com, 힘스: forhims.com→hims.com, 챗지피티: chat.openai.com→chatgpt.com, 제미나이: bard→gemini.google.com)는 그날 더 높은 순위를 씀.
 """
 UMB_URL = "https://s3-us-west-1.amazonaws.com/umbrella-static/top-1m-{d}.csv.zip"
 UMB_PAGE = "https://s3-us-west-1.amazonaws.com/umbrella-static/index.html"
 WEB = {   # 이름 → 제목, 선[(이름, [주소…], 시작일)]
-    "web_muse": {"title": "AI 사이트", "from": "2023-01", "weekly": "2026-09-07", "daily": "muse.ai", "lines": [
+    "web_muse": {"title": "AI 사이트", "ai": 1, "from": "2023-01", "lines": [
         ("뮤즈", ["muse.ai"], "2026-09-08"),   # 그 전 순위는 같은 주소를 쓰던 다른 서비스라 뺌
         ("챗지피티", ["chatgpt.com", "chat.openai.com"], ""), ("제미나이", ["gemini.google.com", "bard.google.com"], ""),
         ("클로드", ["claude.ai"], ""), ("그록", ["grok.com"], ""), ("딥시크", ["deepseek.com"], ""), ("커서", ["cursor.com"], "")]},
@@ -893,16 +893,15 @@ def refresh_web():
         _web_lock.release()
 
 
-def _web_agg(days, start=""):
-    """{날짜: 순위(밖이면 WEB_OUT)} → 분기·월·주(월요일) 중앙값. 화·수·목만 씀."""
+def _web_agg(days):
+    """{날짜: 순위(밖이면 WEB_OUT)} → 분기·주(월요일) 중앙값. 화·수·목만 씀."""
     import statistics
-    b = {"q": {}, "m": {}, "w": {}}
+    b = {"q": {}, "w": {}}
     for d, v in days.items():
         t = dt.date.fromisoformat(d)
-        if t.weekday() not in (1, 2, 3) or d < start:
+        if t.weekday() not in (1, 2, 3):
             continue
         b["q"].setdefault(f"{d[:4]}-{(t.month - 1) // 3 * 3 + 1:02d}", []).append(v)
-        b["m"].setdefault(d[:7], []).append(v)
         b["w"].setdefault((t - dt.timedelta(days=t.weekday())).isoformat(), []).append(v)
     return {k: {p: round(m) for p, vs in x_.items() if (m := statistics.median(vs)) < WEB_OUT} for k, x_ in b.items()}
 
@@ -919,17 +918,20 @@ def web_data(oid):
         out.update({d: min(db.get(a, {}).get(d, WEB_OUT) for a in doms) for d in newdays})
         return out
 
-    lines = [{"n": n, **_web_agg(series(doms), st)} for n, doms, st in cfg["lines"]]
-    daily = {}
-    if cfg.get("daily"):   # 출시일부터 모든 날(주말 포함)
-        for p in _seed_rows(C.ROOT / "seed" / "other" / "web_muse.csv"):
-            daily[p[0]] = int(p[1])
-        daily.update({d: int(v) for d, v in db.get(cfg["daily"], {}).items() if d > dates[-1]})
-    us = {} if cfg.get("daily") else _web_agg({**{d: hist["_us"][i] for i, d in enumerate(dates)}, **{d: db["_us"][d] for d in newdays}})
+    frm = cfg.get("from", "") or dates[0]
+    last = max([dates[-1], *newdays])
+    d0, d1 = dt.date.fromisoformat(frm if len(frm) == 10 else frm + "-01"), dt.date.fromisoformat(last)
+    span = [(d0 + dt.timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
+
+    def line(days, start=""):   # d: 시작일부터 하루 한 칸(순위 밖·파일 없는 날은 None)
+        days = {d: v for d, v in days.items() if d >= start}
+        return {**_web_agg(days), "d": [int(v) if (v := days.get(d, WEB_OUT)) < WEB_OUT else None for d in span]}
+
+    lines = [{"n": n, **line(series(doms), st)} for n, doms, st in cfg["lines"]]
+    us = {} if cfg.get("ai") else line({**{d: hist["_us"][i] for i, d in enumerate(dates)}, **{d: db["_us"][d] for d in newdays}})
     ok = (q("SELECT value FROM meta WHERE key='other:web:ok'") or [{"value": ""}])[0]["value"]
     err = (q("SELECT value FROM meta WHERE key='other:web:err'") or [{"value": ""}])[0]["value"]
-    return {"title": cfg["title"], "ai": bool(cfg.get("daily")), "from": cfg.get("from", ""), "weekly": cfg.get("weekly", ""),
-            "daily_domain": cfg.get("daily", ""), "lines": lines, "us": us, "daily": daily, "last": max([dates[-1], *newdays]),
+    return {"title": cfg["title"], "ai": bool(cfg.get("ai")), "from": frm, "d0": span[0], "lines": lines, "us": us, "last": last,
             "updated": ok.split("|")[0] if ok else "", "error": err, "source": UMB_PAGE}
 
 
