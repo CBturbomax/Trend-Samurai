@@ -217,7 +217,8 @@ def get(names, geo="WW", ask=True, basis=""):
     g = graph(geo)
     kids = {r["name"]: r["id"] for r in q("SELECT id, name FROM keywords")}
     want = {n: bool(basis != "term" and n in kids and topics.use(kids[n], "web", geo)) for n in names}
-    opts = {n: [c for c in ((n + T, n) if want[n] else (n,)) if c in g["comp"]] for n in names}
+    good = {n: want[n] and fine(g, n) for n in names}   # 검사를 통과한 주제만 화면에(아니면 검색어)
+    opts = {n: [c for c in ((n + T, n) if good[n] else (n,)) if c in g["comp"]] for n in names}
     cnt = {}
     for n in names:
         for c in {g["comp"][o] for o in opts[n]}:
@@ -241,7 +242,7 @@ def get(names, geo="WW", ask=True, basis=""):
                     x("UPDATE jobs SET priority=-19 WHERE kind='trends' AND keyword_id=? AND gprop='web' AND geo=? AND month='W' AND status='queued' AND priority>-19", (kids[n], geo))
     miss = [n for n in names if n not in have]
     if miss:
-        nd = {n: n + T if want[n] else n for n in miss}
+        nd = {n: n + T if want[n] and (good[n] or n + T not in g["shape"]) else n for n in miss}
         lone = have and best != g["main"] and _tried(geo, show[have[0]]) >= 2   # 같이 보는 쪽을 큰 덩어리에 못 이음
         none = miss if lone else [n for n in miss if _tried(geo, nd[n]) >= 2]
         need = [n for n in miss if n not in none]
@@ -514,9 +515,21 @@ def companions(geo, node, pool, tries=0):
     return un, (b[1], b[2])
 
 
+def fine(g, name):
+    """받은 주제 값이 멀쩡한가(검색어와 견줘 끊김·뜀·좁음이 없나). 한 번 본 결과는 g 에 적어 둠."""
+    ok = g.setdefault("ok", {})
+    if name not in ok:
+        s = g["shape"].get(name + T)
+        ok[name] = bool(s) and not topics.check(s, g["shape"].get(name) or {}) and not topics.narrow(name, _ratio(g, name))
+    return ok[name]
+
+
 def ratio(geo, name):
+    return _ratio(graph(geo), name)
+
+
+def _ratio(g, name):
     """주제로 잰 크기 ÷ 검색어로 잰 크기(둘 다 또렷이 알 때만)."""
-    g = graph(geo)
     a, b = name + T, name
     both = [(g["raw"][(rid, a)][1], g["raw"][(rid, b)][1]) for rid, n in g["raw"] if n == a and (rid, b) in g["raw"]]
     if both and max(max(p) for p in both) >= 5:   # 한 요청에서 같이 물었으면 그대로 견줌
@@ -546,6 +559,8 @@ def fill_missing(out):
             continue
         kid = kid[0]["id"]
         if q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='web' AND geo=? LIMIT 1", (kid, out["geo"])):
+            continue
+        if n.endswith(T) and not (topics.use(kid, "web", out["geo"]) and fine(graph(out["geo"]), _nm(n))):
             continue
         if n.endswith(T):
             x("INSERT OR REPLACE INTO gbasis VALUES(?,'web',?,'W',?,0)", (kid, out["geo"], topics.mid(_nm(n))))

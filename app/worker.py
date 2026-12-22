@@ -929,8 +929,9 @@ def _trends_batch(job, qy):
         return _set(job, "done", "키워드 없음")
     if qy.startswith("/") and kind == "W" and topics.live(job["keyword_id"], gp, geo, kind) != qy:   # 묶음에서 이미 너무 좁다고 나온 주제는 다시 묻지 않음
         z = joint.ratio(gkey, names[job["keyword_id"]])
-        if z and z < 0.6:
-            topics.set_bad(job["keyword_id"], gp, geo, kind, qy, f"검색어의 {z:.0%}뿐인 좁은 주제")
+        why = topics.narrow(names[job["keyword_id"]], z)
+        if why:
+            topics.set_bad(job["keyword_id"], gp, geo, kind, qy, why)
             qy = (_trend_terms(job["keyword_id"], gp, geo, kind) + [""])[0]
             if not qy.startswith("/"):
                 return _set(job, "done", "주제가 너무 좁아 검색어를 씀")
@@ -1014,9 +1015,8 @@ def _trends_store(job, kind, t, pts, n, others, zf):
     mx = max((v for _, v, _ in pts), default=0)
     again = lambda why: _set(job, "queued", why, time.time() + autotune.gap("trends"), job["tries"] + 1)
     if topic and kind == "W" and topics.live(kid, gp, geo, kind) != t:   # 같은 요청들로 잰 크기: 주제가 검색어 하나보다 훨씬 작으면 엉뚱하거나 좁은 주제
-        z = joint.ratio(geo if gp == "web" else f"{gp}:{geo}", topics.name(kid))
-        if z and z < 0.6:
-            why = f"검색어의 {z:.0%}뿐인 좁은 주제"
+        why = topics.narrow(topics.name(kid), joint.ratio(geo if gp == "web" else f"{gp}:{geo}", topics.name(kid)))
+        if why:
             topics.set_bad(kid, gp, geo, kind, t, why)
             return _set(job, "done", f"주제 값이 이상해({why}) 다른 주제나 검색어를 씀")
     if mx < 45 and n > 1 and job["tries"] < 4:
@@ -1044,10 +1044,12 @@ def _trends_store(job, kind, t, pts, n, others, zf):
             topics.set_bad(kid, gp, geo, kind, t, "값이 거의 0")
         return _set(job, "done", f"0이 {nz:.0%} · 예전 값 유지")
     was = topics.live(kid, gp, geo, kind)
-    if topic and was != t:
-        why = topics.check({w: v for w, v, p in new if not p}, old if not was else {})
+    if topic:   # 매주 다시 받을 때도 봄(구글이 주제 범위를 바꾸면 갑자기 뜀)
+        why = topics.check({w: v for w, v, p in new if not p}, topics.ref(kid, gp, geo, kind))
         if why:
             topics.set_bad(kid, gp, geo, kind, t, why)
+            if was:
+                topics.revert(kid, gp, geo, kind)
             return _set(job, "done", f"주제 값이 이상해({why}) 검색어를 씀")
     x("BEGIN")
     if topic and was != t:

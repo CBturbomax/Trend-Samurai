@@ -220,6 +220,11 @@ def _boot_run(box):
     for i, n in enumerate(("la roche posay", "loreal", "lancome", "nivea")):
         x("UPDATE jobs SET priority=? WHERE kind='trends' AND gprop='web' AND geo='WW' AND month='W' AND status='queued' "
           "AND keyword_id=(SELECT id FROM keywords WHERE name=?)", (-19 + i, n))
+    from . import topics
+    try:
+        topics.recheck()   # 이미 주제로 바꾼 것도 지금 검사 기준으로 다시 봄
+    except Exception as e:
+        print("topics recheck:", type(e).__name__, e, flush=True)
     joint.fill_all()   # 줄을 기다리는 키워드는 크기 비교로 받아 둔 같은 구글 값으로 먼저 채움
     from . import topics
     topics.enqueue()   # 검색어 자료를 주제로 바꿀 줄을 먼저 세운 뒤 수집 시작(순서대로 나가게)
@@ -1782,11 +1787,14 @@ def tg_chart_preview(kid: int, which: int = 0):
 
 
 @app.get("/api/joint")
-def joint_get(names: str, g: str = "web", geo: str = "WW"):
+def joint_get(names: str, g: str = "web", geo: str = "WW", basis: str = "", last: int = 0):
     """크기 비교 — 어떤 조합이든 저장된 값으로 바로. 아직 못 잰 키워드는 missing 에 넣고 뒤에서 그것만 받음."""
     if geo not in ("WW", "US"):
         raise HTTPException(400, "전세계·미국만")
-    return joint.get([n for n in names.split("|") if n][:40], geo)
+    out = joint.get([n for n in names.split("|") if n][:40], geo, basis=basis)
+    if last:   # 점검용: 마지막 몇 주 평균만
+        out["series"] = {n: round(sum(list(s.values())[-last:]) / last, 1) for n, s in out["series"].items()}
+    return out
 
 
 @app.get("/api/topics")

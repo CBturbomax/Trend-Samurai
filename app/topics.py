@@ -105,16 +105,51 @@ def set_bad(kid, gprop, geo, kind, m, why):
 
 
 # ── 검색어 값과 견주기 ─────────────────────────────────────
+VAGUE = {"2nd street", "cava", "celsius", "citizen watch", "coach", "equinox gym", "glock", "gu", "hims", "matcha", "monster energy", "on running",
+         "rhode", "round one", "salomon", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
+NARROW = 0.85   # 주제는 검색어를 품는 것이라 더 작으면 엉뚱하거나 좁은 주제
+
+
+def narrow(name, z):
+    """주제 크기 ÷ 검색어 크기(z)가 너무 작으면 까닭."""
+    return f"검색어의 {z:.0%}뿐인 좁은 주제" if z is not None and name not in VAGUE and z < NARROW else ""
+
+
+def _step(v, r, ks, wk):
+    """한두 주 사이 크게 뛴(꺾인) 뒤 그 높이가 이어지는 곳. r(검색어)이 있으면 검색어에는 없는 뜀만."""
+    n, gap, lim = (8, 2, 2.0) if wk else (3, 1, 2.0)
+    if not r:
+        lim = 3.0
+    d = lambda s: (lambda m: [x_ / m + 0.15 for x_ in s])(sum(s) / len(s) or 1)
+    a, b = d(v), d(r) if r else None
+    avg = lambda s, i: sum(s[i:i + n]) / n
+    for i in range(0, len(a) - 2 * n - gap + 1):
+        z = avg(a, i + n + gap) / avg(a, i)
+        if b:
+            z /= avg(b, i + n + gap) / avg(b, i)
+        if z > lim or z < 1 / lim:
+            return f"{ks[i + n + gap // 2][:7]}쯤 갑자기 {'뜀' if z > 1 else '꺾임'}"
+    return ""
+
+
 def check(new, old):
-    """주제 값(new)이 검색어 값(old)에 견줘 이상하면 까닭, 괜찮으면 ''. 둘 다 {주나 달: 값}."""
+    """주제 값(new)이 이상하면 까닭, 괜찮으면 ''. old: 견줄 검색어 값(없으면 주제 값만 보고 더 느슨하게). 둘 다 {주나 달: 값}."""
     ks = sorted(k for k in new if not SPIKE[0][:len(k)] <= k <= SPIKE[1][:len(k)])
     wk = bool(ks) and len(ks[0]) == 10
+    if not ks:
+        return "값이 거의 0"
     nv = [new[k] for k in ks]
     tail = nv[-104:] if wk else nv[-24:]
-    zn = sum(1 for v in tail if not v) / len(tail) if tail else 1.0
+    zn = sum(1 for v in tail if not v) / len(tail)
     com = [k for k in ks if k in old]
     if len(com) < (60 if wk else 24) or not any(old[k] for k in com):
-        return "값이 거의 0" if zn > 0.5 else ""
+        if zn > 0.5:
+            return "값이 거의 0"
+        lead = next((i for i, v in enumerate(nv) if v), 0)
+        aft = nv[lead + 1:lead + 9]
+        if lead >= (26 if wk else 6) and aft and sum(aft) / len(aft) > 0.3 * sum(nv[lead:]) / len(nv[lead:]):
+            return f"{ks[lead][:7]}쯤 0에서 갑자기 생김"
+        return _step(nv, None, ks, wk)
     zo = [old[k] for k in com][-104 if wk else -24:]
     if zn > 0.3 and sum(1 for v in zo if not v) / len(zo) < zn / 2:
         return "값이 거의 0"
@@ -122,25 +157,76 @@ def check(new, old):
     mn = sum(new[k] for k in com) / len(com)
     if mn <= 0 or mo <= 0:
         return "값이 거의 0"
-    run, seen = [], False
-    for k in com + [None]:   # 검색어는 계속 있는데 주제만 0으로 끊긴 구간
-        if k and new[k] <= 0.02 * mn and (seen or old[k] >= 0.5 * mo):
+    run = []
+    for k in com + [None]:   # 검색어는 계속 있는데 주제만 0인 구간(중간에 끊김 · 앞이 통째로 빔)
+        if k and new[k] <= 0.02 * mn:
             run.append(k)
             continue
         if len(run) >= (5 if wk else 2) and sum(old[r] for r in run) / len(run) >= 0.35 * mo:
-            return f"{run[0][:7]}쯤 0으로 끊김"
-        run, seen = [], seen or bool(k and new[k])
-    n = 8 if wk else 3
-    rs = []
-    for i in range(0, len(com) - n + 1, n):
-        b = com[i:i + n]
-        rs.append((b[0], (sum(new[k] for k in b) / n / mn + 0.15) / (sum(old[k] for k in b) / n / mo + 0.15)))
-    for (_, a), (k, b) in zip(rs, rs[1:]):
-        if b / a > 2.5 or a / b > 2.5:
-            return f"{k[:7]}쯤 갑자기 {'뜀' if b > a else '꺾임'}"
+            return f"{run[0][:7]}쯤부터 0"
+        run = []
+    why = _step([new[k] for k in com], [old[k] for k in com], com, wk)
+    if why:
+        return why
     if wk and len(spike.lone_spikes(nv)) >= 3 + len(spike.lone_spikes([old[k] for k in com])):
         return "혼자 튀는 주가 많음"
     return ""
+
+
+def ref(kid, gprop, geo, kind="W"):
+    """견줄 검색어 값: 아직 검색어면 지금 값, 주제로 바꿨으면 따로 남긴 값, 둘 다 없으면 크기 비교 때 같이 받은 검색어 값."""
+    lv = live(kid, gprop, geo, kind)
+    if kind == "W":
+        out = {r["week"]: r["value"] for r in q(f"SELECT week, value FROM {'trends_w_term' if lv else 'trends_w'} WHERE keyword_id=? AND gprop=? AND geo=? AND partial=0", (kid, gprop, geo))}
+        if len(out) < 60:
+            from . import joint
+            out = joint.graph(geo if gprop == "web" else f"{gprop}:{geo}")["shape"].get(name(kid)) or out
+        return out
+    out = {}
+    for r in q(f"SELECT month, value FROM {'trends_term' if lv else 'trends'} WHERE batch=?", (f"{kid}:{gprop}:{geo}",)):
+        out[r["month"]] = out.get(r["month"], 0) + r["value"]
+    return out
+
+
+def revert(kid, gprop, geo, kind="W"):
+    """주제로 바꿨던 자료를 검색어 값으로 되돌림. 남긴 검색어 값이 없으면 비워 두고 다시 받게 함(크기 비교 때 받은 검색어 값이 있으면 먼저 채움)."""
+    from . import joint
+    key = (kid, gprop, geo)
+    x("BEGIN")
+    if kind == "W":
+        x("DELETE FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", key)
+        x("INSERT INTO trends_w SELECT * FROM trends_w_term WHERE keyword_id=? AND gprop=? AND geo=?", key)
+    else:
+        b = f"{kid}:{gprop}:{geo}"
+        x("DELETE FROM trends WHERE batch=?", (b,))
+        x("INSERT INTO trends SELECT * FROM trends_term WHERE batch=?", (b,))
+    x("DELETE FROM gbasis WHERE keyword_id=? AND gprop=? AND geo=? AND kind=?", (*key, kind))
+    x("COMMIT")
+    if kind == "W" and gprop == "web" and geo in joint.GEOS:
+        s = joint.graph(geo, True)["shape"].get(name(kid))
+        if s:
+            joint.fill_missing({"geo": geo, "series": {name(kid): s}})
+
+
+def recheck():
+    """이미 주제로 바꾼 자료를 지금 검사 기준으로 다시 봄(기준을 고쳤을 때 서버가 켜지면 한 번)."""
+    from . import joint
+    n = 0
+    for r in [dict(r) for r in q("SELECT * FROM gbasis")]:
+        k = (r["keyword_id"], r["gprop"], r["geo"], r["kind"])
+        if k[3] == "W":
+            new = {v["week"]: v["value"] for v in q("SELECT week, value FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? AND partial=0", k[:3])}
+        else:
+            new = {v["month"]: v["value"] for v in q("SELECT month, value FROM trends WHERE batch=? AND partial=0", ("%s:%s:%s" % k[:3],))}
+        why = check(new, ref(*k))
+        if not why and k[3] == "W":
+            why = narrow(name(k[0]), joint.ratio(k[2] if k[1] == "web" else f"{k[1]}:{k[2]}", name(k[0])))
+        if why:
+            set_bad(*k, r["mid"], why)
+            revert(*k)
+            n += 1
+    if n:
+        print("topics recheck: 되돌림", n, flush=True)
 
 
 def switch(kid, gprop, geo, kind, m, last=None):
