@@ -119,7 +119,7 @@ def set_bad(kid, gprop, geo, kind, m, why):
 
 # ── 검색어 값과 견주기 ─────────────────────────────────────
 VAGUE = {"2nd street", "cava", "celsius", "citizen watch", "coach", "equinox gym", "glock", "gu", "hims", "matcha", "monster energy", "on running",
-         "rhode", "round one", "salomon", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman", "refa", "tirtir", "tuya", "kose"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
+         "rhode", "round one", "salomon", "squishies", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman", "refa", "tirtir", "tuya", "kose"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
 NARROW = 0.85   # 주제는 검색어를 품는 것이라 더 작으면 엉뚱하거나 좁은 주제
 
 
@@ -329,6 +329,8 @@ def _new_terms(c):
 def enqueue():
     """아직 검색어인 자료를 주제로 받을 줄 세우기. 이미 줄에 있으면 순서만 앞당김."""
     from . import worker
+    x("DELETE FROM topic_bad WHERE at<? AND why NOT LIKE '%좁은 주제' AND NOT EXISTS (SELECT 1 FROM gbasis b WHERE b.keyword_id=topic_bad.keyword_id AND b.gprop=topic_bad.gprop "
+      "AND b.geo=topic_bad.geo AND b.kind=topic_bad.kind)", (time.time() - 60 * 86400,))   # 막 생긴 주제(닥터엘시아·셀리맥스)는 자료가 쌓이면 쓸 수 있음 → 두 달마다 다시 봄
     c = _load(True)
     done = {(r["keyword_id"], r["gprop"], r["geo"], r["kind"]): r["mid"] for r in q("SELECT * FROM gbasis")}
     ja = {int(r["key"][3:]) for r in q("SELECT key FROM meta WHERE key GLOB 'ja:[0-9]*'")}

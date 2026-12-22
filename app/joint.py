@@ -619,6 +619,7 @@ def state(geo):
     out = {"requests": g["n"], "linked": sum(1 for c in g["comp"].values() if c == g["main"]), "groups": sorted(g["size"].values(), reverse=True),
            "keywords": q("SELECT COUNT(*) n FROM keywords")[0]["n"], "running": sorted(_RUN), "want": [a for a, _ in _WANT.get(geo, [])],
            "wait": max(0, int(_wait_until(geo) - time.time())), "bad": g["bad"],
+           "late": {_nm(n): w for n, w in g["since"].items()}, "ratio": {n: round(r, 2) for n in sorted(g["shape"]) if not n.endswith(T) and n + T in g["shape"] for r in [_ratio(g, n)] if r},
            "topic_no": {n[:-1]: g["ok"][n[:-1]] for n in g["shape"] if n.endswith(T) and not fine(g, n[:-1])},
            "size": {n.replace(T, " (주제)"): [round(_peak(g, n), 3), round(g["cost"][n], 2)] for n in sorted(g["scale"], key=lambda n: -_peak(g, n))}, "old": [],
            "fits": {f"{rid}:{n.replace(T, ' (주제)')}": [round(f[1], 1), round(f[2], 2)] for (rid, n), f in g["raw"].items() if f[2] > 0.25}}
