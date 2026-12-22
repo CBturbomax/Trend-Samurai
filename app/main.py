@@ -36,6 +36,8 @@ async def lifespan(app):
     seed.load()   # seed/ 폴더의 키워드·틱톡 과거 추이를 채움
     other.init()   # 기타 지표(스팀 신작·AI 비중, 로블록스 신작·브레이크아웃): seed 로 첫 값, 이후 12시간마다 자동 갱신
     cache.init_db()
+    from . import topics
+    topics.init()
     joint.init()
     cache.setup(build, _info, _lite, [inspect.getsource(f) for f in (
         build, title_months, _info, _lite, _metrics, base_alerts, _highs, momentum, _wk_mom, worker.reddit_terms, worker.covered, spike.lone_spikes)])
@@ -57,7 +59,6 @@ def _boot(box):
 
 def _boot_run(box):
     other.start()
-    from . import topics; topics.start()   # 구글 '주제' 후보 찾기
     try:   # 더우인 지수: DataXAPI로 받아 둔 응답을 주간 값으로(추가 호출 없음)
         from . import dataxapi
         print("douyin import", dataxapi.import_saved(), flush=True)
@@ -220,6 +221,7 @@ def _boot_run(box):
           "AND keyword_id=(SELECT id FROM keywords WHERE name=?)", (-19 + i, n))
     joint.fill_all()   # 줄을 기다리는 키워드는 크기 비교로 받아 둔 같은 구글 값으로 먼저 채움
     worker.start()
+    from . import topics; topics.start()   # 구글 '주제' 찾기 + 검색어 자료를 주제로 차례차례 바꾸기
     sched = BackgroundScheduler()
     sched.add_job(worker.daily_refresh, "cron", hour=C.DAILY_HOUR, minute=10)
     sched.add_job(refresh_rank, "interval", hours=1)
@@ -640,6 +642,9 @@ def delete_keyword(kid: int):
               "yt_videos", "yt_windows", "yt_snapshots", "tt_snapshots", "tt_history"):
         x(f"DELETE FROM {t} WHERE keyword_id=?", (kid,))
     x("DELETE FROM trends WHERE batch LIKE ?", (f"{kid}:%",))
+    x("DELETE FROM trends_term WHERE batch LIKE ?", (f"{kid}:%",))
+    for t in ("gbasis", "topic_bad", "trends_w_term"):
+        x(f"DELETE FROM {t} WHERE keyword_id=?", (kid,))
     x("DELETE FROM keywords WHERE id=?", (kid,))
     return {"ok": True}
 
@@ -1296,8 +1301,8 @@ def build(kid: int):
     for r in q("SELECT * FROM trends WHERE batch LIKE ? ORDER BY month", (f"{kid}:%",)):
         key = (r["gprop"], r["geo"], r["term"])
         tr.setdefault(key, {})[r["month"]] = [r["value"], r["partial"]]
-    trends = [{"gprop": g, "geo": geo, "term": term, "points": pts}
-              for (g, geo, term), pts in tr.items() if term in terms]
+    trends = [{"gprop": g, "geo": geo, "term": k[0]["name"] if term.startswith("/") else term, "points": pts}   # '/' 로 시작하면 구글 주제
+              for (g, geo, term), pts in tr.items() if term in terms or term.startswith("/")]
 
     # 레딧 전체 언급
     own_names = {s["name"].lower() for s in subs if s["kind"] == "own"}
@@ -1647,6 +1652,15 @@ def tg_job():
                 tg._put("tg_seen", json.dumps(sorted(set(json.loads(raw)) | {f"{k}|{m}|{a}" for _, k, m, a in om}), ensure_ascii=False))
             x("INSERT OR REPLACE INTO meta VALUES('tg_other_init',?,?)", (str(len(om)), time.time()))
             print(f"tg: 기타 지표 신고가 {len(om)}건은 이미 떠 있던 것으로 표시", flush=True)
+        from . import topics
+        shift = [i for i in items if topics.quiet(i[0], i[2], i[3])]   # 구글 값을 검색어에서 주제로 바꾸는 순간 생긴 신고가: 새 소식이 아니니 '본 것'으로만
+        if shift and not first:
+            for kid, kw, m, at in shift:
+                x("INSERT OR IGNORE INTO high_log VALUES(?,?,?,?,?,?,1)", (f"{kid}|{m}|{at}", kid, kw, m, at, _period_end(at, m)))
+            raw = tg._meta("tg_seen")
+            if raw is not None:
+                tg._put("tg_seen", json.dumps(sorted(set(json.loads(raw)) | {f"{k}|{m}|{a}" for _, k, m, a in shift}), ensure_ascii=False))
+            items = [i for i in items if i not in shift]
         for kid, kw, m, at in items:
             if first:   # 처음 켤 때 이미 있던 신고가: 기간이 끝난 날로 추정
                 x("INSERT OR IGNORE INTO high_log VALUES(?,?,?,?,?,?,1)", (f"{kid}|{m}|{at}", kid, kw, m, at, _period_end(at, m)))
@@ -1772,10 +1786,17 @@ def joint_get(names: str, g: str = "web", geo: str = "WW"):
 
 
 @app.get("/api/topics")
-def topics_list():
-    """점검용: 키워드별 구글 주제 후보."""
+def topics_list(todo: int = 0):
+    """점검용: 키워드별 구글 주제 후보. todo=1 이면 아직 고르지 않은 것만 세 개씩."""
     from . import topics
-    return topics.cands()
+    return topics.cands(bool(todo))
+
+
+@app.get("/api/topics/state")
+def topics_state():
+    """점검용: 주제로 바뀐 것과 검색어로 남은 것."""
+    from . import topics
+    return topics.state()
 
 
 @app.get("/api/joint/state")

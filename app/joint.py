@@ -8,7 +8,10 @@
    → 한 번 이어진 키워드는 어떤 조합이든 바로 그림. 새로 묻는 건 아직 안 이어진 키워드뿐.
 3) 모양(주간 선)은 매주 따로 받는 흐름 값(trends_w)을 쓰고 joint_req 에서는 '크기'만 가져옴 → 새 주가 붙어도 다시 묻지 않음.
 4) 크기가 아주 다르면 작은 쪽이 0~1로 뭉개지므로, 크기가 비슷한 '다리' 키워드를 골라 같이 물음.
-5) 매주 흐름 값을 받을 때 작은 다리 키워드 하나를 같은 요청에 얹음(bridge_for) → 구글 요청을 늘리지 않고 전 키워드가 차츰 이어짐.
+5) 매주 흐름 값을 크기가 비슷한 키워드끼리 다섯 개씩 묶어 받으므로(companions) 받을 때마다 저절로 이어짐.
+6) 기준은 구글 '주제'(topics.py). 같은 키워드라도 주제로 잰 것(이름 뒤 T)과 검색어로 잰 것은 다른 칸으로 두고,
+   화면엔 주제 값이 있으면 주제, 아직 없거나 맞는 주제가 없으면 검색어 값을 줌(term 에 표시).
+geo 자리에는 "WW"·"US"(구글 검색) 말고도 "youtube:WW"·"froogle:WW" 같은 것이 옴(묶어 받을 때 크기를 알려고).
 
 구글이 이 서버를 자주 막아서: 막혀 쉬는 중이면 묻지 않고, 직전 요청과 90초는 띄우고, 실패하면 30분 쉼. 요청 뒤엔 일반 수집 줄도 간격만큼 미룸.
 """
@@ -19,13 +22,15 @@ import statistics
 import threading
 import time
 
-from . import autotune
+from . import autotune, topics
 from .db import q, x
 from .sources import trends
 
 FAIL_WAIT = 1800
 GEOS = ("WW", "US")
 SPIKE = ("2026-03-15", "2026-07-05")   # 상관없는 키워드 수십 개가 같이 튄 구간 → 크기 계산에서 뺌
+T = "\t"           # 이름 뒤에 붙으면 주제로 잰 것
+KEEP = 500         # 이어 붙일 때 볼 최근 요청 수
 ROUGH = 0.7        # 오차 점수가 이보다 크면 '대충' — 다음 주간 수집 때 알맞은 다리로 다시 잼
 _LOCK = threading.Lock()   # 구글에 한 번에 하나씩만 물음
 _GL = threading.Lock()
@@ -49,17 +54,35 @@ def init():
           (geo, r["updated_at"], "old:" + r["key"], json.dumps({"series": o["series"], "terms": o.get("terms")}, ensure_ascii=False)))
 
 
+def _nm(node):
+    return node.rstrip(T)
+
+
+def _src(geo):
+    g, _, r = geo.rpartition(":")
+    return g or "web", r
+
+
 def _terms(name):
+    if name.endswith(T):
+        return [topics.mid(_nm(name))]
     ts = [r["term"] for r in q("SELECT v.term FROM variants v JOIN keywords k ON k.id=v.keyword_id WHERE k.name=? ORDER BY v.rowid", (name,))]
     return ts or [name]
 
 
 def _save(geo, src, series, terms):
+    series, terms = {_nm(n): v for n, v in series.items()}, {_nm(n): v for n, v in terms.items()}
     x("INSERT OR REPLACE INTO joint_req(geo,at,src,data) VALUES(?,?,?,?)",
       (geo, time.time(), src, json.dumps({"series": series, "terms": terms}, ensure_ascii=False)))
     g = graph(geo, True)
-    fill = {n: s for n, s in series.items() if (g["raw"].get((g["last"], n)) or (0, 0))[1] >= 3}
-    fill_missing({"geo": geo, "series": fill})
+    if geo in GEOS:
+        fill = {_node(n, terms): s for n, s in series.items()}
+        fill_missing({"geo": geo, "series": {n: s for n, s in fill.items() if (g["raw"].get((g["last"], n)) or (0, 0))[1] >= 3}})
+
+
+def _node(n, terms):
+    t = (terms or {}).get(n)
+    return n + T if t and str(t[0]).startswith("/") else n
 
 
 # ── 이어 붙이기 ──────────────────────────────────────────
@@ -76,15 +99,28 @@ def _fit(raw, shape):
 
 
 def _build(geo):
-    reqs = [(r["id"], r["at"], r["src"], json.loads(r["data"])) for r in q("SELECT * FROM joint_req WHERE geo=? ORDER BY id", (geo,))]
+    gp, gg = _src(geo)
+    live = {r["name"]: r["mid"] for r in q("SELECT k.name, b.mid FROM gbasis b JOIN keywords k ON k.id=b.keyword_id WHERE b.gprop=? AND b.geo=? AND b.kind='W'", (gp, gg))}
+    reqs = []
+    for r in q("SELECT * FROM (SELECT * FROM joint_req WHERE geo=? ORDER BY id DESC LIMIT ?) UNION SELECT * FROM joint_req WHERE geo=? AND src LIKE 'old:%' ORDER BY id", (geo, KEEP, geo)):
+        d = json.loads(r["data"])
+        ser = {}
+        for n, s in d["series"].items():
+            c = _node(n, d.get("terms"))
+            if c == n or d["terms"][n][0] == (live.get(n) or topics.mid(n)):   # 주제를 다른 것으로 바꿨으면 옛 주제 값은 안 봄
+                ser[c] = s
+        reqs.append((r["id"], r["at"], r["src"], {"series": ser}))
     names = {n for _, _, _, d in reqs for n in d["series"]}
     kids = {r["name"]: r["id"] for r in q("SELECT id, name FROM keywords")}
     shape, at = {}, {}
     for n in names:
-        if n not in kids:
+        if _nm(n) not in kids:
             continue
-        rs = q("SELECT week, value, updated_at FROM trends_w WHERE keyword_id=? AND gprop='web' AND geo=? AND partial=0", (kids[n], geo))
-        own = {r["week"]: r["value"] for r in rs}
+        own = {}
+        if n.endswith(T) == (_nm(n) in live) or not n.endswith(T):   # 지금 기준이면 화면 값, 예전 검색어면 따로 남겨 둔 값
+            tb = "trends_w" if n.endswith(T) == (_nm(n) in live) else "trends_w_term"
+            rs = q(f"SELECT week, value, updated_at FROM {tb} WHERE keyword_id=? AND gprop=? AND geo=? AND partial=0", (kids[_nm(n)], gp, gg))
+            own = {r["week"]: r["value"] for r in rs}
         if len(own) >= 60 and sum(1 for v in own.values() if v) >= 20:
             shape[n], at[n] = own, max(r["updated_at"] for r in rs)[:10]
             if at[n] < "2001":   # 크기 비교 값으로 채워 둔 것(fill_missing)
@@ -106,7 +142,7 @@ def _build(geo):
                 if f[1] >= 0.15:
                     bad.append([src, n, round(f[2], 2)])
                 continue
-            pts.append((n, f[0], 1 / min(f[1], 25)))
+            pts.append((n, f[0], 1 / min(f[1], 25) + 0.3 * f[2]))   # 또렷하고 모양이 맞는 요청일수록 믿음
         for a, ma, ca in pts:
             for b, mb, cb in pts:
                 if a != b:
@@ -123,7 +159,7 @@ def _build(geo):
     size = {}
     for c in comp.values():
         size[c] = size.get(c, 0) + 1
-    g = {"t": time.time(), "shape": shape, "at": at, "raw": raw, "adj": adj, "comp": comp, "bad": bad, "last": reqs[-1][0] if reqs else 0, "n": len(reqs),
+    g = {"t": time.time(), "shape": shape, "at": at, "raw": raw, "adj": adj, "comp": comp, "bad": bad, "last": reqs[-1][0] if reqs else 0, "n": len(reqs), "jp": gg == "JP",
          "main": max(size, key=size.get) if size else None, "size": size}
     g["scale"], g["cost"] = _walk(g, _hub(g)) if g["main"] else ({}, {})
     return g
@@ -169,27 +205,39 @@ def _peak(g, n):
 
 
 # ── 화면에 주기 ──────────────────────────────────────────
-def get(names, geo="WW", ask=True):
+def get(names, geo="WW", ask=True, basis=""):
     """저장된 값으로 바로. 아직 안 이어진 키워드가 있으면 있는 것부터 주고(missing) 뒤에서 그것만 받음."""
     names = list(dict.fromkeys(names))
     g = graph(geo)
-    by = {}
+    kids = {r["name"]: r["id"] for r in q("SELECT id, name FROM keywords")}
+    want = {n: bool(basis != "term" and n in kids and topics.use(kids[n], "web", geo)) for n in names}
+    opts = {n: [c for c in ((n + T, n) if want[n] else (n,)) if c in g["comp"]] for n in names}
+    cnt = {}
     for n in names:
-        if n in g["comp"]:
-            by.setdefault(g["comp"][n], []).append(n)
-    have = max(by.values(), key=len) if by else []
+        for c in {g["comp"][o] for o in opts[n]}:
+            cnt[c] = cnt.get(c, 0) + 1
+    best = max(cnt, key=lambda c: (cnt[c], c == g["main"])) if cnt else None
+    show = {n: next(o for o in opts[n] if g["comp"][o] == best) for n in names if any(g["comp"][o] == best for o in opts[n])}
+    have = list(show)
     out = {"geo": geo, "series": {}}
     if have:
-        scale, cost = _walk(g, have[0])
-        ser = {n: {w: v * scale[n] for w, v in g["shape"][n].items()} for n in have}
+        scale, cost = _walk(g, show[have[0]])
+        ser = {n: {w: v * scale[show[n]] for w, v in g["shape"][show[n]].items()} for n in have}
         mx = max((v for s in ser.values() for v in s.values()), default=0) or 1
         out["series"] = {n: {w: round(v / mx * 100, 2) for w, v in sorted(ser[n].items())} for n in have}
-        out["at"] = min(g["at"][n] for n in have)
-        out["rough"] = [n for n in have if g["cost"].get(n, cost[n]) > ROUGH]
+        out["at"] = min(g["at"][show[n]] for n in have)
+        out["rough"] = [n for n in have if g["cost"].get(show[n], cost[show[n]]) > ROUGH]
+        old = [n for n in have if not show[n].endswith(T)]
+        out["term"] = old if len(old) < len(have) else []   # 주제와 섞였을 때 검색어로 센 키워드
+        if ask:   # 지금 보고 있는데 아직 검색어 값이면 주제 받는 차례를 맨 앞으로(요청이 늘지는 않음)
+            for n in old:
+                if want[n]:
+                    x("UPDATE jobs SET priority=-19 WHERE kind='trends' AND keyword_id=? AND gprop='web' AND geo=? AND month='W' AND status='queued' AND priority>-19", (kids[n], geo))
     miss = [n for n in names if n not in have]
     if miss:
-        lone = have and g["comp"][have[0]] != g["main"] and _tried(geo, have[0]) >= 2   # 같이 보는 쪽을 큰 덩어리에 못 이음
-        none = miss if lone else [n for n in miss if _tried(geo, n) >= 2]
+        nd = {n: n + T if want[n] else n for n in miss}
+        lone = have and best != g["main"] and _tried(geo, show[have[0]]) >= 2   # 같이 보는 쪽을 큰 덩어리에 못 이음
+        none = miss if lone else [n for n in miss if _tried(geo, nd[n]) >= 2]
         need = [n for n in miss if n not in none]
         out["none"] = none
         if need:
@@ -198,7 +246,7 @@ def get(names, geo="WW", ask=True):
             if wait > time.time():
                 out["blocked"] = int(wait)
             elif ask:
-                _start(geo, need, have)
+                _start(geo, [nd[n] for n in need], [show[n] for n in have])
     return out
 
 
@@ -254,9 +302,11 @@ def _bridges(g, avoid=()):
     """다리로 쓸 키워드 [(최고 크기, 이름, 검색어)]: 표기가 하나고, 크기를 또렷이 알고, 들쭉날쭉하지 않은 것."""
     out = []
     for n, c in g["cost"].items():
-        if n in avoid or c > 0.6:
+        if _nm(n) in avoid or c > 0.6 or g["jp"] and not n.endswith(T):
             continue
         ts = _terms(n)
+        if not ts[0]:
+            continue
         v = [y for w, y in g["shape"][n].items() if not SPIKE[0] <= w <= SPIKE[1]]
         if len(ts) == 1 and v and statistics.median(v) >= 0.2 * max(v):
             out.append((_peak(g, n), n, ts[0]))
@@ -301,7 +351,7 @@ def _measure(geo, need, near):
         groups = [c for c in groups + [cur] if c]
         for grp in groups:
             g = graph(geo)
-            br = _pick(g, near, target.get(grp[0]), avoid | set(grp)) if g["main"] else None
+            br = _pick(g, near, target.get(grp[0]), avoid | {_nm(n) for n in grp}) if g["main"] else None
             _request(geo, grp, br)
             g = graph(geo)
             rb = (g["raw"].get((g["last"], br[1])) or (0, 0))[1] if br else 0
@@ -340,7 +390,7 @@ def _request(geo, grp, br):
     if br:
         series[br[1]] = {w: ref.get(w, 0) for w in weeks}
         terms[br[1]] = [br[2]]
-    _save(geo, f"ask:{time.time():.0f}:{'|'.join(grp)}", series, terms)
+    _save(geo, f"ask:{time.time():.0f}:{'|'.join(_nm(n) for n in grp)}", series, terms)
 
 
 def _zeros(vals):
@@ -417,6 +467,62 @@ def save_weekly(kid, geo, terms, data, br):
     return False
 
 
+# ── 비슷한 크기끼리 묶어 받기 ──────────────────────────────
+def companions(geo, node, pool, tries=0):
+    """node 와 한 요청에 같이 물을 [이름들](pool 에서, 4개까지)과 다리. 크기를 알면 비슷한 것끼리(값이 눌리지 않게),
+    모르면 모르는 것 셋 + 크기를 아는 다리 하나로 먼저 크기를 잼. 이미 한 번 눌렸으면(tries) 혼자 물어 반드시 또렷하게."""
+    g = graph(geo)
+
+    def pk(n):
+        return _peak(g, n) if g["cost"].get(n, 9) <= 1.2 else 0
+    p = pk(node)
+    if p:
+        if tries >= 2:
+            return [], None
+        out, lo, hi = [], p, p
+        for n in sorted((n for n in pool if pk(n) and _nm(n) != _nm(node)), key=lambda n: abs(_log(pk(n)) - _log(p))):
+            if max(hi, pk(n)) / min(lo, pk(n)) <= 2:
+                out.append(n)
+                lo, hi = min(lo, pk(n)), max(hi, pk(n))
+            if len(out) == 4:
+                break
+        return out, None
+    bs = _bridges(g, {_nm(node)}) if g["main"] else []
+    if tries:   # 다른 것에 눌려 크기를 못 쟀음 = 아주 작음 → 작은 다리와 둘이서
+        return [], (bs[0][1], bs[0][2]) if bs and tries < 2 else None
+    w = graph("WW")
+
+    def guess(n):   # 구글 검색 크기를 아는 것끼리는 유튜브·쇼핑에서도 비슷하겠거니
+        return next((_peak(w, c) for c in (n, _nm(n), _nm(n) + T) if c in w["scale"]), 0)
+    un, seen = [], {_nm(node)}
+    a = guess(node)
+    for n in sorted((n for n in pool if not pk(n)), key=lambda n: abs(_log(guess(n)) - _log(a)) if a and guess(n) else 50):
+        if _nm(n) not in seen:
+            seen.add(_nm(n))
+            un.append(n)
+    un = un[:3 if bs else 4]
+    bs = [b for b in bs if b[1] not in un and _nm(b[1]) not in {_nm(n) for n in un}]
+    if not bs:
+        return un, None
+    b = min(bs, key=lambda b: abs(_log(b[0]) - _log(a))) if a and geo == "WW" else bs[len(bs) // 2]
+    return un, (b[1], b[2])
+
+
+def ratio(geo, name):
+    """주제로 잰 크기 ÷ 검색어로 잰 크기(둘 다 또렷이 알 때만)."""
+    g = graph(geo)
+    a, b = name + T, name
+    if g["cost"].get(a, 9) > 0.8 or g["cost"].get(b, 9) > 0.8:
+        return None
+    ws = [w for w in g["shape"][a] if w in g["shape"][b] and not SPIKE[0] <= w <= SPIKE[1]][-104:]
+    y = sum(g["shape"][b][w] for w in ws) * g["scale"][b]
+    return sum(g["shape"][a][w] for w in ws) * g["scale"][a] / y if y else None
+
+
+def save_batch(geo, series, terms):
+    _save(geo, f"batch:{geo}:{time.time():.0f}:{'|'.join(_nm(n) for n in series)}", series, terms)
+
+
 # ── 흐름 값이 아직 없는 키워드 먼저 채우기 ─────────────────────
 def fill_missing(out):
     """아직 구글 줄을 기다리는 키워드의 '흐름 비교' 주간 선을, 크기 비교로 이미 받아 둔 값으로 먼저 채움.
@@ -424,24 +530,26 @@ def fill_missing(out):
     같은 구글 주간 값이라 자기 최고를 100으로 다시 맞추면 흐름은 같음. updated_at 을 옛날로 적어
     원래 수집은 그대로 진행되고, 받으면 통째로 바뀜. 이미 받은 자료는 건드리지 않음."""
     for n, s in (out.get("series") or {}).items():
-        kid = q("SELECT id FROM keywords WHERE name=?", (n,))
+        kid = q("SELECT id FROM keywords WHERE name=?", (_nm(n),))
         mx = max(s.values(), default=0)
         if not kid or mx <= 0:
             continue
         kid = kid[0]["id"]
         if q("SELECT 1 FROM trends_w WHERE keyword_id=? AND gprop='web' AND geo=? LIMIT 1", (kid, out["geo"])):
             continue
+        if n.endswith(T):
+            x("INSERT OR REPLACE INTO gbasis VALUES(?,'web',?,'W',?,0)", (kid, out["geo"], topics.mid(_nm(n))))
         for w, v in s.items():
             x("INSERT OR IGNORE INTO trends_w VALUES(?,?,?,?,?,?,?)",
               (kid, "web", out["geo"], w, round(v / mx * 100, 1), 0, "2000-01-01T00:00:00+00:00"))
-        print("joint fill:", n, out["geo"], len(s), flush=True)
+        print("joint fill:", _nm(n), out["geo"], len(s), flush=True)
 
 
 def fill_all():
     """서버 시작 때: 저장돼 있는 크기 비교 값으로 빈 키워드를 채움."""
     for geo in GEOS:
         g = graph(geo)
-        for n, s in g["shape"].items():
+        for n, s in sorted(g["shape"].items(), key=lambda kv: not kv[0].endswith(T)):
             if max((r[1] for (_, m), r in g["raw"].items() if m == n), default=0) >= 1:
                 fill_missing({"geo": geo, "series": {n: s}})
 
@@ -452,10 +560,11 @@ def state(geo):
     out = {"requests": g["n"], "linked": sum(1 for c in g["comp"].values() if c == g["main"]), "groups": sorted(g["size"].values(), reverse=True),
            "keywords": q("SELECT COUNT(*) n FROM keywords")[0]["n"], "running": sorted(_RUN), "want": [a for a, _ in _WANT.get(geo, [])],
            "wait": max(0, int(_wait_until(geo) - time.time())), "bad": g["bad"],
-           "size": {n: [round(_peak(g, n), 3), round(g["cost"][n], 2)] for n in sorted(g["scale"], key=lambda n: -_peak(g, n))}, "old": []}
+           "size": {n.replace(T, " (주제)"): [round(_peak(g, n), 3), round(g["cost"][n], 2)] for n in sorted(g["scale"], key=lambda n: -_peak(g, n))}, "old": [],
+           "fits": {f"{rid}:{n.replace(T, ' (주제)')}": [round(f[1], 1), round(f[2], 2)] for (rid, n), f in g["raw"].items() if f[2] > 0.25}}
     for r in q("SELECT src, data FROM joint_req WHERE geo=? AND src LIKE 'old:%'", (geo,)):
         s = json.loads(r["data"])["series"]
-        new = get(list(s), geo, False)["series"] if all(n in g["comp"] for n in s) else {}
+        new = get(list(s), geo, False, "term")["series"] if all(n in g["comp"] for n in s) else {}
         def lvl(ser, n):   # 최근 1년 평균, 그 묶음 합을 100으로
             tot = sum(sum(v for _, v in sorted(ser[m].items())[-52:]) for m in ser) or 1
             return round(sum(v for _, v in sorted(ser[n].items())[-52:]) / tot * 100, 1)

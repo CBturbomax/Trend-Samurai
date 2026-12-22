@@ -860,7 +860,7 @@ function jointBox(names,cols,cid,title,cmp,trim,ask){   // ask: 구글에 물을
   if(trim){   // 혼자 튄 값·2026년 봄 일괄 급등을 뺀 '전체 최고'를 100으로(모든 선에 같은 비율이라 크기 비교는 그대로)
     let mx=0;ser.forEach(s=>{const kk=Object.keys(s.pts).sort(),bad=loneSpikes(kk.map(k=>s.pts[k]));kk.forEach((k,i)=>{if(!bad.has(i)&&(k<SPIKE[0]||k>SPIKE[1])&&s.pts[k]>mx)mx=s.pts[k]})});
     if(mx>0)ser.forEach(s=>Object.keys(s.pts).forEach(k=>s.pts[k]=Math.min(100,Math.round(s.pts[k]/mx*1000)/10)))}
-  return (notes.length?box(notes.join(' · ')):'')+chart(cid,{daily:true,months:ks,cur:null,title,desc:'',source:'Google Trends',foot:`같은 기준으로 맞춘 값이라 선끼리 크기 비교 가능 (전체 최고 = 100) · ${r.at} 받음${(r.rough||[]).length?` · ${esc(r.rough.join(', '))} 값은 아주 작아 대략값`:''}`,series:ser})}
+  return (notes.length?box(notes.join(' · ')):'')+chart(cid,{daily:true,months:ks,cur:null,title,desc:'',source:'Google Trends',foot:`같은 기준으로 맞춘 값이라 선끼리 크기 비교 가능 (전체 최고 = 100) · ${r.at} 받음${(r.rough||[]).length?` · ${esc(r.rough.join(', '))} 값은 아주 작아 대략값`:''}${(r.term||[]).some(n=>r.series[n]&&names.includes(n))?` · ${esc(r.term.filter(n=>names.includes(n)).join(', '))}: 맞는 구글 주제가 없거나 아직이라 검색어 값`:''}`,series:ser})}
 function jointChart(d){
   let [f,w]=grpOf(d.keyword);if(!f&&PEERS[d.keyword]){f=PEERS[d.keyword];w='비교'}if(!f)return '';
   const names=[d.keyword,...f];

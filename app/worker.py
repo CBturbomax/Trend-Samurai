@@ -6,7 +6,7 @@ import threading
 import re
 import time
 
-from . import autotune, joint
+from . import autotune, joint, topics
 from . import config as C
 from .db import q, x
 from .sources import arctic, momentum, pinterest, pullpush, tiktok, trends, youtube, youtube_web
@@ -904,14 +904,157 @@ def _trends_ok():
         autotune.note("구글 트렌드 다시 받아짐")
 
 
+def _trend_terms(kid, gprop, geo, kind):
+    """구글에 물을 말: 맞는 주제가 있으면 그 주제 하나, 아니면 검색어 표기들(일본은 일본어 검색어)."""
+    m = topics.use(kid, gprop, geo, kind)
+    if m:
+        return [m]
+    if geo == "JP":
+        ja = q("SELECT value FROM meta WHERE key=?", (f"ja:{kid}",))
+        return [json.loads(ja[0]["value"])["term"]] if ja else []
+    return [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))][:5]
+
+
+def _trends_batch(job, qy):
+    """하나로 묻는 키워드(주제이거나 표기가 하나)는 크기가 비슷한 것끼리 다섯 개까지 한 요청에(12/22).
+    묶으면 최고가 100이 아닐 수 있어 자기 최고를 100으로 다시 맞춤. 너무 눌린 것(최고 45 미만)은 쓰지 않고 다시 받음."""
+    gp, geo, mo = job["gprop"], job["geo"], job.get("month") or ""
+    kind = "W" if mo == "W" else "M"
+    gkey = geo if gp == "web" else f"{gp}:{geo}"
+    names = {r["id"]: r["name"] for r in q("SELECT id, name FROM keywords")}
+
+    def node(kid, t):
+        return names[kid] + (joint.T if t.startswith("/") else "")
+    if job["keyword_id"] not in names:
+        return _set(job, "done", "키워드 없음")
+    me, pool = node(job["keyword_id"], qy), {}
+    for r in q("SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id WHERE j.kind='trends' AND j.status='queued' AND j.gprop=? AND j.geo=? "
+               "AND IFNULL(j.month,'')=? AND j.id!=? ORDER BY j.priority, IFNULL(k.rank,9999), j.id", (gp, geo, mo, job["id"])):
+        if r["keyword_id"] in names and r["keyword_id"] != job["keyword_id"]:
+            t = _trend_terms(r["keyword_id"], gp, geo, kind)
+            if len(t) == 1 and t[0] != qy and t[0] not in [v[1] for v in pool.values()]:
+                pool[node(r["keyword_id"], t[0])] = (dict(r), t[0])
+    mates, br = joint.companions(gkey, me, list(pool), job["tries"])
+    if br and (br[1] == qy or br[1] in [pool[n][1] for n in mates]):
+        br = None
+    if kind == "M":
+        br = None   # 월별은 크기를 이미 아는 것끼리만 묶음
+        if me not in joint.graph(gkey)["scale"]:
+            mates = []
+    items = [(me, job, qy)]
+    for n in mates:
+        j, t = pool[n]
+        if x("UPDATE jobs SET status='running' WHERE id=? AND status='queued'", (j["id"],)).rowcount:
+            items.append((n, j, t))
+
+    def back():
+        for _, j, _t in items[1:]:
+            x("UPDATE jobs SET status='queued' WHERE id=? AND status='running'", (j["id"],))
+    try:
+        ask = [t for _, _, t in items] + ([br[1]] if br else [])
+        g, r_ = "" if gp == "web" else gp, "" if geo == "WW" else geo
+        data = trends.fetch_weekly(ask, g, r_) if kind == "W" else trends.fetch(ask, g, r_, C.START_DATE, today().isoformat())
+    except trends.TrendsBlocked:
+        back()
+        return _trends_pause(job, "요청 과다(429)로 잠시 막음")
+    except Exception:
+        back()
+        raise
+
+    def zf(vals):
+        vals = vals[-104:] if kind == "W" else vals[-24:]
+        return sum(1 for v in vals if not v) / len(vals) if vals else 1.0
+    seen = {t: [v for _, v, _ in data.get(t, [])] for t in ask}
+    fine = [t for t in ask if max(seen[t], default=0) >= 3 and zf(seen[t]) < 0.3]
+    if kind == "W" and len(ask) > 1 and fine:
+        ser = {n: {w: v for w, v, p in data.get(t, []) if not p} for n, _, t in items}
+        tm = {n: [t] for n, _, t in items}
+        if br:
+            ser[br[0]], tm[br[0]] = {w: v for w, v, p in data.get(br[1], []) if not p}, [br[1]]
+        try:
+            joint.save_batch(gkey, ser, tm)
+        except Exception as e:
+            print("joint batch:", type(e).__name__, e, flush=True)
+    garbage = False
+    for i, (n, j, t) in enumerate(items):
+        try:
+            garbage |= _trends_store(j, kind, t, data.get(t, []), len(ask), bool([f for f in fine if f != t]), zf) == "garbage"
+        except Exception as e:
+            try:
+                x("ROLLBACK")
+            except Exception:
+                pass
+            _set(j, "failed", f"{type(e).__name__}: {e}"[:200])
+            print("trends store:", n, type(e).__name__, e, flush=True)
+    if garbage:   # 구글이 막기 직전에 주는 엉터리 표본 → 트렌드 전체 쉼
+        return _trends_pause(job, "엉터리 표본(대부분 0)을 줌 · 예전 값 유지")
+    _trends_gap()
+    _trends_ok()
+
+
+def _trends_store(job, kind, t, pts, n, others, zf):
+    """묶음 속 키워드 하나의 값을 저장. others: 같은 요청의 다른 값은 멀쩡했나."""
+    kid, gp, geo = job["keyword_id"], job["gprop"], job["geo"]
+    topic, batch = t.startswith("/"), f"{kid}:{gp}:{geo}"
+    mx = max((v for _, v, _ in pts), default=0)
+    again = lambda why: _set(job, "queued", why, time.time() + autotune.gap("trends"), job["tries"] + 1)
+    if mx < 45 and n > 1 and job["tries"] < 4:
+        return again("크기 차이가 커서 다시 받음")
+    if mx <= 0:
+        if topic:
+            topics.set_bad(kid, gp, geo, kind, t, "주제 검색량이 없음")
+            return _set(job, "done", "주제 검색량이 없어 검색어를 씀")
+        x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"tr_none:{kid}:{gp}:{geo}:{kind}", "1", time.time()))
+        return _set(job, "done", "데이터 없음(검색량 부족)")
+    new = [(w, round(v * 100 / mx, 1), p) for w, v, p in pts]
+    if kind == "W":
+        old = {r["week"]: r["value"] for r in q("SELECT week, value FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? ORDER BY week", (kid, gp, geo))}
+    else:
+        old = {}
+        for r in q("SELECT month, value FROM trends WHERE batch=? ORDER BY month", (batch,)):
+            old[r["month"]] = old.get(r["month"], 0) + r["value"]
+    nz, oz = zf([v for _, v, _ in new]), zf(list(old.values())) if len(old) > (100 if kind == "W" else 24) else 1.0
+    if nz >= 0.5 and oz < 0.2:
+        if not others and job["tries"] < 3:
+            x("UPDATE jobs SET tries=tries+1, status='queued' WHERE id=?", (job["id"],))
+            job["tries"] += 1
+            return "garbage"
+        if topic:
+            topics.set_bad(kid, gp, geo, kind, t, "값이 거의 0")
+        return _set(job, "done", f"0이 {nz:.0%} · 예전 값 유지")
+    was = topics.live(kid, gp, geo, kind)
+    if topic and was != t:
+        why = topics.check({w: v for w, v, p in new if not p}, old if not was else {})
+        if not why and kind == "W":   # 같은 요청들로 잰 크기: 주제가 검색어 하나보다 훨씬 작으면 엉뚱하거나 좁은 주제
+            z = joint.ratio(geo if gp == "web" else f"{gp}:{geo}", topics.name(kid))
+            why = f"검색어의 {z:.0%}뿐인 좁은 주제" if z and z < 0.6 else ""
+        if why:
+            topics.set_bad(kid, gp, geo, kind, t, why)
+            return _set(job, "done", f"주제 값이 이상해({why}) 검색어를 씀")
+    x("BEGIN")
+    if topic and was != t:
+        topics.switch(kid, gp, geo, kind, t, max((w for w, _, p in new if not p), default=None))
+    elif not topic and was:
+        x("DELETE FROM gbasis WHERE keyword_id=? AND gprop=? AND geo=? AND kind=?", (kid, gp, geo, kind))
+    if kind == "W":
+        x("DELETE FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", (kid, gp, geo))
+        for w, v, p in new:
+            x("INSERT INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, gp, geo, w, v, int(p), now_iso()))
+    else:
+        x("DELETE FROM trends WHERE batch=?", (batch,))
+        for m, v, p in new:
+            x("INSERT OR REPLACE INTO trends VALUES(?,?,?,?,?,?,?,0,?)", (batch, t, gp, geo, m, v, int(p), now_iso()))
+    x("COMMIT")
+    return _set(job, "done")
+
+
 def do_trends(job):
     kid = job["keyword_id"]
-    terms = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))][:5]
-    if job["geo"] == "JP":   # 일본: 일본어 검색어로
-        ja = q("SELECT value FROM meta WHERE key=?", (f"ja:{kid}",))
-        if not ja:
-            return _set(job, "done", "일본어 검색어 없음")
-        terms = [json.loads(ja[0]["value"])["term"]]
+    terms = _trend_terms(kid, job["gprop"], job["geo"], "W" if job.get("month") == "W" else "M")
+    if not terms:
+        return _set(job, "done", "검색어 없음")
+    if len(terms) == 1:
+        return _trends_batch(job, terms[0])
     gprop = "" if job["gprop"] == "web" else job["gprop"]
     geo = "" if job["geo"] == "WW" else job["geo"]
     weekly = job.get("month") == "W"
@@ -951,6 +1094,7 @@ def do_trends(job):
             _set(job, "done", f"구글이 계속 엉터리 표본(0이 {new_z:.0%}) · 예전 값 유지")
             return _trends_gap()   # 예전엔 여기서 간격 없이 다음 요청을 바로 보내 또 막혔음
         x("BEGIN")
+        x("DELETE FROM gbasis WHERE keyword_id=? AND gprop=? AND geo=? AND kind='W'", (kid, job["gprop"], job["geo"]))
         x("DELETE FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", (kid, job["gprop"], job["geo"]))
         for w, (v, p_) in tot.items():
             x("INSERT INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, job["gprop"], job["geo"], w, v, p_, now_iso()))
@@ -963,6 +1107,7 @@ def do_trends(job):
         return
     batch = f"{kid}:{job['gprop']}:{job['geo']}"
     x("BEGIN")
+    x("DELETE FROM gbasis WHERE keyword_id=? AND gprop=? AND geo=? AND kind='M'", (kid, job["gprop"], job["geo"]))
     x("DELETE FROM trends WHERE batch=?", (batch,))
     for term, pts in data.items():
         for m, v, partial in pts:

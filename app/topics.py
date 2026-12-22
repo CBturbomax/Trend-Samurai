@@ -1,50 +1,251 @@
 """구글 '주제': 표기·언어가 달라도 같은 브랜드를 찾은 검색을 다 합친 것(구글 트렌드 화면에서 '주제'로 고르는 것).
 
-1) 키워드마다 구글 트렌드 검색창이 내놓는 주제 후보를 한 번 받아 topics 표에 저장(값 요청과 다른 가벼운 주소).
-2) 이름·종류가 맞는 주제를 고름: 사람이 확인한 목록 seed/topics.json 이 먼저.
+검색어 하나(예: la roche posay)만 세면 다른 표기(라로슈포제, larocheposay, ラロッシュポゼ…)가 빠져 구글 화면과 크기가 달랐음(12/22).
+
+1) 후보: 키워드마다 구글 트렌드 검색창이 내놓는 주제를 한 번 받아 topics 표에 저장(값 요청과 다른 가벼운 주소).
+2) 고르기: 사람이 확인한 seed/topics.json 이 먼저(null = 맞는 주제가 없어 검색어를 씀). 거기 없는 새 키워드는 이름이 똑같고 종류가 맞을 때만.
+3) 바꾸기: 자료(구글·유튜브·쇼핑 × 나라 × 주간·월별)마다 주제 값을 통째로 받은 뒤, 검색어 값과 견줘 이상 없으면 그 자료를 한 번에 바꿈(gbasis).
+   한 선에 두 기준이 섞이지 않음. 옛 검색어 값은 trends_w_term·trends_term 에 남김.
+4) 0으로 뚝 끊기거나 갑자기 튀는 주제는 topic_bad 에 적고 검색어를 그대로 씀.
 """
 import json
+import re
 import threading
 import time
 
+from . import spike
+from .config import ROOT
 from .db import q, x
 from .sources import trends
 
-FIRST = ["medicube", "la roche posay", "beauty of joseon"]
+SEED = ROOT / "seed" / "topics.json"
 GAP = 8
+SPIKE = ("2026-03-15", "2026-07-05")   # 상관없는 키워드가 같이 튄 구간 → 견줄 때 뺌
+WEEKLY = [("web", "WW", 0), ("youtube", "WW", 1), ("web", "US", 3), ("youtube", "US", 3), ("froogle", "WW", 4)]
+MONTHLY = [("web", "WW", 6), ("youtube", "WW", 6), ("web", "US", 6), ("youtube", "US", 6)]
+OK_TYPE = re.compile(r"^topic$|compan|brand|corporation|store|retail|chain|game|toy|character|product|software|cosmetic|skin ?care|manufactur|drink|food|noodle|restaurant|franchise|medication|clothing|footwear|website|app\b|platform", re.I)
+AUTO = False   # seed/topics.json 에 없는 키워드도 이름이 똑같은 주제를 저절로 고를지(처음 한 번 전부 확인하는 동안은 끔)
+_C = {"t": 0.0, "mid": {}, "bad": set()}
 
 
 def init():
     x("CREATE TABLE IF NOT EXISTS topics(name TEXT PRIMARY KEY, cands TEXT, at REAL)")
+    x("CREATE TABLE IF NOT EXISTS gbasis(keyword_id INTEGER, gprop TEXT, geo TEXT, kind TEXT, mid TEXT, at REAL, PRIMARY KEY(keyword_id,gprop,geo,kind))")
+    x("CREATE TABLE IF NOT EXISTS topic_bad(keyword_id INTEGER, gprop TEXT, geo TEXT, kind TEXT, mid TEXT, why TEXT, at REAL, PRIMARY KEY(keyword_id,gprop,geo,kind,mid))")
+    x("CREATE TABLE IF NOT EXISTS trends_w_term AS SELECT * FROM trends_w WHERE 0")
+    x("CREATE TABLE IF NOT EXISTS trends_term AS SELECT * FROM trends WHERE 0")
+    x("CREATE INDEX IF NOT EXISTS i_trends_w_term ON trends_w_term(keyword_id,gprop,geo)")
+    x("CREATE INDEX IF NOT EXISTS i_trends_term ON trends_term(batch)")
 
 
-def _order():
-    ns = [r["name"] for r in q("SELECT k.name FROM keywords k LEFT JOIN krank r ON r.keyword_id=k.id ORDER BY IFNULL(r.rank,9999), k.id")]
-    grp = [n for r in q("SELECT data FROM joint_req WHERE geo='WW' ORDER BY id") for n in json.loads(r["data"])["series"]]
-    med = [n for r in q("SELECT data FROM joint_req WHERE geo='WW'") for n in [list(json.loads(r["data"])["series"])] if "medicube" in n for n in n]
-    return [n for n in dict.fromkeys(FIRST + med + grp + ns) if n in set(ns)]
+# ── 고르기 ──────────────────────────────────────────────
+def _norm(s):
+    return re.sub(r"[^0-9a-z가-힣ぁ-ヿ一-鿿]", "", s.lower().replace("é", "e").replace("'", ""))
+
+
+def _auto(name, cands):
+    for t in cands if AUTO else []:
+        if _norm(t["title"]) == _norm(name) and OK_TYPE.search(t["type"] or ""):
+            return t["mid"]
+    return None
+
+
+def _load(force=False):
+    if force or time.time() - _C["t"] > 60:
+        try:
+            seed = json.loads(SEED.read_text("utf8"))
+        except (OSError, ValueError):
+            seed = {}
+        mid = {}
+        for r in q("SELECT k.name, t.cands FROM keywords k LEFT JOIN topics t ON t.name=k.name"):
+            n = r["name"]
+            mid[n] = (seed[n] or [None])[0] if n in seed else _auto(n, json.loads(r["cands"] or "[]"))
+        _C.update(t=time.time(), mid=mid, seed=seed, bad={tuple(r) for r in q("SELECT keyword_id,gprop,geo,kind,mid FROM topic_bad")},
+                  name={r["id"]: r["name"] for r in q("SELECT id, name FROM keywords")})
+    return _C
+
+
+def mid(name):
+    return _load()["mid"].get(name)
+
+
+def name(kid):
+    return _load()["name"].get(kid, "")
+
+
+def use(kid, gprop, geo, kind="W"):
+    """이 자료를 주제로 받을 거면 그 주제 번호, 아니면 None(검색어)."""
+    c = _load()
+    m = c["mid"].get(c["name"].get(kid))
+    return m if m and (kid, gprop, geo, kind, m) not in c["bad"] else None
+
+
+def live(kid, gprop, geo, kind="W"):
+    r = q("SELECT mid FROM gbasis WHERE keyword_id=? AND gprop=? AND geo=? AND kind=?", (kid, gprop, geo, kind))
+    return r[0]["mid"] if r else None
+
+
+def set_bad(kid, gprop, geo, kind, m, why):
+    x("INSERT OR REPLACE INTO topic_bad VALUES(?,?,?,?,?,?,?)", (kid, gprop, geo, kind, m, why, time.time()))
+    print("topics bad:", _load()["name"].get(kid), gprop, geo, kind, why, flush=True)
+    _load(True)
+
+
+# ── 검색어 값과 견주기 ─────────────────────────────────────
+def check(new, old):
+    """주제 값(new)이 검색어 값(old)에 견줘 이상하면 까닭, 괜찮으면 ''. 둘 다 {주나 달: 값}."""
+    ks = sorted(k for k in new if not SPIKE[0][:len(k)] <= k <= SPIKE[1][:len(k)])
+    wk = bool(ks) and len(ks[0]) == 10
+    nv = [new[k] for k in ks]
+    tail = nv[-104:] if wk else nv[-24:]
+    zn = sum(1 for v in tail if not v) / len(tail) if tail else 1.0
+    com = [k for k in ks if k in old]
+    if len(com) < (60 if wk else 24) or not any(old[k] for k in com):
+        return "값이 거의 0" if zn > 0.5 else ""
+    zo = [old[k] for k in com][-104 if wk else -24:]
+    if zn > 0.3 and sum(1 for v in zo if not v) / len(zo) < zn / 2:
+        return "값이 거의 0"
+    mo = sum(old[k] for k in com) / len(com)
+    mn = sum(new[k] for k in com) / len(com)
+    if mn <= 0 or mo <= 0:
+        return "값이 거의 0"
+    run, seen = [], False
+    for k in com + [None]:   # 검색어는 계속 있는데 주제만 0으로 끊긴 구간
+        if k and new[k] <= 0.02 * mn and (seen or old[k] >= 0.5 * mo):
+            run.append(k)
+            continue
+        if len(run) >= (5 if wk else 2) and sum(old[r] for r in run) / len(run) >= 0.35 * mo:
+            return f"{run[0][:7]}쯤 0으로 끊김"
+        run, seen = [], seen or bool(k and new[k])
+    n = 8 if wk else 3
+    rs = []
+    for i in range(0, len(com) - n + 1, n):
+        b = com[i:i + n]
+        rs.append((b[0], (sum(new[k] for k in b) / n / mn + 0.15) / (sum(old[k] for k in b) / n / mo + 0.15)))
+    for (_, a), (k, b) in zip(rs, rs[1:]):
+        if b / a > 2.5 or a / b > 2.5:
+            return f"{k[:7]}쯤 갑자기 {'뜀' if b > a else '꺾임'}"
+    if wk and len(spike.lone_spikes(nv)) >= 3 + len(spike.lone_spikes([old[k] for k in com])):
+        return "혼자 튀는 주가 많음"
+    return ""
+
+
+def switch(kid, gprop, geo, kind, m, last=None):
+    """이 자료를 주제로 바꿈: 옛 검색어 값은 따로 남기고(이미 있으면 그대로), 바뀌는 순간의 신고가는 알리지 않게 표시."""
+    if kind == "W":
+        if not q("SELECT 1 FROM trends_w_term WHERE keyword_id=? AND gprop=? AND geo=? LIMIT 1", (kid, gprop, geo)):
+            x("INSERT INTO trends_w_term SELECT * FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=?", (kid, gprop, geo))
+        if last and geo in ("WW", "JP") and gprop in ("web", "youtube"):
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"gquiet:{kid}:{'구글 검색' if gprop == 'web' else '유튜브 검색'}", last, time.time()))
+    else:
+        b = f"{kid}:{gprop}:{geo}"
+        if not q("SELECT 1 FROM trends_term WHERE batch=? LIMIT 1", (b,)):
+            x("INSERT INTO trends_term SELECT * FROM trends WHERE batch=?", (b,))
+    x("INSERT OR REPLACE INTO gbasis VALUES(?,?,?,?,?,?)", (kid, gprop, geo, kind, m, time.time()))
+
+
+def quiet(kid, metric, at):
+    """기준이 막 바뀌어 생긴 신고가인가(텔레그램에 새 소식으로 보내지 않음)."""
+    if metric not in ("구글 검색", "유튜브 검색"):
+        return False
+    r = q("SELECT value FROM meta WHERE key=?", (f"gquiet:{kid}:{metric}",))
+    return bool(r and at <= r[0]["value"])
+
+
+# ── 순서: 메디큐브 차트에 같이 나오는 것 → 뷰티 → 나머지 ─────────────
+def _first():
+    out = ["medicube", "la roche posay", "beauty of joseon"]
+    for r in q("SELECT data FROM joint_req WHERE geo='WW'"):
+        s = list(json.loads(r["data"])["series"])
+        if "medicube" in s:
+            out += s
+    return set(out)
+
+
+def enqueue():
+    """아직 검색어인 자료를 주제로 받을 줄 세우기. 이미 줄에 있으면 순서만 앞당김."""
+    from . import worker
+    c = _load(True)
+    done = {(r["keyword_id"], r["gprop"], r["geo"], r["kind"]): r["mid"] for r in q("SELECT * FROM gbasis")}
+    ja = {int(r["key"][3:]) for r in q("SELECT key FROM meta WHERE key GLOB 'ja:[0-9]*'")}
+    med, n = _first(), 0
+    for k in q("SELECT id, name, category FROM keywords"):
+        m = c["mid"].get(k["name"])
+        if not m:
+            continue
+        jobs = [(g, r, p, "W") for g, r, p in WEEKLY] + [(g, r, p, "M") for g, r, p in MONTHLY]
+        if k["id"] in ja:
+            jobs += [("web", "JP", 1, "W"), ("youtube", "JP", 1, "W")]
+        for g, r, p, kind in jobs:
+            if done.get((k["id"], g, r, kind)) == m or (k["id"], g, r, kind, m) in c["bad"]:
+                continue
+            main = (g, r, kind) == ("web", "WW", "W")   # 화면에서 제일 많이 보는 전세계 구글을 뷰티 전부 먼저, 그다음 뷰티의 나머지 자료
+            if k["name"] in med:
+                p = -18 if main else p - 13
+            elif k["category"] == "뷰티":
+                p = -15 if main else p - 8
+            mo = "W" if kind == "W" else ""
+            j = q("SELECT id, priority FROM jobs WHERE kind='trends' AND keyword_id=? AND gprop=? AND geo=? AND IFNULL(month,'')=? AND status IN ('queued','hold','running')",
+                  (k["id"], g, r, mo))
+            if not j:
+                worker._add(k["id"], "trends", p, gprop=g, geo=r, **({"month": "W"} if mo else {}))
+                n += 1
+            elif j[0]["priority"] > p:
+                x("UPDATE jobs SET priority=? WHERE id=?", (p, j[0]["id"]))
+    if n:
+        print("topics enqueue:", n, flush=True)
+        w = q("SELECT MAX(next_at) t FROM jobs WHERE kind='trends' AND status='queued'")[0]["t"]   # 막혀 쉬는 중이거나 간격 중이면 새 줄도 같이 기다림
+        if w and w > time.time():
+            x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued' AND next_at<?", (min(w, time.time() + 6 * 3600), time.time()))
 
 
 def _loop():
+    last = 0.0
     while True:
         try:
+            if time.time() - last > 900:
+                last = time.time()
+                enqueue()
             have = {r["name"] for r in q("SELECT name FROM topics")}
-            todo = [n for n in _order() if n not in have]
-            for n in todo:
-                t = q("SELECT v.term FROM variants v JOIN keywords k ON k.id=v.keyword_id WHERE k.name=? ORDER BY v.rowid LIMIT 1", (n,))
-                c = trends.suggest(t[0]["term"] if t else n)
-                x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (n, json.dumps(c, ensure_ascii=False), time.time()))
+            med = _first()
+            todo = q("SELECT k.id, k.name FROM keywords k LEFT JOIN krank r ON r.keyword_id=k.id ORDER BY IFNULL(k.category,'')!='뷰티', IFNULL(r.rank,9999), k.id")
+            todo = sorted((k for k in todo if k["name"] not in have), key=lambda k: k["name"] not in med)
+            for k in todo:
+                t = q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid LIMIT 1", (k["id"],))
+                c = trends.suggest(t[0]["term"] if t else k["name"])
+                x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (k["name"], json.dumps(c, ensure_ascii=False), time.time()))
                 time.sleep(GAP)
-            time.sleep(120)
+            time.sleep(60)
         except Exception as e:
             print("topics:", type(e).__name__, e, flush=True)
-            time.sleep(1800)
+            try:
+                x("ROLLBACK")
+            except Exception:
+                pass
+            time.sleep(900)
 
 
 def start():
-    init()
     threading.Thread(target=_loop, daemon=True, name="topics").start()
 
 
-def cands():
-    return {r["name"]: [[t["mid"], t["title"], t["type"]] for t in json.loads(r["cands"])] for r in q("SELECT name, cands FROM topics ORDER BY name")}
+def cands(todo=False):
+    seed = _load(True)["seed"]
+    return {r["name"]: [[t["mid"], t["title"], t["type"]] for t in json.loads(r["cands"])][:3 if todo else 9]
+            for r in q("SELECT name, cands FROM topics ORDER BY name") if not todo or r["name"] not in seed}
+
+
+def state():
+    """점검용: 주제로 바뀐 것·검색어로 남은 것."""
+    c = _load(True)
+    ks = q("SELECT id, name, category FROM keywords ORDER BY name")
+    ser = [(g, r, "W") for g, r, _ in WEEKLY] + [(g, r, "M") for g, r, _ in MONTHLY]
+    done = {(r["keyword_id"], r["gprop"], r["geo"], r["kind"]) for r in q("SELECT * FROM gbasis")}
+    out = {}
+    for name, sel in (("뷰티", [k for k in ks if k["category"] == "뷰티"]), ("나머지", [k for k in ks if k["category"] != "뷰티"])):
+        t = [k for k in sel if c["mid"].get(k["name"])]
+        out[name] = {"키워드": len(sel), "주제 있음": len(t), "검색어로 둠": [k["name"] for k in sel if not c["mid"].get(k["name"])],
+                     "바뀜": {f"{g}:{r}:{kd}": sum((k["id"], g, r, kd) in done for k in t) for g, r, kd in ser},
+                     "아직(전세계 구글)": [k["name"] for k in t if (k["id"], "web", "WW", "W") not in done]}
+    out["이상해서 검색어로"] = [[c["name"].get(r["keyword_id"]), r["gprop"], r["geo"], r["kind"], r["why"]] for r in q("SELECT * FROM topic_bad ORDER BY at")]
+    return out
