@@ -538,14 +538,14 @@ function douyinChart(d){   // 더우인 지수(구 쥐량쏸수) 검색 지수 �
   const weeks=Object.keys(w.points).sort(),cur=weeks.find(k=>w.points[k][1])||null;
   let upto='';if(cur){const n=w.points[cur][1],e=new Date(cur+'T00:00:00Z');if(n>1){e.setUTCDate(e.getUTCDate()+n-1);upto=`${e.getUTCMonth()+1}/${e.getUTCDate()}까지`}}
   return chart('douyin-cn',{daily:true,months:weeks,cur,upto,title:`더우인 · 검색 지수 (중국 · 「${nm}」, 주간)`,desc:'',
-    series:[{name:'더우인 검색 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 더우인 지수(구 쥐량쏸수) 검색 지수, 그 주 하루 평균 · 마지막 주는 받은 날까지'})+tag}
+    series:[{name:'더우인 검색 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 더우인 지수(구 쥐량쏸수) 검색 지수'})+tag}
 function baiduChart(d){   // 바이두 지수(중국 PC+모바일 검색, 그 주 하루 평균) — 중국어 검색어가 있는 키워드만. 화면엔 한글 읽기만
   if(!d.zh)return '<div class="box dim">중국어 검색어가 없는 키워드예요</div>';
   const w=(d.trends_w||[]).find(t=>t.gprop==='baidu'&&t.geo==='CN'),nm=esc(d.zh.ko||'');
   if(!w||!Object.keys(w.points).length){const st=d.baidu_state;return `<div class="box dim">중국 검색 「${nm}」 · ${st&&!st.ok?esc(st.msg):'수집 중'}</div>`}
   let weeks=Object.keys(w.points).sort();const n=S.range==='1y'?53:S.range==='3y'?157:weeks.length;weeks=weeks.slice(-n);
   return chart('baidu-cn',{daily:true,months:weeks,cur:null,title:`바이두 · 검색 지수 (중국 · 「${nm}」, 주간)`,desc:'',
-    series:[{name:'바이두 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 바이두 지수(PC+모바일, 그 주 하루 평균)'})}
+    series:[{name:'바이두 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 바이두 지수'})}
 function trendSeries(d,gprop,geo){
   const l=d.trends.filter(s=>s.gprop===gprop&&s.geo===geo).map((s,i)=>({name:s.term,color:PAL[i%PAL.length],pts:Object.fromEntries(Object.entries(s.points).map(([m,v])=>[m,v[0]]))}));
   if(l.length>1){const t=sumSeries('합계',l,d.months);t.isSum=true;return[t,...l]}
@@ -931,10 +931,10 @@ function viewCompare(){
     return pinSel()+(ser.length?chart('cmp-pin',{daily:true,months:weeks,cur:null,title:`핀터레스트 · 검색 관심도 (${pinName()}, 주간)`,desc:'',source:'',foot:'',series:ser}):'<div class="box dim">핀터레스트 자료 없음</div>');}
   if(S.tab==='douyin'){const ser=ds.filter(d=>dyW(d)).map(d=>({name:`${d.keyword}${d.zh?' · '+d.zh.ko:''}`,color:kcol(d.id),pts:Object.fromEntries(Object.entries(dyW(d).points).map(([k,v])=>[k,v[0]]))}));
     const weeks=[...new Set(ser.flatMap(x=>Object.keys(x.pts)))].sort();
-    return ser.length?chart('cmp-douyin',{daily:true,months:weeks,cur:null,title:'더우인 · 검색 지수 (중국, 주간)',desc:'',source:'',foot:'자료: 더우인 지수(구 쥐량쏸수), 그 주 하루 평균',series:ser}):'<div class="box dim">더우인 자료 없음</div>';}
+    return ser.length?chart('cmp-douyin',{daily:true,months:weeks,cur:null,title:'더우인 · 검색 지수 (중국, 주간)',desc:'',source:'',foot:'자료: 더우인 지수(구 쥐량쏸수)',series:ser}):'<div class="box dim">더우인 자료 없음</div>';}
   if(S.tab==='baidu'){const ser=ds.filter(d=>d.zh&&baiduW(d)).map(d=>({name:`${d.keyword} · ${d.zh.ko}`,color:kcol(d.id),pts:Object.fromEntries(Object.entries(baiduW(d).points).map(([k,v])=>[k,v[0]]))}));
     const weeks=rngWeeks([...new Set(ser.flatMap(x=>Object.keys(x.pts)))].sort());
-    return ser.length?chart('cmp-baidu',{daily:true,months:weeks,cur:null,title:'바이두 · 검색 지수 (중국, 주간)',desc:'',source:'',foot:'자료: 바이두 지수(PC+모바일, 그 주 하루 평균)',series:ser}):'<div class="box dim">바이두 자료 없음</div>';}
+    return ser.length?chart('cmp-baidu',{daily:true,months:weeks,cur:null,title:'바이두 · 검색 지수 (중국, 주간)',desc:'',source:'',foot:'자료: 바이두 지수',series:ser}):'<div class="box dim">바이두 자료 없음</div>';}
   if(S.tab==='amz'){const ser=ds.map(d=>({name:d.keyword,color:kcol(d.id),pts:amzPts(d)})).filter(x=>Object.keys(x.pts).length);
     return ser.length?chart('cmp-amz',{...o,cur:null,title:'아마존 · 검색량 (미국, 월별 추정)',desc:'회/월',source:'Momentum Commerce',series:ser}):'<div class="box dim">아마존 자료 없음</div>';}
   return '<div class="box dim">요약표는 키워드 하나씩</div>';
@@ -1058,21 +1058,21 @@ function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별,
 }
 
 /* ───── 사이트 접속 순위 (시스코 엄브렐라) — 위(폰은 오른쪽)로 갈수록 순위가 높음(로그 눈금) ───── */
-const WREF='미국 쇼핑 사이트 중간',qLab=m=>`${(+m.slice(5,7)+2)/3}Q${m.slice(2,4)}`;
+const WREF='미국 쇼핑 사이트 30곳',qLab=m=>`${(+m.slice(5,7)+2)/3}Q${m.slice(2,4)}`;
 const fRank=v=>Math.round(v).toLocaleString()+'위';   // 45604 → '45,604위'
 function webRankBody(id,d){
   const g='wr_'+id,L=d.lines,fail=d.error&&d.error.split('|')[1]?' · <span class="warn">최근 갱신 실패</span>':'';
-  const src=`<a href="${d.source}" target="_blank" style="color:#9ecbff">시스코 엄브렐라</a> · 방문자 수가 아니라 접속한 곳의 수로 매긴 순위`;
+  const src=`<a href="${d.source}" target="_blank" style="color:#9ecbff">시스코 엄브렐라</a>`;
   const names=L.map(z=>z.n).concat(d.ai?[]:[WREF]),Z=L.concat(d.ai?[]:[{n:WREF,...d.us}]);
   const steps=(a,b,add)=>{const r=[],t=new Date(a+'T00:00:00Z');for(;;){const k=t.toISOString().slice(0,10);if(k>b)return r;r.push(k);add(t)}};
   const days=steps(d.d0,d.last,t=>t.setUTCDate(t.getUTCDate()+1)),lw=Math.max(...Z.flatMap(z=>Object.keys(z.w)).map(w=>Date.parse(w))),mon=new Date(d.d0+'T00:00:00Z');mon.setUTCDate(mon.getUTCDate()+(8-mon.getUTCDay())%7);   // 첫 월요일
   const wks=steps(mon.toISOString().slice(0,10),new Date(lw).toISOString().slice(0,10),t=>t.setUTCDate(t.getUTCDate()+7)),qs=steps(d.d0.slice(0,8)+'01',d.last,t=>t.setUTCMonth(t.getUTCMonth()+3)).map(x=>x.slice(0,7));
   const ser=k=>Z.map(z=>({n:z.n,c:wcol(z.n),v:k==='d'?Object.fromEntries(days.map((x,i)=>[x,z.d[i]])):z[k]}));
   const P=(k,t,u,xs,o)=>oPanel((k==='q'?ICO.other:'')+esc(d.title)+' 접속 순위 — '+t,u,wlegend(names)+rlines(g+k,xs,()=>ser(k),{...o,ver:d.last}),src);
-  return P('q','분기별',`(화~목 중간값) · ${oMobile()?'오른쪽으':'위'}로 갈수록 순위 높음${fail}`,qs,{lab:qLab})
-   +P('w','주별','(화~목 중간값)',wks,{long:7,tip:x=>x.slice(0,4)+'년 '+wkRng(x)})
+  return P('q','분기별',fail.replace(' · ',''),qs,{lab:qLab})
+   +P('w','주별','',wks,{long:7,tip:x=>x.slice(0,4)+'년 '+wkRng(x)})
    +P('d','일별',`${wkLab(d.last)}까지`,days,{long:1,tip:x=>`${x.slice(0,4)}년 ${wkLab(x)}(${'일월화수목금토'[new Date(x+'T00:00:00Z').getUTCDay()]})`})
-   +(d.ai?'':`<p class="desc">회색 선과 같이 움직이면 그 브랜드만의 변화가 아니라 목록 전체가 움직인 거예요(월마트·타겟 등 30곳의 중간 순위).</p>`);
+   +(d.ai?'':`<p class="desc">회색 선은 월마트·타겟 등 미국 쇼핑 사이트 30곳의 흐름이에요. 같이 움직이면 그 브랜드만의 변화가 아니에요.</p>`);
 }
 const RKT=[1e6,5e5,2e5,1e5,5e4,2e4,1e4,5e3,2e3,1e3,500,200,100];
 // 숫자 자리 잡기: 점마다 위·아래·옆 자리를 견줘 다른 숫자·점·선과 가장 덜 부딪히는 곳. L=[{x,y,w,h,z}] D=점 [x,y,선] G=선 [x1,y1,x2,y2] b=[왼,위,오,아래]
@@ -1082,9 +1082,9 @@ function placeLabels(L,D,G,b){
   const D0=D,G0=G;L.forEach(l=>{l.c=[];const rx=l.w*1.1+16,ry=l.h+64;   // 가까운 점·선만 견줌
     const D=D0.filter(d=>Math.abs(d[0]-l.x)<rx&&Math.abs(d[1]-l.y)<ry),G=G0.filter(g=>Math.min(g[0],g[2])<l.x+rx&&Math.max(g[0],g[2])>l.x-rx&&Math.min(g[1],g[3])<l.y+ry&&Math.max(g[1],g[3])>l.y-ry);const add=(dx,dy)=>{const x=l.x+dx,y=l.y+dy,r=[x-l.w/2-1.5,y-l.h/2,x+l.w/2+1.5,y+l.h/2];if(r[0]<b[0]||r[2]>b[2]||r[1]<b[1]||r[3]>b[3])return;
       let k=Math.abs(dy)+Math.abs(dx)*(b[4]?.25:.7);   // b[4]: 세로 배치(폰)는 옆자리가 읽기 좋음
-      k+=Math.max(0,k-22)*1.6;if(l.e)k*=2.5;D.forEach(d=>{const own=d[0]===l.x&&d[1]===l.y;if(d[0]>r[0]-4&&d[0]<r[2]+4&&d[1]>r[1]-3&&d[1]<r[3]+3)k+=own?200:90;else if(!own&&Math.hypot(d[0]-x,d[1]-y)<Math.hypot(dx,dy)-2)k+=d[2]===l.z?12:70});
-      G.forEach(g=>{k+=cut(r,g)*.8});l.c.push({x,y,r,k})};
-    const v=l.h/2+7;for(let e=0;e<=54;e+=6)for(const f of [0,-.22,.22,-.45,.45])for(const z of [-1,1])add(f*l.w,z*(v+e));
+      k+=Math.max(0,k-(b[4]?22:34))*1.6;if(l.e)k*=2.5;D.forEach(d=>{const own=d[0]===l.x&&d[1]===l.y;if(d[0]>r[0]-4&&d[0]<r[2]+4&&d[1]>r[1]-3&&d[1]<r[3]+3)k+=own?200:90;else if(!own&&Math.hypot(d[0]-x,d[1]-y)<Math.hypot(dx,dy)-2)k+=d[2]===l.z?12:70});
+      G.forEach(g=>{k+=cut(r,g)*(b[4]?.8:2.6)});l.c.push({x,y,r,k})};
+    const v=l.h/2+7;for(let e=0;e<=54;e+=6)for(const f of [0,-.22,.22,-.45,.45,-.7,.7])for(const z of [-1,1])add(f*l.w,z*(v+e));
     for(const z of [-1,1])for(const e of [0,-7,7,-14,14])add(z*(l.w/2+9),e);
     l.c.sort((p,q)=>p.k-q.k);l.p=l.c[0]||{x:l.x,y:l.y-v,r:[l.x-l.w/2,l.y-v-l.h/2,l.x+l.w/2,l.y-v+l.h/2],k:0}});
   for(const pass of [L.filter(l=>l.e),L.filter(l=>!l.e)])for(let n=0,ch=1;ch&&n<12;n++){ch=0;pass.forEach(l=>{const N=(l.e?pass:L).filter(m=>m!==l&&Math.abs(m.x-l.x)<l.w*2+m.w*2&&Math.abs(m.y-l.y)<170),f=c=>c.k+N.reduce((a,m)=>{const h=hit(c.r,m.p.r);return a+(h?400+h*4:0)},0);
@@ -1100,11 +1100,11 @@ function rlines(g,xs,mk,o){   // 순위 여러 선: 로그 눈금, 숫자가 작
   const a=ser.flatMap(z=>xs.map(x=>z.v[x])).filter(v=>v!=null).map(v=>-Math.log10(v));if(!a.length)return fin('<div class="box dim">이 기간에는 순위가 없어요</div>');
   let l=a[0],u=a[0];a.forEach(v=>{if(v<l)l=v;if(v>u)u=v});const pd=Math.max((u-l)*.07,.03),lo=l-pd,hi=u+pd,pos=v=>(-Math.log10(v)-lo)/(hi-lo);
   // 선 끝 이름
-  const nf=mob?14:21,nm=z=>z.n===WREF?['미국 쇼핑','사이트 중간']:[mob?z.n.replace('.com',''):z.n],nw=q=>nf*[...q].reduce((p,c)=>p+(c>'가'?.95:c===' '?.3:c==='.'||c==='i'||c==='j'||c==='r'?.38:.65),0),NW=Math.max(...ser.map(z=>Math.max(...nm(z).map(nw))));
-  const W=mob?360:1100,rh=ver?(k>4?60:k>2?38:30):0,Lm=ver?46:mob?64:92,Rm=ver?10:NW+(mob?10:20),T=ver?30:mob?34:46,pw=W-Lm-Rm,sl=pw/n;
+  const nf=mob?14:21,lv=z=>{for(let i=n-1;i>=0;i--)if(z.v[xs[i]]!=null)return fRank(z.v[xs[i]]);return ''},nm=z=>[...(z.n===WREF?['미국 쇼핑','사이트 30곳']:[mob?z.n.replace('.com',''):z.n]),...(ver||!lv(z)?[]:[lv(z)])],nw=q=>nf*[...q].reduce((p,c)=>p+(c>='가'?.95:c===' '?.3:/[0-9]/.test(c)?.63:c===','?.32:c==='.'||c==='i'||c==='j'||c==='r'?.38:.65),0),NW=Math.max(...ser.map(z=>Math.max(...nm(z).map(nw))));
+  const W=mob?360:1100,rh=ver?(k>4?60:k>2?38:30):0,Lm=ver?46:mob?73:92,Rm=ver?10:NW+(mob?10:20),T=ver?30:mob?34:46,pw=W-Lm-Rm,sl=pw/n;
   const PXv=v=>Lm+8+(pw-34)*pos(v),E=ser.map(z=>{let i=n-1;while(i>=0&&z.v[xs[i]]==null)i--;return i<0?null:{z,i,v:z.v[xs[i]],t:nm(z),w:Math.max(...nm(z).map(nw))}}).filter(Boolean),tier=[];
   if(ver)E.sort((p,q)=>PXv(p.v)-PXv(q.v)).forEach(e=>{const x0=Math.max(2,Math.min(W-2-e.w,PXv(e.v)-e.w/2));let r=tier.findIndex(q=>q+6<=x0);if(r<0){r=tier.length;tier.push(0)}tier[r]=x0+e.w;e.x=x0;e.r=r});
-  const NH=nf+3,B=ver?14+tier.length*NH*(k<5?2:1):mob?44:84,H=ver?T+n*rh+B:mob?(k>4?620:460):k>4?860:k>2?700:k>1?600:460,ph=H-T-B;
+  const NH=nf+3,B=ver?14+tier.length*NH*(k<5?2:1):mob?44:84,H=ver?T+n*rh+B:mob?(k>4?700:480):k>4?1000:k>2?760:k>1?640:500,ph=H-T-B;
   const PX=(v,i)=>ver?PXv(v):Lm+sl*(i+.5),PY=(v,i)=>ver?T+(i+.5)*rh:T+ph-ph*pos(v);
   const ok=l=>l.filter(v=>pos(v)>=0&&pos(v)<=1);let tk=ok(RKT);if(tk.length<4)tk=ok([1.5,2,3,4,6,8,10].flatMap(m=>[1e2,1e3,1e4,1e5].map(q=>m*q))).sort((p,q)=>q-p);
   let px=-99;tk.forEach(v=>{if(ver){const x=PX(v,0),q=fRank(v).length*3+8;if(x-q<px)return;px=x+q-8;s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${H-B}" stroke="#fff" stroke-opacity=".07"/><text x="${x}" y="${T-13}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${fRank(v)}</text>`}
@@ -1121,12 +1121,12 @@ function rlines(g,xs,mk,o){   // 순위 여러 선: 로그 눈금, 숫자가 작
   ser.forEach(z=>{let q=null,qi=-9,d='',gq=null;xs.forEach((x,i)=>{const v=z.v[x];if(v==null)return;const X=PX(v,i),Y=PY(v,i),f=X.toFixed(1)+','+Y.toFixed(1),br=!q||(long&&i-qi>(long===7?2:7));
       d+=(br?'M'+f:'')+'L'+f;if(i%gs===0||i===n-1){if(gq&&!br)G.push([gq[0],gq[1],X,Y]);gq=[X,Y]}q=[X,Y];qi=i;
       if(!pk(i)){if(!dense)s+=`<circle cx="${f.split(',')[0]}" cy="${f.split(',')[1]}" r="2.5" fill="${z.c}"/>`;return}
-      const e=i===n-1,fs=mob?(e?14:ver?13:12):e?19:n>22&&all?14:15.5,tx=fRank(v);D.push([X,Y,z]);
+      const e=i===n-1,fs=mob?(e?14:ver?13:12):e?19:n>22&&all?14:16,tx=fRank(v);D.push([X,Y,z]);if(!ver&&!xs.slice(i+1).some(q=>z.v[q]!=null)){s+=`<circle cx="${X}" cy="${Y}" r="${mob?5:8}" fill="${z.c}" class="wpt" data-og="${g}" data-om="${x}"/>`;return}
       P.push({x:X,y:Y,z,m:x,e,fs,tx,h:fs*.95,w:fs*(tx.replace(/[^0-9]/g,'').length*.62+(tx.split(',').length-1)*.28+.92)})});
     s+=`<path d="${d}" fill="none" stroke="${z.c}" stroke-width="${dense?(long===1?(mob?1:1.5):mob?1.6:2.2):mob?2.6:3.6}" stroke-linejoin="round" stroke-linecap="round"/>`});
-  placeLabels(P,D,G,ver?[Lm-6,T-8,W-1,H-B+4,1]:[Lm-(mob?14:30),T-(mob?14:18),W-Rm+4,H-B+2]).forEach(p=>{
+  placeLabels(P,D,G,ver?[Lm-6,T-8,W-1,H-B+4,1]:[Lm-3,T-(mob?14:18),W-Rm+4,H-B+2]).forEach(p=>{
     s+=`<circle cx="${p.x}" cy="${p.y}" r="${mob?(p.e?4.5:3.4):p.e?7:5}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${p.m}"/>`;
-    t+=`<text x="${p.p.x.toFixed(1)}" y="${(p.p.y+p.fs*.36).toFixed(1)}" text-anchor="middle" fill="${p.z.c}" font-size="${p.fs}" font-weight="800" stroke="#161d25" stroke-width="3" paint-order="stroke">${p.tx}</text>`});
+    t+=`<text x="${p.p.x.toFixed(1)}" y="${(p.p.y+p.fs*.36).toFixed(1)}" text-anchor="middle" fill="${p.z.c}" font-size="${p.fs}" font-weight="800" stroke="#161d25" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${p.tx}</text>`});
   // 이름: 끝점 높이에 두고, 붙으면 위아래로 벌림
   const nt=(e,x,y)=>e.t.forEach((q,j)=>t+=`<text x="${x.toFixed(1)}" y="${(y+j*NH).toFixed(1)}" fill="${e.z.c}" font-size="${nf}" font-weight="800" class="rnm enm" data-k="${esc(e.z.n)}">${esc(q)}</text>`);
   if(ver)E.forEach(e=>nt(e,e.x,H-B+8+NH*(k<5?2:1)*e.r+nf));
