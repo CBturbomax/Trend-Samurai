@@ -1097,7 +1097,7 @@ function rlines(g,xs,mk,o){   // 순위 여러 선: 로그 눈금, 숫자가 작
   const NH=nf+3,B=ver?14+tier.length*NH*(k<5?2:1):mob?44:84,H=ver?T+n*rh+B:mob?(k>4?620:460):k>4?860:k>2?700:k>1?600:460,ph=H-T-B;
   const PX=(v,i)=>ver?PXv(v):Lm+sl*(i+.5),PY=(v,i)=>ver?T+(i+.5)*rh:T+ph-ph*pos(v);
   const ok=l=>l.filter(v=>pos(v)>=0&&pos(v)<=1);let tk=ok(RKT);if(tk.length<4)tk=ok([1.5,2,3,4,6,8,10].flatMap(m=>[1e2,1e3,1e4,1e5].map(q=>m*q))).sort((p,q)=>q-p);
-  let px=-99;tk.forEach(v=>{if(ver){const x=PX(v,0);if(x-px<52)return;px=x;s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${H-B}" stroke="#fff" stroke-opacity=".07"/><text x="${x}" y="${T-13}" text-anchor="middle" fill="#7d8996" font-size="10.5">${fRank(v)}</text>`}
+  let px=-99;tk.forEach(v=>{if(ver){const x=PX(v,0),q=fRank(v).length*3+8;if(x-q<px)return;px=x+q-8;s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${H-B}" stroke="#fff" stroke-opacity=".07"/><text x="${x}" y="${T-13}" text-anchor="middle" fill="#7d8996" font-size="10.5">${fRank(v)}</text>`}
     else{const y=PY(v,0);s+=`<line x1="${Lm}" x2="${W-Rm}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".06"/><text x="${Lm-6}" y="${y+4}" text-anchor="end" fill="#7d8996" font-size="${mob?10:14}">${fRank(v)}</text>`}});
   // 숫자를 다는 칸
   const all=!long||n<=(mob?(k>4?4:6):k>4?16:32),cols=mob?(k>4?4:5):k>4?14:k>2?17:22,st=all?1:Math.ceil((n-1)/(cols-1)),pk=i=>(n-1-i)%st===0;let yx=-99;
