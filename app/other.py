@@ -718,18 +718,18 @@ DATA.update({"steam": steam_data, "roblox": roblox_data, "walmart_blokees": walm
 
 # ───────────── 미국 해상 수입(임포트예티, 사람이 조회한 값) ─────────────
 SHIP_DIR = C.ROOT / "seed" / "other" / "importyeti"
-SHIP = {
-    "ship_samyang": ("samyang", "삼양식품 미국 해상 수입", "삼양 아메리카(캘리포니아 브레아) 수입 — 최근 12개월 삼양식품 미국 선적의 약 95%",
+SHIP = {   # 파일, 제목 앞머리(누가 보낸/받은 — 받은 회사 기준과 보낸 회사 기준을 가려 씀), 설명, 출처
+    "ship_samyang": ("samyang", "삼양식품 미국 법인이 받은", "삼양식품 미국 법인(삼양 아메리카)이 받은 화물이에요. 최근 12개월 삼양식품이 미국으로 보낸 것의 약 95%예요.",
                      "https://www.importyeti.com/company/samyang-america"),
-    "ship_apr": ("apr", "에이피알 미국 해상 수입", "APR US(캘리포니아 어바인) 수입 — 2026년은 거의 전부 메디큐브·에이프릴스킨. 월마트·코스트코 직수입·항공 화물은 빠져 최소치",
+    "ship_apr": ("apr", "에이피알 미국 법인이 받은", "에이피알 미국 법인(APR US)이 받은 화물이에요. 2026년은 거의 전부 메디큐브와 에이프릴스킨이에요. 월마트·코스트코가 직접 들여온 건 빠져 있어서 실제보다 적어요.",
                  "https://www.importyeti.com/company/apr-us"),
-    "ship_silicon2": ("silicon2", "실리콘투 미국 해상 선적", "실리콘투가 보낸 미국 선적 전체 — 최근 12개월 약 96%가 자회사 스타일코리안",
+    "ship_silicon2": ("silicon2", "실리콘투가 미국으로 보낸", "실리콘투가 미국으로 보낸 화물 전체예요. 최근 12개월은 약 96%가 자회사 스타일코리안으로 갔어요.",
                       "https://www.importyeti.com/supplier/silicon2"),
-    "ship_bandai": ("bandai", "반다이 미국 해상 수입", "반다이 로지팔 아메리카(일리노이 이타스카, 반다이남코 미국 물류 법인) 수입 — 건담 프라모델·피규어 등 장난감",
+    "ship_bandai": ("bandai", "반다이 미국 물류 법인이 받은", "반다이남코의 미국 물류 법인(반다이 로지팔 아메리카)이 받은 화물이에요. 건담 프라모델·피규어 같은 장난감이에요.",
                     "https://www.importyeti.com/company/bandai-logipal-america"),
-    "ship_blokees": ("blokees", "블로키 미국 해상 수입", "블로키 테크놀로지(캘리포니아 패서디나) 수입 — 미국 법인 첫 수입이 2026년 2월이라 그 전 기록 없음. 유통사 경유분은 빠짐",
+    "ship_blokees": ("blokees", "블로키 미국 법인이 받은", "블로키 미국 법인(블로키 테크놀로지)이 받은 화물이에요. 26년 2월에 처음 들어와서 그 전 기록은 없어요. 유통사가 들여온 건 빠져 있어요.",
                      "https://www.importyeti.com/company/blokees-technology"),
-    "ship_binggrae": ("binggrae", "빙그레 미국 해상 선적", "빙그레가 미국으로 보낸 선적 전체 — 누적 기준 아이스크림(메로나 등)이 약 2/3, 바나나맛우유 등 가공우유가 약 1/4. 아이스크림은 3~5월에 몰아 보내 겨울(12~2월) 선적은 우유 비중이 높음",
+    "ship_binggrae": ("binggrae", "빙그레가 미국으로 보낸", "빙그레가 미국으로 보낸 화물 전체예요. 지금까지 약 2/3가 메로나 같은 아이스크림, 약 1/4이 바나나맛우유 같은 가공우유예요. 아이스크림은 3~5월에 몰아 보내고, 겨울에는 우유 비중이 높아요.",
                       "https://www.importyeti.com/supplier/binggrae"),
 }
 def _ship_checked():
@@ -751,10 +751,10 @@ def ship_init():
 
 
 def _ship_data(oid):
-    key, title, who, src = SHIP[oid]
+    key, flow, who, src = SHIP[oid]
     m = {r["month"]: [r["shipments"], r["teu"], r["tons"]]
          for r in q("SELECT month, shipments, teu, tons FROM ship_m WHERE key=? ORDER BY month", (key,))}
-    return {"title": title, "who": who, "source": src, "m": m, "checked": _ship_checked()}
+    return {"title": flow + " 해상 화물", "flow": flow, "who": who, "source": src, "m": m, "checked": _ship_checked()}
 
 
 for _oid in SHIP:
@@ -780,7 +780,7 @@ def high_series(oid):
         tbl, st = WM_BRANDS[oid]["tbl"], WM_START.get(oid, "")
         pts = {r["m"]: r["n"] for r in q(f"SELECT substr(day,1,7) AS m, SUM(n) AS n FROM {tbl}_rev GROUP BY m") if r["m"] >= st}
         return [("월마트 글 리뷰", pts, 12, 10)]
-    if oid in SHIP:        # 월별 해상 수입 중량(톤) — 화면 '월별 해상 수입 중량'과 같음
+    if oid in SHIP:        # 월별 해상 수입 중량(톤) — 화면 '월별 해상 화물 무게'와 같음
         key = SHIP[oid][0]
         return [("미국 해상 수입", {r["month"]: r["tons"] for r in q("SELECT month, tons FROM ship_m WHERE key=?", (key,))}, 12, 20)]
     if oid == "steam":
