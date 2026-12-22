@@ -220,8 +220,10 @@ def _boot_run(box):
         x("UPDATE jobs SET priority=? WHERE kind='trends' AND gprop='web' AND geo='WW' AND month='W' AND status='queued' "
           "AND keyword_id=(SELECT id FROM keywords WHERE name=?)", (-19 + i, n))
     joint.fill_all()   # 줄을 기다리는 키워드는 크기 비교로 받아 둔 같은 구글 값으로 먼저 채움
+    from . import topics
+    topics.enqueue()   # 검색어 자료를 주제로 바꿀 줄을 먼저 세운 뒤 수집 시작(순서대로 나가게)
     worker.start()
-    from . import topics; topics.start()   # 구글 '주제' 찾기 + 검색어 자료를 주제로 차례차례 바꾸기
+    topics.start()   # 새 키워드의 구글 '주제' 찾기
     sched = BackgroundScheduler()
     sched.add_job(worker.daily_refresh, "cron", hour=C.DAILY_HOUR, minute=10)
     sched.add_job(refresh_rank, "interval", hours=1)
