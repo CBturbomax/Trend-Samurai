@@ -927,6 +927,13 @@ def _trends_batch(job, qy):
         return names[kid] + (joint.T if t.startswith("/") else "")
     if job["keyword_id"] not in names:
         return _set(job, "done", "키워드 없음")
+    if qy.startswith("/") and kind == "W" and topics.live(job["keyword_id"], gp, geo, kind) != qy:   # 묶음에서 이미 너무 좁다고 나온 주제는 다시 묻지 않음
+        z = joint.ratio(gkey, names[job["keyword_id"]])
+        if z and z < 0.6:
+            topics.set_bad(job["keyword_id"], gp, geo, kind, qy, f"검색어의 {z:.0%}뿐인 좁은 주제")
+            qy = (_trend_terms(job["keyword_id"], gp, geo, kind) + [""])[0]
+            if not qy.startswith("/"):
+                return _set(job, "done", "주제가 너무 좁아 검색어를 씀")
     me, pool = node(job["keyword_id"], qy), {}
     for r in q("SELECT j.* FROM jobs j LEFT JOIN krank k ON k.keyword_id=j.keyword_id WHERE j.kind='trends' AND j.status='queued' AND j.gprop=? AND j.geo=? "
                "AND IFNULL(j.month,'')=? AND j.id!=? ORDER BY j.priority, IFNULL(k.rank,9999), j.id", (gp, geo, mo, job["id"])):

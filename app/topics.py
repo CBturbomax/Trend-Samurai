@@ -232,7 +232,11 @@ def _loop():
             for n, ts in alt.items():
                 for t in ts:
                     if f"{n} ← {t}" not in have:
-                        x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (f"{n} ← {t}", json.dumps(trends.suggest(t), ensure_ascii=False), time.time()))
+                        try:
+                            c = trends.suggest(t)
+                        except trends.TrendsBlocked:   # 어떤 단어(ebay 등)는 구글이 늘 오류를 줌 → 빈 것으로 두고 넘어감
+                            c = []
+                        x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (f"{n} ← {t}", json.dumps(c, ensure_ascii=False), time.time()))
                         time.sleep(GAP)
             fail = skip = 0
             for k in todo:
