@@ -120,7 +120,9 @@ def _step(v, r, ks, wk):
     n, gap, lim = (8, 2, 2.0) if wk else (3, 1, 2.0)
     if not r:
         lim = 3.0
-    d = lambda s: (lambda m: [x_ / m + 0.15 for x_ in s])(sum(s) / len(s) or 1)
+    m = sum(v) / len(v) or 1
+    e = max(0.15, 1.5 * min((y for y in v if y > 0), default=0) / m)   # 작은 값은 반올림돼 계단처럼 보임 → 눈금이 거칠면 둔하게
+    d = lambda s: (lambda t: [y / t + e for y in s])(sum(s) / len(s) or 1)
     a, b = d(v), d(r) if r else None
     avg = lambda s, i: sum(s[i:i + n]) / n
     for i in range(0, len(a) - 2 * n - gap + 1):
@@ -150,19 +152,21 @@ def check(new, old):
         if lead >= (26 if wk else 6) and aft and sum(aft) / len(aft) > 0.3 * sum(nv[lead:]) / len(nv[lead:]):
             return f"{ks[lead][:7]}쯤 0에서 갑자기 생김"
         return _step(nv, None, ks, wk)
-    zo = [old[k] for k in com][-104 if wk else -24:]
-    if zn > 0.3 and sum(1 for v in zo if not v) / len(zo) < zn / 2:
-        return "값이 거의 0"
     mo = sum(old[k] for k in com) / len(com)
     mn = sum(new[k] for k in com) / len(com)
     if mn <= 0 or mo <= 0:
         return "값이 거의 0"
+    unit = min(v for v in new.values() if v > 0)   # 구글이 매긴 가장 작은 눈금. 여럿을 같이 물으면 작은 값은 반올림돼 0이 됨 → 검색어로 봐서 눈금보다 커야 할 때만 '빔'
+    gone = lambda k: new[k] <= 0.02 * mn and old[k] / mo * mn > 1.5 * unit
+    last = com[-104 if wk else -24:]
+    if sum(1 for k in last if gone(k)) / len(last) > 0.3:
+        return "값이 거의 0"
     run = []
     for k in com + [None]:   # 검색어는 계속 있는데 주제만 0인 구간(중간에 끊김 · 앞이 통째로 빔)
-        if k and new[k] <= 0.02 * mn:
+        if k and gone(k):
             run.append(k)
             continue
-        if len(run) >= (5 if wk else 2) and sum(old[r] for r in run) / len(run) >= 0.35 * mo:
+        if len(run) >= (5 if wk else 2):
             return f"{run[0][:7]}쯤부터 0"
         run = []
     why = _step([new[k] for k in com], [old[k] for k in com], com, wk)
