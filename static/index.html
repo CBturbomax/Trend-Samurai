@@ -1434,7 +1434,7 @@ function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)
   if(!on){tip.style.display='none';return}
   document.querySelectorAll(`[data-og="${g}"][data-om="${m}"]`).forEach(n=>n.classList.add('ohl'));
   const p=e.touches?e.touches[0]:e;tip.innerHTML=OT[g]?OT[g](m):m;tip.style.display='block';
-  tip.style.left=Math.max(4,Math.min(p.clientX+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(4,p.clientY-tip.offsetHeight-12)+'px'}
+  tip.style.left=Math.max(4,Math.min(p.clientX+14,document.documentElement.clientWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(4,p.clientY-tip.offsetHeight-12)+'px'}
 document.addEventListener('mouseover',e=>ohover(e,true));document.addEventListener('mouseout',e=>ohover(e,false));
 document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.ohit'))ohover(e,true);else if(!(e.target.closest&&e.target.closest('.rhit'))){const t=$('#otip');if(t)t.style.display='none'}},{passive:true});
 
