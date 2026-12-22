@@ -57,6 +57,7 @@ def _boot(box):
 
 def _boot_run(box):
     other.start()
+    from . import topics; topics.start()   # 구글 '주제' 후보 찾기
     try:   # 더우인 지수: DataXAPI로 받아 둔 응답을 주간 값으로(추가 호출 없음)
         from . import dataxapi
         print("douyin import", dataxapi.import_saved(), flush=True)
@@ -1768,6 +1769,13 @@ def joint_get(names: str, g: str = "web", geo: str = "WW"):
     if geo not in ("WW", "US"):
         raise HTTPException(400, "전세계·미국만")
     return joint.get([n for n in names.split("|") if n][:40], geo)
+
+
+@app.get("/api/topics")
+def topics_list():
+    """점검용: 키워드별 구글 주제 후보."""
+    from . import topics
+    return topics.cands()
 
 
 @app.get("/api/joint/state")

@@ -77,3 +77,16 @@ def fetch(terms, gprop, geo, start, end):
 def fetch_weekly(terms, gprop, geo):
     """최근 5년 주간 값(구글이 5년 범위면 주 단위로 줌). → {term: [('YYYY-MM-DD', 값, 진행중)]}"""
     return _pytrends(terms[:5], gprop, geo, None, None, timeframe="today 5-y", fmt="%Y-%m-%d")
+
+
+def suggest(term):
+    """구글 트렌드 검색창의 '주제' 후보: [{mid, title, type}]. 값을 받는 요청과 다른 가벼운 자동완성 주소."""
+    import json
+    from urllib.parse import quote
+    try:
+        r = requests.get("https://trends.google.com/trends/api/autocomplete/" + quote(term, safe=""), params={"hl": "en-US", "tz": "0"},
+                         headers={"accept-language": "en-US"}, timeout=20)
+        r.raise_for_status()
+        return [{k: t.get(k, "") for k in ("mid", "title", "type")} for t in json.loads(r.text[5:])["default"]["topics"]]
+    except Exception as e:
+        raise TrendsBlocked(f"{type(e).__name__}: {str(e)[:120]}")

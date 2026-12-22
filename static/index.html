@@ -417,6 +417,8 @@ function chart(id,o){
 }
 function maxOf(series,months,o){let mx=0;const F=o&&o.cur&&!o.index&&!o.daily?curF():null;series.forEach(s=>months.forEach(m=>{let v=s.pts[m];if(v!=null&&F&&m===o.cur)v*=F;if(v!=null&&v>mx)mx=v}));return mx}
 const SZ=()=>oMobile()?{W:420,H:360,L:44,R:22,T:30,B:36,f:13}:{W:1100,H:500,L:64,R:30,T:40,B:46,f:16};
+// 첫 해가 며칠·몇 달뿐이라 다음 해 이름표와 겹칠 때 숨길 칸: 새해 쪽을 보여 줌(23년·25년처럼 한 해가 빠져 보이던 것)
+const yrHide=(xs,sl,need)=>{const st=xs.map((x,i)=>i).filter(i=>!i||xs[i].slice(0,4)!==xs[i-1].slice(0,4));return new Set(st.filter((i,j)=>j+1<st.length&&(st[j+1]-i)*sl<need))};
 const DLAB=(m,daily)=>m.length===7?`${m.slice(2,4)}.${m.slice(5)}`:`${+m.slice(5,7)}/${+m.slice(8)}`;
 function lineSvg(id,months,series,o){
   const mob=oMobile(),Z=SZ(),{W,L,T,B,f}=Z,n=months.length,k=series.length,ci=months.indexOf(o.cur);
@@ -436,10 +438,10 @@ function lineSvg(id,months,series,o){
   // x축: 칸이 넉넉하면 점마다 날짜, 아니면 해가 바뀌는 곳 연도 + 사이 달
   const yrs=new Set(months.map(m=>m.slice(0,4))).size,dl=months.map(m=>DLAB(m)),dw=Math.max(...dl.map(t=>txW(t,f)))+8,ty=H-B+f+12;
   const TX=(x,t,b)=>`<text x="${x.toFixed(1)}" y="${ty}" text-anchor="middle" fill="${b?'#fff':'#c5cdd6'}" font-size="${f}" font-weight="700">${t}</text>`;
-  let px=-1e9;months.forEach((m,i)=>{const first=i>0&&m.slice(0,4)!==months[i-1].slice(0,4);
+  const yh=yrHide(months,per,txW('00년',f)+(mob?4:10));let px=-1e9;months.forEach((m,i)=>{const first=i>0&&m.slice(0,4)!==months[i-1].slice(0,4);
     if(first)g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${T+ph}" stroke="#fff" stroke-opacity=".07"/>`;
     if(per>=dw){g+=TX(X(i),dl[i],1);return}
-    const yl=i===0||first,nq=!yl&&yrs<=3&&(i===0||m.slice(5,7)!==months[i-1].slice(5,7))&&(yrs<2||['04','07','10'].includes(m.slice(5,7)));
+    if(yh.has(i))return;const yl=i===0||first,nq=!yl&&yrs<=3&&(i===0||m.slice(5,7)!==months[i-1].slice(5,7))&&(yrs<2||['04','07','10'].includes(m.slice(5,7)));
     const t=yl?m.slice(2,4)+'년':nq?+m.slice(5,7)+'월':'';if(!t)return;const w=txW(t,f)/2+(mob?2:5);
     if(X(i)-w<px){if(!yl)return;}   // 해 표시가 우선: 첫 칸 연도와 붙으면 뒤의 것을 건너뜀
     if(X(i)-w<px)return;px=X(i)+w;g+=TX(X(i),t,yl)});
@@ -1120,10 +1122,10 @@ function rlines(g,xs,mk,o){   // 순위 여러 선: 로그 눈금, 숫자가 작
   let px=-99;tk.forEach(v=>{if(ver){const x=PX(v,0),q=fRank(v).length*3+8;if(x-q<px)return;px=x+q-8;s+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${H-B}" stroke="#fff" stroke-opacity=".07"/><text x="${x}" y="${T-13}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${fRank(v)}</text>`}
     else{const y=PY(v,0);s+=`<line x1="${Lm}" x2="${W-Rm}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".06"/><text x="${Lm-6}" y="${y+4}" text-anchor="end" fill="#fff" font-size="${mob?11:15}" font-weight="700">${fRank(v)}</text>`}});
   // 숫자를 다는 칸
-  const all=!long||n<=(mob?(k>4?4:6):k>4?16:32),cols=mob?(k>4?4:5):k>4?14:k>2?17:22,st=all?1:Math.ceil((n-1)/(cols-1)),pk=i=>(n-1-i)%st===0;let yx=-99;
+  const all=!long||n<=(mob?(k>4?4:6):k>4?16:32),cols=mob?(k>4?4:5):k>4?14:k>2?17:22,st=all?1:Math.ceil((n-1)/(cols-1)),pk=i=>(n-1-i)%st===0,yh=yrHide(xs,sl,mob?32:62);
   xs.forEach((x,i)=>{const nw=!i||x.slice(0,4)!==xs[i-1].slice(0,4),X=Lm+sl*i;
     if(ver){const y=T+i*rh;if(i&&nw)s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;s+=`<text x="${Lm-8}" y="${y+rh/2+4}" text-anchor="end" fill="#fff" font-size="12" font-weight="700">${lab(x)}</text>`;return}
-    if(nw){if(i)s+=`<line x1="${X}" x2="${X}" y1="${T-16}" y2="${H-B+(mob?26:70)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;if(X-yx>(mob?30:60)){yx=X;s+=`<text x="${X+(mob?3:6)}" y="${T-(mob?18:24)}" fill="#fff" font-size="${mob?13:18}" font-weight="800">${mob?x.slice(2,4)+'년':x.slice(0,4)+'년'}</text>`}}
+    if(nw){if(i)s+=`<line x1="${X}" x2="${X}" y1="${T-16}" y2="${H-B+(mob?26:70)}" stroke="#4a5866" stroke-dasharray="4 4"/>`;if(!yh.has(i)){s+=`<text x="${X+(mob?3:6)}" y="${T-(mob?18:24)}" fill="#fff" font-size="${mob?13:18}" font-weight="800">${mob?x.slice(2,4)+'년':x.slice(0,4)+'년'}</text>`}}
     if(!pk(i))return;const cx=X+sl/2;
     if(mob)s+=`<text x="${cx}" y="${H-B+18}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${lab(x)}</text>`;
     else{const lx=cx+5.5,ly=H-B+10;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="15" font-weight="700">${lab(x)}</text>`}});
@@ -1190,8 +1192,8 @@ function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) ·
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H.toFixed(0)}">${s}${F.s}</svg></div>`}
   const fn=20,nm=ends.map(e=>cutW(e.z.n,fn,190)),NW=nm.length?Math.max(...nm.map(t=>txW(t,fn))):0,W=1100,H=ser.length>4?680:ser.length>2?600:520,L=64,R=NW+34,T=56,B=104,pw=W-L-R,ph=H-T-B,sl=pw/n,X=i=>L+sl*(i+.5),Y=v=>T+ph-ph*pos(v);
   ticks.forEach(([v,t])=>{const y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.08:.25}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#fff" font-size="16" font-weight="700">${t}</text>`});
-  xs.forEach((x,i)=>{if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-34}" y2="${H-B+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
-    s+=`<text x="${L+i*sl+6}" y="${T-22}" fill="#fff" font-size="18" font-weight="800">${x.slice(0,4)}년</text>`}
+  const yh=yrHide(xs,sl,66);xs.forEach((x,i)=>{if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-34}" y2="${H-B+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
+    if(!yh.has(i))s+=`<text x="${L+i*sl+6}" y="${T-22}" fill="#fff" font-size="18" font-weight="800">${x.slice(0,4)}년</text>`}
     const lx=X(i)+6,ly=H-B+12;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="${Math.min(17,sl*.62).toFixed(1)}" font-weight="700">${lab(x)}</text>`});
   ser.forEach(z=>{s+=`<polyline points="${xs.map((x,i)=>z.v[x]==null?null:X(i)+','+Y(z.v[x])).filter(Boolean).join(' ')}" fill="none" stroke="${z.c}" stroke-width="3.6" stroke-linejoin="round"/>`});
   const D=[],G=[],P=[],fb=n>34?14.5:n>24?16:18;ser.forEach(z=>{let q=null;xs.forEach((x,i)=>{if(z.v[x]==null){q=null;return}const a=X(i),b=Y(z.v[x]),fin=i===n-1,fs=fin?21:fb,tx=ft(z.v[x]);if(q)G.push([q[0],q[1],a,b]);q=[a,b];D.push([a,b,z]);P.push({x:a,y:b,z,m:x,e:fin,fs,tx,h:fs*.95,w:txW(tx,fs)+3})})});
@@ -1216,10 +1218,10 @@ function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 �
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H.toFixed(0)}">${s}${F.s}</svg></div>`}
   const fn=19,nm=ser.map(z=>cutW(z.n,fn,190)),NW=Math.max(...nm.map(t=>txW(t,fn))),W=1100,H=o.h?o.h+80:560,L=64,R=NW+18,T=60,B=104,pw=W-L-R,ph=H-T-B,sl=pw/n,bw=sl*.8,Y=v=>ph*v/ym,E=[];
   for(let v=0;v<=ym+1e-9;v+=st){const y=T+ph-Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.08:.25}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#fff" font-size="16" font-weight="700">${(o.f||tick)(v)}</text>`}
-  const fs=Math.min(21,Math.max(15,(sl-2)/Math.max(...xs.map(x=>txW(ft(tot(x)),1))))),put=[];let t='';
+  const fs=Math.min(21,Math.max(15,(sl-2)/Math.max(...xs.map(x=>txW(ft(tot(x)),1))))),put=[],yh=yrHide(xs,sl,66);let t='';
   xs.forEach((x,i)=>{const x0=L+i*sl+(sl-bw)/2,cx=x0+bw/2;let y=T+ph;
     if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-36}" y2="${H-B+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
-      s+=`<text x="${L+i*sl+6}" y="${T-24}" fill="#fff" font-size="18" font-weight="800">${x.slice(0,4)}년</text>`}
+      if(!yh.has(i))s+=`<text x="${L+i*sl+6}" y="${T-24}" fill="#fff" font-size="18" font-weight="800">${x.slice(0,4)}년</text>`}
     ser.forEach((z,j)=>{const v=val(z,x),hh=Y(v);if(!v)return;y-=hh;
       s+=`<rect x="${x0}" y="${y}" width="${bw}" height="${hh}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;if(i===en)E.push({t:nm[j],c:z.c,y:y+hh/2,a:kk(z)});
       const q=Math.min(17,(bw-2)/txW(ft(v),1),hh*.95);if(q>=9.5)s+=`<text x="${cx}" y="${y+hh/2+q*.36}" text-anchor="middle" fill="#0f1419" font-size="${q.toFixed(1)}" font-weight="800">${ft(v)}</text>`});
@@ -1382,8 +1384,8 @@ function sStrip(g,ms,W,L,pw,y){   // 폰: 맨 밑 연도 줄(끌어서 기간 �
   ms.forEach((m,i)=>{if(!sYear(ms,i))return;const x=L+i*sl,k=ms.filter(q=>m4(q)===m4(m)).length;s+=`<line x1="${x}" x2="${x}" y1="${y}" y2="${y+8}" stroke="#4a5866"/>`+(k*sl>40?`<text x="${x+k*sl/2}" y="${y+24}" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">${m.slice(2,4)}년</text>`:'')});
   return s+zoomStrip('o-'+g,ms,'slot',L,pw,y-4,y+34,y-4,y+34)}
 const S_PC={W:1100,L:64,R:4};   // 무게·전년비 차트의 달 자리를 똑같이 맞춤
-function sAxisX(ms,T,yb,sl,lab,est){const {L}=S_PC;let s='';
-  ms.forEach((m,i)=>{const x=L+i*sl;if(sYear(ms,i)){if(i)s+=`<line x1="${x}" x2="${x}" y1="${T-34}" y2="${yb+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;s+=`<text x="${x+6}" y="${T-18}" fill="#fff" font-size="19" font-weight="800">${m4(m)}년${est&&est[m]?' (추정)':''}</text>`}
+function sAxisX(ms,T,yb,sl,lab,est){const {L}=S_PC,yh=yrHide(ms,sl,68);let s='';
+  ms.forEach((m,i)=>{const x=L+i*sl;if(sYear(ms,i)){if(i)s+=`<line x1="${x}" x2="${x}" y1="${T-34}" y2="${yb+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;if(!yh.has(i))s+=`<text x="${x+6}" y="${T-18}" fill="#fff" font-size="19" font-weight="800">${m4(m)}년${est&&est[m]?' (추정)':''}</text>`}
     const lx=x+sl/2+6,ly=yb+12;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="${Math.min(17,sl*.62).toFixed(1)}" font-weight="700">${(lab||ymLab)(m)}</text>`});
   return s}
 function sBars(g,ms,vals,big,o={}){
