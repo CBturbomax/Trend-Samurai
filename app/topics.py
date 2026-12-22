@@ -56,7 +56,7 @@ def _pick(kid, first, cands, bad):
     """고른 주제가 이상했으면(topic_bad) 다음 것: 적어 둔 다른 주제(seed 네 번째 칸) → 이름이 똑같은 다른 주제. 다 이상하면 검색어."""
     more = list(first[3]) if len(first) > 3 else []
     more += [t["mid"] for t in cands if _norm(t["title"]) == _norm(first[1]) and OK_TYPE.search(t["type"] or "") and " in " not in (t["type"] or "")]
-    for m in [first[0]] + more[:3]:
+    for m in list(dict.fromkeys([first[0]] + more))[:5]:
         if (kid, "web", "WW", "W", m) not in bad:
             return m
     return first[0]
@@ -69,9 +69,12 @@ def _load(force=False):
         except (OSError, ValueError):
             seed = {}
         mid, bad = {}, {tuple(r) for r in q("SELECT keyword_id,gprop,geo,kind,mid FROM topic_bad")}
+        ask = {}   # 다르게 불러 찾은 후보(lancôme 등): 고른 주제가 이상할 때 이름이 똑같은 것을 다음으로 써 봄
+        for r in q("SELECT name, cands FROM topics WHERE name LIKE '% ← %'"):
+            ask.setdefault(r["name"].split(" ← ")[0], []).extend(json.loads(r["cands"] or "[]"))
         for r in q("SELECT k.id, k.name, t.cands FROM keywords k LEFT JOIN topics t ON t.name=k.name"):
             n = r["name"]
-            cs = json.loads(r["cands"] or "[]")
+            cs = json.loads(r["cands"] or "[]") + ask.get(n, [])
             mid[n] = (_pick(r["id"], seed[n], cs, bad) if seed[n] else None) if n in seed else _auto(n, cs)
         _C.update(t=time.time(), mid=mid, seed=seed, bad=bad,
                   name={r["id"]: r["name"] for r in q("SELECT id, name FROM keywords")})

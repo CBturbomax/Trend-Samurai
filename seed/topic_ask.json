@@ -1,6 +1,7 @@
 {
+"loreal": ["l'oréal", "loréal", "로레알", "ロレアル", "l'oreal paris", "l'oreal group"],
+"kose": ["コーセー", "코세", "kosé", "kose cosmetics"],
 "pdrn": ["polydeoxyribonucleotide", "salmon dna", "pdrn skincare"],
-"loreal": ["로레알", "ロレアル", "l'oreal paris", "l'oreal group"],
 "lancome": ["랑콤", "ランコム", "lancôme", "lancome paris"],
 "estee lauder": ["에스티로더", "エスティローダー", "estée lauder", "estee lauder companies"],
 "anua": ["아누아", "アヌア", "anua skincare"],
@@ -57,7 +58,6 @@
 "coach": ["coach new york", "coach handbags"],
 "curel": ["curél", "curel skin care"],
 "instacart": ["maplebear"],
-"kose": ["kosé", "kose cosmetics"],
 "mercari": ["mercari app", "メルカリ"],
 "orbis": ["オルビス"],
 "pokemon cards": ["pokemon trading card game", "pokemon tcg"],
