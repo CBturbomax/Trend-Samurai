@@ -217,7 +217,7 @@ def get(names, geo="WW", ask=True, basis=""):
     g = graph(geo)
     kids = {r["name"]: r["id"] for r in q("SELECT id, name FROM keywords")}
     want = {n: bool(basis != "term" and n in kids and topics.use(kids[n], "web", geo)) for n in names}
-    good = {n: want[n] and fine(g, n) for n in names}   # 검사를 통과한 주제만 화면에(아니면 검색어)
+    good = {n: want[n] and (basis == "topic" or fine(g, n)) for n in names}   # 검사를 통과한 주제만 화면에(아니면 검색어)
     opts = {n: [c for c in ((n + T, n) if good[n] else (n,)) if c in g["comp"]] for n in names}
     cnt = {}
     for n in names:
