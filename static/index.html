@@ -146,10 +146,6 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .chart-panel .panel-head{align-items:baseline}
 .chart-panel .panel-head .unit{font-size:12px;color:#7d8996;margin-left:auto}
 .chart-panel h2{font-size:18px}
-.chd{display:flex;align-items:baseline;gap:10px;margin:2px 0 10px}
-.chd-v{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.chd-m{font-size:12px;color:#7d8996}
-.chd-c{font-size:13px;font-weight:700}.chd-c.up{color:#3fb950}.chd-c.down{color:#f85149}.chd-c small{font-weight:500;color:#7d8996}
 .chart-box{padding:10px 6px 4px;background:#11171d}
 .legend{gap:6px;margin-bottom:10px}
 .lg{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);font-size:12px;font-weight:600;background:transparent;cursor:pointer}
@@ -160,7 +156,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .tip-h{font-weight:700;color:#c5cdd6;margin-bottom:4px}
 .tip-r{display:flex;align-items:center;gap:6px;line-height:1.7}.tip-r i{width:8px;height:8px;}.tip-r span{flex:1;color:#a9b4bf}.tip-r b{font-variant-numeric:tabular-nums}
 .foot{font-size:11px;color:#6b7783}
-@media(max-width:640px){.toggle{padding:6px 11px;font-size:13px}.btn{padding:6px 11px;font-size:12px}.actions{margin-left:0}.chd-v{font-size:24px}.chart-box{padding:6px 2px 2px}}
+@media(max-width:640px){.toggle{padding:6px 11px;font-size:13px}.btn{padding:6px 11px;font-size:12px}.actions{margin-left:0}.chart-box{padding:6px 2px 2px}}
 .lg.pend{opacity:.45;border-style:dashed}
 .kw-search{flex:0 1 220px;min-width:150px}
 .kcats{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:4px 0 12px}
@@ -233,7 +229,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .al-head h3{font-size:19px}.al-k1,.al-k2{font-size:22px}.al-l{font-size:14px}
 .al-wrap{max-height:320px}
 .mx{font-size:15px}.mx th{font-size:13px;padding:10px 14px}.mx td{padding:10px 14px}.mx-c,.mx-d{font-size:14px}
-.chart-panel h2{font-size:20px}.chd-v{font-size:34px}.chd-m,.chd-c{font-size:14px}
+.chart-panel h2{font-size:20px}
 .lg{font-size:14px;padding:6px 12px}
 .empty-chart svg{display:block;width:100%;height:auto}
 @media(max-width:640px){.kgrid{grid-template-columns:repeat(2,1fr)}.kcell{font-size:15px;padding:11px 10px}.kcat{font-size:15px;padding:10px 12px}.toggle{font-size:14px;padding:8px 13px}.mx{font-size:13px}.mx th,.mx td{padding:8px 6px}}
@@ -287,7 +283,6 @@ svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}svg .wseg
 .ccard .panel-head .unit{font-size:19px;font-weight:700;color:#fff}
 .ccard .panel-head h2 .ico{width:26px;height:26px;vertical-align:-4px}
 .ccard .chart-box{background:none;border:0;padding:0;max-width:none}
-.ccard .chd{margin:0 0 6px}.ccard .chd-m{font-size:16px;color:#fff;font-weight:700}.ccard .chd-c{font-size:18px;font-weight:800}.ccard .chd-c small{color:#fff;font-weight:700}
 .csrc{font-size:15px;font-weight:600;color:#fff;text-align:right;margin-top:4px}.csrc a{color:#fff}
 .legend.out{justify-content:center;gap:4px 28px;margin:14px 0 0}
 .legend.out .lg{border:0;background:none;padding:4px 0;gap:10px;font-size:21px;font-weight:800;color:#fff}
@@ -298,7 +293,7 @@ svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}svg .wseg
 .chart-box svg text,.owrap svg text{font-variant-numeric:tabular-nums}
 svg .enm{cursor:pointer}
 @media(max-width:640px){.ccard{padding:14px 8px 8px}.ccard .panel-head{margin-bottom:6px}.ccard .panel-head h2{font-size:22px}.ccard .panel-head .unit{font-size:15px}.ccard .panel-head h2 .ico{width:21px;height:21px}
-  .ccard .chd-m{font-size:14px}.ccard .chd-c{font-size:16px}.legend.out{gap:2px 16px;margin-top:10px}.legend.out .lg{font-size:16px;gap:7px;padding:3px 0}.legend.out .lg i{width:18px;height:4px}.legend.out .lg-cap{font-size:14px;width:100%;text-align:center}.cnote{font-size:14px}.csrc{font-size:12.5px}}
+  .legend.out{gap:2px 16px;margin-top:10px}.legend.out .lg{font-size:16px;gap:7px;padding:3px 0}.legend.out .lg i{width:18px;height:4px}.legend.out .lg-cap{font-size:14px;width:100%;text-align:center}.cnote{font-size:14px}.csrc{font-size:12.5px}}
 </style>
 </head>
 <body>
@@ -367,9 +362,9 @@ function visMonths(ms){const n=S.range==='1y'?13:S.range==='3y'?37:ms.length;ret
 
 /* ───── 차트 카드: 안에는 제목·그림·자료만, 범례(lg)와 설명은 카드 밖 아래 ─────
    unit 의 첫 ' · ' 뒤는 긴 설명이라 카드 밖으로 보냄(카드만 캡쳐해도 깔끔하게) */
-function ccard(title,unit,body,src,lg,head){
+function ccard(title,unit,body,src,lg){
   const tbl=body.startsWith('<table'),i=tbl?-1:(unit||'').indexOf(' · '),u=i<0?unit||'':unit.slice(0,i),note=i<0?'':unit.slice(i+3);
-  return `<section class="panel cpanel"><div class="ccard"><div class="panel-head"><h2>${title}</h2>${u?`<span class="unit">${u}</span>`:''}</div>${head||''}${body}${src?`<div class="csrc">${/^자료|^<a|출처/.test(src)?'':'자료: '}${src}</div>`:''}</div>${lg?`<div class="legend out">${lg}</div>`:''}${note?`<div class="cnote">${note}</div>`:''}</section>`}
+  return `<section class="panel cpanel"><div class="ccard"><div class="panel-head"><h2>${title}</h2>${u?`<span class="unit">${u}</span>`:''}</div>${body}${src?`<div class="csrc">${/^자료|^<a|출처/.test(src)?'':'자료: '}${src}</div>`:''}</div>${lg?`<div class="legend out">${lg}</div>`:''}${note?`<div class="cnote">${note}</div>`:''}</section>`}
 const chW=c=>c>'\u2e80'?.88:/[0-9]/.test(c)?.62:/[.,:·'|ijl ]/.test(c)?.32:/[()\/frt-]/.test(c)?.4:/[A-ZmwMW%]/.test(c)?.87:.61;   // 42dot Sans 굵은 글씨 실측 폭
 const txW=(t,fs)=>[...String(t)].reduce((a,c)=>a+chW(c),0)*fs;
 function cutW(t,fs,max){t=String(t);if(txW(t,fs)<=max)return t;while(t.length>2&&txW(t+'…',fs)>max)t=t.slice(0,-1);return t.trim()+'…'}
@@ -410,15 +405,8 @@ function chart(id,o){
   const chip=s=>{const none=s.part&&!Object.values(s.pts).some(v=>v!=null);return `<button class="lg ${hid.has(s.name)?'off':''} ${none?'pend':''}" data-chart="${id}" data-s="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${none?' · 수집 중':''}</button>`};
   const lg=parts.length?`<span class="lg-cap">합계 포함 ${inc.length}/${parts.length}</span>${parts.map(chip).join('')}`:o.series.length>1?o.series.map(chip).join(''):'';
   const empty=!series.some(s=>months.some(m=>s.pts[m]!=null));
-  // 머리말 숫자: 대표 선(합계 또는 하나뿐인 선)의 최근 완료 기간 값과 1년 전 대비
-  const main=series.find(s=>s.isTotal||s.bold)||(series.length===1?series[0]:null);
-  let head='';
-  if(main&&!empty){const done=months.filter(m=>m!==o.cur&&main.pts[m]!=null),lm=done[done.length-1];
-    if(lm){const v=main.pts[lm],back=o.daily?52:12,pm=done[done.length-1-back],pv=pm!=null&&!(main.dim||{})[pm]?main.pts[pm]:null,ch=pv>0?(v-pv)/pv*100:null;
-      const cv=o.cur&&!o.daily?main.pts[o.cur]:null,dd=(S.data||{}).days_elapsed;   // 이번 달: 오늘까지 실제 값
-      head=`<div class="chd"><span class="chd-v">${fmtS(v)}</span><span class="chd-m">${isWeekly(months)?wkRange(lm):lm}</span>${ch==null?'':`<span class="chd-c ${ch>=0?'up':'down'}">${ch>=0?'▲':'▼'} ${Math.abs(ch).toFixed(Math.abs(ch)<10?1:0)}% <small>YoY</small></span>`}${cv!=null?`<span class="chd-v" style="margin-left:28px;font-size:.62em;opacity:.9">${fmtS(cv)}</span><span class="chd-m">${uptoL()}</span>`:''}</div>`}}
   const u=(o.desc||'').replace(/^(개|회)\/(일|주|월)/,'(단위: $&)');
-  return ccard((pl?pl.i:'')+esc(o.title),u,empty?`<div class="box dim">${o.series.some(s=>!s.part)&&!series.length?'모두 꺼져 있어요':'수집 중'}</div>`:`<div class="chart-box pcwrap">${lineSvg(id,months,series,o)}<div class="tip"></div></div>`,esc(o.source||''),lg,head);
+  return ccard((pl?pl.i:'')+esc(o.title),u,empty?`<div class="box dim">${o.series.some(s=>!s.part)&&!series.length?'모두 꺼져 있어요':'수집 중'}</div>`:`<div class="chart-box pcwrap">${lineSvg(id,months,series,o)}<div class="tip"></div></div>`,esc(o.source||''),lg);
 }
 function maxOf(series,months,o){let mx=0;const F=o&&o.cur&&!o.index&&!o.daily?curF():null;series.forEach(s=>months.forEach(m=>{let v=s.pts[m];if(v!=null&&F&&m===o.cur)v*=F;if(v!=null&&v>mx)mx=v}));return mx}
 const SZ=()=>oMobile()?{W:420,H:360,L:44,R:22,T:30,B:36,f:13}:{W:1100,H:500,L:64,R:30,T:40,B:46,f:16};
