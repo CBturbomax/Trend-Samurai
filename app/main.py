@@ -982,6 +982,13 @@ def dx_saved(name: str = ""):
     return {"req": d.get("req"), "http": d.get("http"), "meta": (d.get("resp") or {}).get("meta"), "summary": dx.summary(d.get("resp"))}
 
 
+@app.get("/api/visits/account")
+def visits_account():
+    """Apify 요금제·이번 달 사용액(돈 안 드는 확인)."""
+    from . import webvisits
+    return webvisits.account()
+
+
 @app.get("/api/baidu/shot")
 def baidu_shot():
     from .sources import baidu as bsrc
