@@ -109,7 +109,7 @@ def set_bad(kid, gprop, geo, kind, m, why):
 
 # ── 검색어 값과 견주기 ─────────────────────────────────────
 VAGUE = {"2nd street", "cava", "celsius", "citizen watch", "coach", "equinox gym", "glock", "gu", "hims", "matcha", "monster energy", "on running",
-         "rhode", "round one", "salomon", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman", "refa", "tirtir", "tuya"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
+         "rhode", "round one", "salomon", "steam", "suppressor", "the ordinary", "yeti", "kindal", "pocky", "ruger", "seiko", "workman", "refa", "tirtir", "tuya", "kose"}   # 다른 뜻이 섞인 검색어: 주제가 더 작은 게 맞음
 NARROW = 0.85   # 주제는 검색어를 품는 것이라 더 작으면 엉뚱하거나 좁은 주제
 
 
@@ -369,13 +369,13 @@ def cands(todo=False, names=()):
             for r in q("SELECT name, cands FROM topics ORDER BY name") if pick(r["name"])}
 
 
-RULE = "3"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
+RULE = "4"   # check 의 '0 구간' 기준을 고치면 올림: 옛 기준으로 버린 주제를 한 번 다시 봄
 
 
 def forgive():
     if (q("SELECT value FROM meta WHERE key='topic_rule'") or [{"value": ""}])[0]["value"] != RULE:
         vs = ",".join("?" * len(VAGUE))
-        x(f"DELETE FROM topic_bad WHERE why LIKE '%쯤부터 0' OR (why NOT LIKE '%뿐인%' AND keyword_id IN (SELECT id FROM keywords WHERE name IN ({vs})))", tuple(VAGUE))
+        x(f"DELETE FROM topic_bad WHERE why LIKE '%쯤부터 0' OR keyword_id IN (SELECT id FROM keywords WHERE name IN ({vs}))", tuple(VAGUE))
         x("INSERT OR REPLACE INTO meta VALUES('topic_rule',?,?)", (RULE, time.time()))
         _load(True)
 
