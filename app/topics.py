@@ -325,6 +325,11 @@ def _loop():
                 alt = json.loads((ROOT / "seed" / "topic_ask.json").read_text("utf8"))
             except (OSError, ValueError):
                 alt = {}
+            c = _load(True)   # 고른 주제가 이상했으면 그 주제의 정식 이름(Lancôme 등)으로도 찾아봄: 같은 이름의 주제가 여럿일 때가 있음
+            for n in {c["name"].get(b[0]) for b in c["bad"] if b[1:4] == ("web", "WW", "W")}:
+                f = c["seed"].get(n)
+                if f and f[1].lower() != n and f[1] not in alt.get(n, []):
+                    alt.setdefault(n, []).append(f[1])
             for n, ts in alt.items():
                 for t in ts:
                     if f"{n} ← {t}" not in have:
