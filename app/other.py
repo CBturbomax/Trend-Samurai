@@ -756,7 +756,7 @@ def ship_init():
             with f.open(encoding="utf-8") as fh:
                 for r in csv.DictReader(fh):   # seed 가 정본 — 다시 확인할 때마다 파일을 고쳐 덮어씀
                     x("INSERT OR REPLACE INTO ship_m VALUES(?,?,?,?,?)",
-                      (key, r["month"], int(r["shipments"]), int(r["teu"]), float(r["tons"])))   # 톤은 소수 첫째 자리까지 있을 수 있음
+                      (key, r["month"], int(r["shipments"]), int(r["teu"]), float(r["tons"])))   # 톤은 소수(킬로그램까지)일 수 있음
 
 
 def _ship_rows(key):

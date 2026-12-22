@@ -1202,7 +1202,7 @@ function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) ·
   s+=t+endNames(ends.map((e,j)=>({t:nm[j],c:e.z.c,y:Y(e.v),a:kk(e.z)})),W-NW-3,fn,T-14,H-B+10);
   xs.forEach((x,i)=>{s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${x}"/>`});
   s+=zoomStrip('o-'+g,xs,'slot',L,pw,H-B+4,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
-function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 위 합계, 오른쪽 끝에 이름. o.hide: 다른 범례(기본 wmHide) · o.f 숫자 · o.cls 끝 이름 누를 때 쓰는 표시 · o.R 오른쪽 여백 고정(아래 차트와 달 자리 맞춤) · o.bw 막대 폭 비율 · o.part {달: '18일까지'} 덜 찬 달
+function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 위 합계, 오른쪽 끝에 이름. o.hide: 다른 범례(기본 wmHide) · o.f 숫자 · o.cls 끝 이름 누를 때 쓰는 표시 · o.R 오른쪽 여백 고정(아래 차트와 달 자리 맞춤) · o.bw 막대 폭 비율 · o.solo 한 칸뿐인 막대는 합계만 적음 · o.part {달: '18일까지'} 덜 찬 달
   xs=zoomCut('o-'+g,xs);
   const h=o.hide||S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||ymLab,ft=o.f||onum,val=(z,x)=>z.v[x]||0,pt=o.part||{},po=x=>pt[x]?' opacity=".55"':'',kk=z=>` data-k="${esc(z.n)}"${o.cls?` data-c="${o.cls}"`:''}`;
   const tot=x=>ser.reduce((a,z)=>a+val(z,x),0);if(!ser.length)return '<div class="box dim">모두 꺼져 있어요</div>';
@@ -1213,7 +1213,7 @@ function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 �
     xs.forEach((x,i)=>{const y=T+i*rh;let cx=L;
       if(i&&x.slice(0,4)!==xs[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
       s+=`<text x="${L-7}" y="${y+rh*.7}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${lab(x)}</text>`;
-      ser.forEach(z=>{const v=val(z,x),w=X(v);if(!v)return;s+=`<rect x="${cx}" y="${y+3}" width="${w}" height="${rh-6}" fill="${z.c}"${po(x)} class="wseg" data-og="${g}" data-om="${x}"/>`;if(txW(ft(v),12.5)<w-3)s+=`<text x="${cx+w/2}" y="${y+rh*.68}" text-anchor="middle" fill="#0f1419" font-size="12.5" font-weight="800">${ft(v)}</text>`;cx+=w});
+      ser.forEach(z=>{const v=val(z,x),w=X(v);if(!v)return;s+=`<rect x="${cx}" y="${y+3}" width="${w}" height="${rh-6}" fill="${z.c}"${po(x)} class="wseg" data-og="${g}" data-om="${x}"/>`;if(txW(ft(v),12.5)<w-3&&!(o.solo&&v===tot(x)))s+=`<text x="${cx+w/2}" y="${y+rh*.68}" text-anchor="middle" fill="#0f1419" font-size="12.5" font-weight="800">${ft(v)}</text>`;cx+=w});
       s+=`<text x="${cx+5}" y="${y+rh*.72}" fill="${i===n-1?'#FFCB05':'#fff'}" font-size="15" font-weight="800">${ft(tot(x))}${pt[x]?`<tspan font-size="12.5" dx="5">${pt[x]}</tspan>`:''}</text><rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`});
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H.toFixed(0)}">${s}${F.s}</svg></div>`}
   const fn=19,nm=ser.map(z=>cutW(z.n,fn,190)),NW=Math.max(...nm.map(t=>txW(t,fn))),W=1100,H=o.h?o.h+80:560,L=64,R=o.R||NW+18,T=60,B=104,pw=W-L-R,ph=H-T-B,sl=pw/n,bw=sl*(o.bw||.8),Y=v=>ph*v/ym,E=[];
@@ -1224,7 +1224,7 @@ function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 �
       if(!yh.has(i))s+=`<text x="${L+i*sl+6}" y="${T-24}" fill="#fff" font-size="18" font-weight="800">${x.slice(0,4)}년</text>`}
     ser.forEach((z,j)=>{const v=val(z,x),hh=Y(v);if(!v)return;y-=hh;
       s+=`<rect x="${x0}" y="${y}" width="${bw}" height="${hh}" fill="${z.c}"${po(x)} class="wseg" data-og="${g}" data-om="${x}"/>`;if(i===en)E.push({t:nm[j],c:z.c,y:y+hh/2,a:kk(z)});
-      const q=Math.min(17,(bw-2)/txW(ft(v),1),hh*.95);if(q>=9.5)s+=`<text x="${cx}" y="${y+hh/2+q*.36}" text-anchor="middle" fill="#0f1419" font-size="${q.toFixed(1)}" font-weight="800">${ft(v)}</text>`});
+      const q=Math.min(17,(bw-2)/txW(ft(v),1),hh*.95);if(q>=9.5&&!(o.solo&&v===tot(x)))s+=`<text x="${cx}" y="${y+hh/2+q*.36}" text-anchor="middle" fill="#0f1419" font-size="${q.toFixed(1)}" font-weight="800">${ft(v)}</text>`});
     const tt=tot(x),last=i===n-1,w=txW(ft(tt),fs);let ty=y-7;for(let k=0;k<4;k++){const c=put.find(p=>Math.abs(p.x-cx)<(p.w+w)/2+.5&&Math.abs(p.y-ty)<fs*.86);if(!c)break;ty=c.y-fs*.9}put.push({x:cx,y:ty,w});
     if(tt)t+=sTxt(cx,ty,ft(tt),fs,last?'#FFCB05':'#fff');if(tt&&pt[x])t+=sTxt(cx+w/2+5,ty,pt[x],15,'#fff','','start');
     const lx=cx+6,ly=H-B+12;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="${Math.min(17,sl*.62).toFixed(1)}" font-weight="700">${lab(x)}</text>`;
@@ -1451,7 +1451,7 @@ function shipBody(id,d){
   const pi=v=>(v>0?'+':'')+Math.round(v).toLocaleString()+'%',hasY=ms.some(m=>yoy[m]!=null);
   const P=(t,u,b)=>oPanel(t,u,b),F=esc(d.flow||d.title);let bars,yo={};
   if(M2){const R=Math.max(...d.names.map(n=>txW(n,19)))+18,ser=[M,M2].map((q,i)=>({n:d.names[i],c:wcol(d.names[i]),v:Object.fromEntries(all.map(m=>[m,(q[m]||Z)[2]]))}));
-    bars=wlegend(d.names)+wstack(g,ms,ser,{R,bw:.92,part:cut?{[cut]:`${+ck[2]}일까지`}:{}});
+    bars=wlegend(d.names)+wstack(g,ms,ser,{R,bw:.92,solo:1,part:cut?{[cut]:`${+ck[2]}일까지`}:{}});
     const top=Math.max(0,...ms.map(m=>yoy[m]||0));yo={R,lo:-100,hi:top>300?700:300,step:100}}   // 막 크는 중이라 80% 눈금으로는 전부 넘침
   else bars=sBars(g,ms,V,big);
   OT[g]=m=>{const r=R_(m);return `<b>${ymLab(m)}</b>${m===cut?` · ${+ck[2]}일까지`:''}<br>무게 ${onum(r[2])}톤 · ${onum(r[0])}건 · 20피트 컨테이너 ${onum(r[1])}개 분량`
