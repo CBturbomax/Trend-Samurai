@@ -1065,18 +1065,19 @@ function webRankBody(id,d){
    +(d.ai?'':`<p class="desc">회색 선과 같이 움직이면 그 브랜드만의 변화가 아니라 목록 전체가 움직인 거예요(월마트·타겟 등 30곳의 중간 순위).</p>`);
 }
 const RKT=[1e6,5e5,2e5,1e5,5e4,2e4,1e4,5e3,2e3,1e3,500,200,100];
-// 숫자 자리 잡기: 점마다 위·아래·옆 자리를 견줘 다른 숫자·점·선과 가장 덜 부딪히는 곳. L=[{x,y,w,h}] D=점 [x,y] G=선 [x1,y1,x2,y2] b=[왼,위,오,아래]
+// 숫자 자리 잡기: 점마다 위·아래·옆 자리를 견줘 다른 숫자·점·선과 가장 덜 부딪히는 곳. L=[{x,y,w,h,z}] D=점 [x,y,선] G=선 [x1,y1,x2,y2] b=[왼,위,오,아래]
 function placeLabels(L,D,G,b){
   const hit=(p,q)=>Math.max(0,Math.min(p[2],q[2])-Math.max(p[0],q[0]))*Math.max(0,Math.min(p[3],q[3])-Math.max(p[1],q[1]));
   const cut=(r,g)=>{let t0=0,t1=1;const dx=g[2]-g[0],dy=g[3]-g[1];for(const [p,q] of [[-dx,g[0]-r[0]],[dx,r[2]-g[0]],[-dy,g[1]-r[1]],[dy,r[3]-g[1]]]){if(!p){if(q<0)return 0;continue}const t=q/p;if(p<0){if(t>t1)return 0;if(t>t0)t0=t}else{if(t<t0)return 0;if(t<t1)t1=t}}return (t1-t0)*Math.hypot(dx,dy)};
   const D0=D,G0=G;L.forEach(l=>{l.c=[];const rx=l.w*1.1+16,ry=l.h+64;   // 가까운 점·선만 견줌
     const D=D0.filter(d=>Math.abs(d[0]-l.x)<rx&&Math.abs(d[1]-l.y)<ry),G=G0.filter(g=>Math.min(g[0],g[2])<l.x+rx&&Math.max(g[0],g[2])>l.x-rx&&Math.min(g[1],g[3])<l.y+ry&&Math.max(g[1],g[3])>l.y-ry);const add=(dx,dy)=>{const x=l.x+dx,y=l.y+dy,r=[x-l.w/2-1.5,y-l.h/2,x+l.w/2+1.5,y+l.h/2];if(r[0]<b[0]||r[2]>b[2]||r[1]<b[1]||r[3]>b[3])return;
-      let k=Math.abs(dy)+Math.abs(dx)*.7;k+=Math.max(0,k-22)*1.6;if(l.e)k*=2.5;D.forEach(d=>{const own=d[0]===l.x&&d[1]===l.y;if(d[0]>r[0]-4&&d[0]<r[2]+4&&d[1]>r[1]-3&&d[1]<r[3]+3)k+=own?200:90;else if(!own&&Math.hypot(d[0]-x,d[1]-y)<Math.hypot(dx,dy)-2)k+=70});
+      let k=Math.abs(dy)+Math.abs(dx)*(b[4]?.25:.7);   // b[4]: 세로 배치(폰)는 옆자리가 읽기 좋음
+      k+=Math.max(0,k-22)*1.6;if(l.e)k*=2.5;D.forEach(d=>{const own=d[0]===l.x&&d[1]===l.y;if(d[0]>r[0]-4&&d[0]<r[2]+4&&d[1]>r[1]-3&&d[1]<r[3]+3)k+=own?200:90;else if(!own&&Math.hypot(d[0]-x,d[1]-y)<Math.hypot(dx,dy)-2)k+=d[2]===l.z?12:70});
       G.forEach(g=>{k+=cut(r,g)*.8});l.c.push({x,y,r,k})};
     const v=l.h/2+7;for(let e=0;e<=54;e+=6)for(const f of [0,-.22,.22,-.45,.45])for(const z of [-1,1])add(f*l.w,z*(v+e));
     for(const z of [-1,1])for(const e of [0,-7,7,-14,14])add(z*(l.w/2+9),e);
     l.c.sort((p,q)=>p.k-q.k);l.p=l.c[0]||{x:l.x,y:l.y-v,r:[l.x-l.w/2,l.y-v-l.h/2,l.x+l.w/2,l.y-v+l.h/2],k:0}});
-  for(let n=0,ch=1;ch&&n<12;n++){ch=0;L.forEach(l=>{const N=L.filter(m=>m!==l&&Math.abs(m.x-l.x)<l.w*2+m.w*2&&Math.abs(m.y-l.y)<170),f=c=>c.k+N.reduce((a,m)=>{const h=hit(c.r,m.p.r);return a+(h?400+h*4:0)},0);
+  for(const pass of [L.filter(l=>l.e),L.filter(l=>!l.e)])for(let n=0,ch=1;ch&&n<12;n++){ch=0;pass.forEach(l=>{const N=(l.e?pass:L).filter(m=>m!==l&&Math.abs(m.x-l.x)<l.w*2+m.w*2&&Math.abs(m.y-l.y)<170),f=c=>c.k+N.reduce((a,m)=>{const h=hit(c.r,m.p.r);return a+(h?400+h*4:0)},0);
     let B=l.p,bv=f(l.p);l.c.forEach(c=>{if(c.k<bv){const v=f(c);if(v<bv-.01){B=c;bv=v}}});if(B!==l.p){l.p=B;ch=1}})}
   return L}
 const RC={},RK={};   // rlines: 그려 둔 그림 · 긴 차트의 마우스 자리
@@ -1110,10 +1111,10 @@ function rlines(g,xs,mk,o){   // 순위 여러 선: 로그 눈금, 숫자가 작
   ser.forEach(z=>{let q=null,qi=-9,d='',gq=null;xs.forEach((x,i)=>{const v=z.v[x];if(v==null)return;const X=PX(v,i),Y=PY(v,i),f=X.toFixed(1)+','+Y.toFixed(1),br=!q||(long&&i-qi>(long===7?2:7));
       d+=(br?'M'+f:'')+'L'+f;if(i%gs===0||i===n-1){if(gq&&!br)G.push([gq[0],gq[1],X,Y]);gq=[X,Y]}q=[X,Y];qi=i;
       if(!pk(i)){if(!dense)s+=`<circle cx="${f.split(',')[0]}" cy="${f.split(',')[1]}" r="2.5" fill="${z.c}"/>`;return}
-      const e=i===n-1,fs=mob?(e?12:ver?11.5:10.5):e?16:n>22&&all?13:14,tx=fRank(v);D.push([X,Y]);
+      const e=i===n-1,fs=mob?(e?12:ver?11.5:10.5):e?16:n>22&&all?13:14,tx=fRank(v);D.push([X,Y,z]);
       P.push({x:X,y:Y,z,m:x,e,fs,tx,h:fs*.95,w:fs*(tx.replace(/[^0-9]/g,'').length*.62+(tx.split(',').length-1)*.28+.92)})});
     s+=`<path d="${d}" fill="none" stroke="${z.c}" stroke-width="${dense?(long===1?(mob?.8:1.2):mob?1.3:1.8):mob?2:2.6}" stroke-linejoin="round" stroke-linecap="round"/>`});
-  placeLabels(P,D,G,ver?[Lm-6,T-8,W-1,H-B+4]:[Lm-(mob?14:30),T-(mob?14:18),W-Rm+4,H-B+2]).forEach(p=>{
+  placeLabels(P,D,G,ver?[Lm-6,T-8,W-1,H-B+4,1]:[Lm-(mob?14:30),T-(mob?14:18),W-Rm+4,H-B+2]).forEach(p=>{
     s+=`<circle cx="${p.x}" cy="${p.y}" r="${mob?(p.e?4:3):p.e?6:4}" fill="${p.z.c}" class="wpt" data-og="${g}" data-om="${p.m}"/>`;
     t+=`<text x="${p.p.x.toFixed(1)}" y="${(p.p.y+p.fs*.36).toFixed(1)}" text-anchor="middle" fill="${p.z.c}" font-size="${p.fs}" font-weight="800" stroke="#11171d" stroke-width="3" paint-order="stroke">${p.tx}</text>`});
   // 이름: 끝점 높이에 두고, 붙으면 위아래로 벌림
