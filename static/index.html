@@ -1079,7 +1079,7 @@ function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별,
   OT.rw=w=>`<b>${wkRng(w)}</b><br>신규 게임 ${onum(d.rw_new[w])}개<br>브레이크아웃 ${onum(B[w])}개<br>평균 동접 ${C[w]!=null?onum(C[w])+'만 명':'–'}`;
   const yv=ms.map(m=>yoy[m]).filter(v=>v!=null),yhi=Math.max(80,Math.ceil(Math.max(...yv)/40)*40+20);
   const cv=Object.values(C),clo=Math.floor(Math.min(...cv)/100)*100-100,chi=Math.ceil(Math.max(...cv)/100)*100+100;
-  const rw=`자료: <a href="${d.source}" target="_blank" rel="noopener">로워처</a> 주간 리포트${oUpd(d)}`,gap='8월 24일·31일 주는 리포트가 없어서 비어 있어요.';
+  const rw=`자료: <a href="${d.source}" target="_blank" rel="noopener">로워처</a> 주간 리포트${oUpd(d)}`,gap='8월 24일·31일 주는 리포트가 없어서 빠져 있어요.';
   return [{c:'새로 뜬 게임',b:oPanel('로블록스에서 일주일에 새로 뜬 게임 수','(단위: 개)',obars('rof',ms,O,{}))
     +oPanel('로블록스 새로 뜬 게임 수 전년비','(단위: %)',oline('rof',ms,yoy,{range:[-20,yhi,yhi>200?40:20],unit:'%',f:opct,h:460,mh:360}))
     +oNote(['처음으로 동시접속자 25명을 넘긴 게임을 센 거예요. 달마다 평균이에요.',pm?`${ymLab(pm)}은 1~5일만 들어 있어요.`:'','가장 많았던 주는 26년 11월 25일 전후로 7,885개예요.','공개된 차트 그림을 읽은 추정치(±50개)라 자동으로 갱신되지 않아요. 전년비도 자체 계산이에요.','자료: 오프패스(offpath.com)'])},
@@ -1440,7 +1440,7 @@ function sYoy(g,ms,vals,o={}){   // 꺾은선 하나(전년비·비중 등): 범
   const seg=pts=>{let d='',on=false;pts.forEach(p=>{if(!p){on=false;return}d+=(on?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);on=true});return `<path d="${d}" fill="none" stroke="#5B9BD5" stroke-width="3" stroke-linejoin="round"/>`};
   if(oMobile()){   // 폰: 무게 차트와 같은 줄 — 아래로 갈수록 최근, 오른쪽일수록 많이 늘어남
     const W=360,rh=23,T=26,L=74,x0=L+44,x1=W-52,yb=T+n*rh,H=yb+42,X=v=>x0+(x1-x0)*(cl(v)-lo)/(hi-lo);
-    for(let v=lo,q=(hi-lo)/stp>7?2:1;v<=hi;v+=stp*q)s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${yb}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${X(v)}" y="17" text-anchor="middle" fill="#c5cdd6" font-size="13" font-weight="700">${v}</text>`;
+    for(let v=lo,q=Math.max((hi-lo)/stp>7?2:1,Math.ceil((sW(hi.toLocaleString(),13)+8)*(hi-lo)/stp/(x1-x0)));v<=hi;v+=stp*q)s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${yb}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${X(v)}" y="17" text-anchor="middle" fill="#c5cdd6" font-size="13" font-weight="700">${v.toLocaleString()}</text>`;
     const P=ms.map((m,i)=>vals[m]==null?null:{x:X(vals[m]),y:T+(i+.5)*rh});s+=seg(P);
     ms.forEach((m,i)=>{const y=T+i*rh,p=P[i],v=vals[m],last=i===n-1;
       if(i&&sYear(ms,i))s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
@@ -1450,7 +1450,7 @@ function sYoy(g,ms,vals,o={}){   // 꺾은선 하나(전년비·비중 등): 범
       t+=`<rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${m}"/>`});
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}${t}${sStrip(g,ms,W,8,W-16,yb+8)}</svg></div>`}
   const {W,L}=S_PC,R=o.R||S_PC.R,T=56,ph=340,B=104,H=T+ph+B,yb=T+ph,pw=W-L-R,sl=pw/n,pad=34,Y=v=>yb-pad-(ph-2*pad)*(cl(v)-lo)/(hi-lo);
-  for(let v=lo;v<=hi;v+=stp)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end" fill="#c5cdd6" font-size="16" font-weight="700">${v}</text>`;
+  for(let v=lo;v<=hi;v+=stp)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end" fill="#c5cdd6" font-size="16" font-weight="700">${v.toLocaleString()}</text>`;
   s+=sAxisX(ms,T,yb,sl,lab);
   const P=ms.map((m,i)=>vals[m]==null?null:{x:L+(i+.5)*sl,y:Y(vals[m])}),fs=Math.min(22,Math.max(16,sl*.5)),put=[];s+=seg(P);
   const lineY=x=>{for(let i=1;i<n;i++){const a=P[i-1],b=P[i];if(a&&b&&x>=a.x&&x<=b.x)return a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x)}return null};
