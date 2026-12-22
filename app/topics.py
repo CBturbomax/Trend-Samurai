@@ -356,10 +356,11 @@ def start():
     threading.Thread(target=_loop, daemon=True, name="topics").start()
 
 
-def cands(todo=False):
+def cands(todo=False, names=()):
     seed = _load(True)["seed"]
-    return {r["name"]: [[t["mid"], t["title"], t["type"]] for t in json.loads(r["cands"])][:3 if todo else 9]
-            for r in q("SELECT name, cands FROM topics ORDER BY name") if not todo or r["name"] not in seed}
+    pick = lambda n: n.split(" ← ")[0] in names if names else (not todo or n not in seed)
+    return {r["name"]: [[t["mid"], t["title"], t["type"]] for t in json.loads(r["cands"])][:5 if names else 3 if todo else 9]
+            for r in q("SELECT name, cands FROM topics ORDER BY name") if pick(r["name"])}
 
 
 def state():

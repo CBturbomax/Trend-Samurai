@@ -1798,10 +1798,10 @@ def joint_get(names: str, g: str = "web", geo: str = "WW", basis: str = "", last
 
 
 @app.get("/api/topics")
-def topics_list(todo: int = 0):
-    """점검용: 키워드별 구글 주제 후보. todo=1 이면 아직 고르지 않은 것만 세 개씩."""
+def topics_list(todo: int = 0, names: str = ""):
+    """점검용: 키워드별 구글 주제 후보. todo=1 이면 아직 고르지 않은 것만 세 개씩, names=a|b 면 그 키워드(다르게 불러 본 것 포함)만."""
     from . import topics
-    return topics.cands(bool(todo))
+    return topics.cands(bool(todo), [n for n in names.split("|") if n])
 
 
 @app.get("/api/topics/state")
