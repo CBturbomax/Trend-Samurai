@@ -727,11 +727,20 @@ SHIP = {   # 파일, 제목 앞머리(누가 보낸/받은 — 받은 회사 기
                       "https://www.importyeti.com/supplier/silicon2"),
     "ship_bandai": ("bandai", "반다이 미국 물류 법인이 받은", "반다이남코의 미국 물류 법인(반다이 로지팔 아메리카)이 받은 화물이에요. 건담 프라모델·피규어 같은 장난감이에요.",
                     "https://www.importyeti.com/company/bandai-logipal-america"),
-    "ship_blokees": ("blokees", "블로키 미국 법인이 받은", "블로키 미국 법인(블로키 테크놀로지)이 받은 화물이에요. 26년 2월에 처음 들어와서 그 전 기록은 없어요. 유통사가 들여온 건 빠져 있어요.",
-                     "https://www.importyeti.com/company/blokees-technology"),
+    "ship_blokees": ("blokees", "블로키가 미국으로 보낸", "블로키 싱가포르·홍콩 법인이 보낸 화물에, 쿤산의 위탁 공장이 월마트로 바로 보낸 화물을 더했어요.",
+                     "https://www.importyeti.com/supplier/bloks-singapore"),
     "ship_binggrae": ("binggrae", "빙그레가 미국으로 보낸", "빙그레가 미국으로 보낸 화물 전체예요. 지금까지 약 2/3가 메로나 같은 아이스크림, 약 1/4이 바나나맛우유 같은 가공우유예요. 아이스크림은 3~5월에 몰아 보내고, 겨울에는 우유 비중이 높아요.",
                       "https://www.importyeti.com/supplier/binggrae"),
 }
+# 받는 곳에 따라 두 갈래로 쌓아 그리는 것: 본 csv 이름, 둘째 csv, 둘째 이름, 자료 날짜(마지막 달이 덜 찼는지 가림), 덧붙이는 설명
+SHIP_TWO = {
+    "ship_blokees": {"base": "미국 법인·유통사", "key2": "blokees_wm", "name2": "월마트 직납", "asof": "2026-12-18", "notes": [
+        "월마트 직납은 받는 곳이 월마트 본사로 적힌 화물이에요. 보낸 곳 이름이 두 가지(쿤산 하이후이, 운송 대행사 익스피다이터스)지만 같은 공장이고, 품목은 블로키 장난감으로 적혀 있어요.",
+        "화물 한 건씩은 유료라 못 봤어요. 같은 짐이 두 번 적혔을 가능성은 낮지만 남아 있어요.",
+        "월마트로 바로 간 기록은 25년 7월에 처음 나와요. 그 전에는 월마트에 들어간 물건도 미국 유통사 쪽에 섞여 있었던 것으로 보여요."]},
+}
+
+
 def _ship_checked():
     f = SHIP_DIR / "checked.txt"   # 매달 갱신 작업이 확인한 날짜를 적음
     return f.read_text().strip() if f.exists() else ""
@@ -741,20 +750,27 @@ def ship_init():
     x("""CREATE TABLE IF NOT EXISTS ship_m(key TEXT, month TEXT, shipments INTEGER, teu INTEGER, tons INTEGER,
           PRIMARY KEY(key, month))""")
     import csv
-    for _, (key, *_rest) in SHIP.items():
+    for key in [v[0] for v in SHIP.values()] + [v["key2"] for v in SHIP_TWO.values()]:
         f = SHIP_DIR / f"{key}.csv"
         if f.exists():
             with f.open(encoding="utf-8") as fh:
                 for r in csv.DictReader(fh):   # seed 가 정본 — 다시 확인할 때마다 파일을 고쳐 덮어씀
                     x("INSERT OR REPLACE INTO ship_m VALUES(?,?,?,?,?)",
-                      (key, r["month"], int(r["shipments"]), int(r["teu"]), int(r["tons"])))
+                      (key, r["month"], int(r["shipments"]), int(r["teu"]), float(r["tons"])))   # 톤은 소수 첫째 자리까지 있을 수 있음
+
+
+def _ship_rows(key):
+    return {r["month"]: [r["shipments"], r["teu"], r["tons"]]
+            for r in q("SELECT month, shipments, teu, tons FROM ship_m WHERE key=? ORDER BY month", (key,))}
 
 
 def _ship_data(oid):
     key, flow, who, src = SHIP[oid]
-    m = {r["month"]: [r["shipments"], r["teu"], r["tons"]]
-         for r in q("SELECT month, shipments, teu, tons FROM ship_m WHERE key=? ORDER BY month", (key,))}
-    return {"title": flow + " 해상 화물", "flow": flow, "who": who, "source": src, "m": m, "checked": _ship_checked()}
+    d = {"title": flow + " 해상 화물", "flow": flow, "who": who, "source": src, "m": _ship_rows(key), "checked": _ship_checked()}
+    two = SHIP_TWO.get(oid)
+    if two:
+        d.update({"m2": _ship_rows(two["key2"]), "names": [two["base"], two["name2"]], "checked": two["asof"], "notes": two["notes"]})
+    return d
 
 
 for _oid in SHIP:
@@ -781,8 +797,12 @@ def high_series(oid):
         pts = {r["m"]: r["n"] for r in q(f"SELECT substr(day,1,7) AS m, SUM(n) AS n FROM {tbl}_rev GROUP BY m") if r["m"] >= st}
         return [("월마트 글 리뷰", pts, 12, 10)]
     if oid in SHIP:        # 월별 해상 수입 중량(톤) — 화면 '월별 해상 화물 무게'와 같음
-        key = SHIP[oid][0]
-        return [("미국 해상 수입", {r["month"]: r["tons"] for r in q("SELECT month, tons FROM ship_m WHERE key=?", (key,))}, 12, 20)]
+        pts = {m: v[2] for m, v in _ship_rows(SHIP[oid][0]).items()}
+        two = SHIP_TWO.get(oid)
+        if two:   # 두 갈래 합계. 자료가 덜 찬 마지막 달은 뺌
+            m2 = _ship_rows(two["key2"])
+            pts = {m: v + m2.get(m, [0, 0, 0])[2] for m, v in pts.items() if m < two["asof"][:7]}
+        return [("미국 해상 수입", pts, 12, 20)]
     if oid == "steam":
         return [("스팀 신작 수", _om("steam_releases"), 12, 0), ("스팀 AI 게임 수", _om("steam_ai_count"), 12, 0),
                 ("스팀 AI 비중", _om("steam_ai_share"), 12, 0)]

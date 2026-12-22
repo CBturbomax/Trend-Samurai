@@ -1159,7 +1159,7 @@ function rhover(e){const h=e.target.closest&&e.target.closest('.rhit'),tip=$('#o
 document.addEventListener('mousemove',rhover);document.addEventListener('touchstart',rhover,{passive:true});
 
 /* ───── 월마트 블로키 (blokees 키워드의 기타 지표) ───── */
-const WIP=['트랜스포머','마블','쥬라기 월드','스타워즈'],WCOL={'트랜스포머':'#5B9BD5','마블':'#FFCB05','쥬라기 월드':'#7FC97F','스타워즈':'#ED7D31',
+const WIP=['트랜스포머','마블','쥬라기 월드','스타워즈'],WCOL={'미국 법인·유통사':'#5B9BD5','월마트 직납':'#FFCB05','트랜스포머':'#5B9BD5','마블':'#FFCB05','쥬라기 월드':'#7FC97F','스타워즈':'#ED7D31',
   '봉지라면':'#FFCB05','컵·큰사발':'#5B9BD5','소스':'#ED7D31','떡볶이':'#E377C2','맥앤치즈':'#7FC97F','탱글':'#B39DDB',
   'PDRN 핑크':'#E377C2','제로 모공':'#5B9BD5','콜라겐':'#FFCB05','코직산·강황':'#ED7D31','비타민C':'#7FC97F','TXA':'#B39DDB','기타':'#8a96a3','일반 리뷰':'#FFCB05','인센티브 리뷰':'#8a96a3',
   '컵누들':'#ED7D31','탑라멘':'#FFCB05','차우멘':'#5B9BD5','핫앤스파이시':'#E377C2','라오':'#7FC97F',
@@ -1202,9 +1202,9 @@ function wlines(g,xs,ser,o){   // 여러 선(IP별) · 점마다 값(선 색) ·
   s+=t+endNames(ends.map((e,j)=>({t:nm[j],c:e.z.c,y:Y(e.v),a:kk(e.z)})),W-NW-3,fn,T-14,H-B+10);
   xs.forEach((x,i)=>{s+=`<rect x="${L+i*sl}" y="${T-10}" width="${sl}" height="${ph+20}" class="ohit" data-og="${g}" data-om="${x}"/>`});
   s+=zoomStrip('o-'+g,xs,'slot',L,pw,H-B+4,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
-function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 위 합계, 오른쪽 끝에 이름. o.hide: 다른 범례(기본 wmHide) · o.f 숫자 · o.cls 끝 이름 누를 때 쓰는 표시
+function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 위 합계, 오른쪽 끝에 이름. o.hide: 다른 범례(기본 wmHide) · o.f 숫자 · o.cls 끝 이름 누를 때 쓰는 표시 · o.R 오른쪽 여백 고정(아래 차트와 달 자리 맞춤) · o.bw 막대 폭 비율 · o.part {달: '18일까지'} 덜 찬 달
   xs=zoomCut('o-'+g,xs);
-  const h=o.hide||S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||ymLab,ft=o.f||onum,val=(z,x)=>z.v[x]||0,kk=z=>` data-k="${esc(z.n)}"${o.cls?` data-c="${o.cls}"`:''}`;
+  const h=o.hide||S.wmHide||new Set();ser=ser.filter(z=>!h.has(z.n));const mob=oMobile(),n=xs.length,lab=o.lab||ymLab,ft=o.f||onum,val=(z,x)=>z.v[x]||0,pt=o.part||{},po=x=>pt[x]?' opacity=".55"':'',kk=z=>` data-k="${esc(z.n)}"${o.cls?` data-c="${o.cls}"`:''}`;
   const tot=x=>ser.reduce((a,z)=>a+val(z,x),0);if(!ser.length)return '<div class="box dim">모두 꺼져 있어요</div>';
   OT[g]=x=>`<b>${o.tip?o.tip(x):lab(x)}</b> · 합계 ${onum(tot(x))}`+ser.slice().reverse().map(z=>val(z,x)?`<br><span style="color:${z.c}">${z.n} ${onum(val(z,x))}</span>`:'').join('');
   const [ym,st]=nice(Math.max(4,...xs.map(tot)));let s='',en=n-1;while(en>0&&!tot(xs[en]))en--;const lx0=xs[en];
@@ -1213,20 +1213,20 @@ function wstack(g,xs,ser,o){   // 누적 막대: 칸마다 묶음별 값 + 맨 �
     xs.forEach((x,i)=>{const y=T+i*rh;let cx=L;
       if(i&&x.slice(0,4)!==xs[i-1].slice(0,4))s+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#4a5866" stroke-dasharray="3 3"/>`;
       s+=`<text x="${L-7}" y="${y+rh*.7}" text-anchor="end" fill="#fff" font-size="14" font-weight="700">${lab(x)}</text>`;
-      ser.forEach(z=>{const v=val(z,x),w=X(v);if(!v)return;s+=`<rect x="${cx}" y="${y+3}" width="${w}" height="${rh-6}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;if(txW(ft(v),12.5)<w-3)s+=`<text x="${cx+w/2}" y="${y+rh*.68}" text-anchor="middle" fill="#0f1419" font-size="12.5" font-weight="800">${ft(v)}</text>`;cx+=w});
-      s+=`<text x="${cx+5}" y="${y+rh*.72}" fill="${i===n-1?'#FFCB05':'#fff'}" font-size="15" font-weight="800">${ft(tot(x))}</text><rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`});
+      ser.forEach(z=>{const v=val(z,x),w=X(v);if(!v)return;s+=`<rect x="${cx}" y="${y+3}" width="${w}" height="${rh-6}" fill="${z.c}"${po(x)} class="wseg" data-og="${g}" data-om="${x}"/>`;if(txW(ft(v),12.5)<w-3)s+=`<text x="${cx+w/2}" y="${y+rh*.68}" text-anchor="middle" fill="#0f1419" font-size="12.5" font-weight="800">${ft(v)}</text>`;cx+=w});
+      s+=`<text x="${cx+5}" y="${y+rh*.72}" fill="${i===n-1?'#FFCB05':'#fff'}" font-size="15" font-weight="800">${ft(tot(x))}${pt[x]?`<tspan font-size="12.5" dx="5">${pt[x]}</tspan>`:''}</text><rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${x}"/>`});
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H.toFixed(0)}">${s}${F.s}</svg></div>`}
-  const fn=19,nm=ser.map(z=>cutW(z.n,fn,190)),NW=Math.max(...nm.map(t=>txW(t,fn))),W=1100,H=o.h?o.h+80:560,L=64,R=NW+18,T=60,B=104,pw=W-L-R,ph=H-T-B,sl=pw/n,bw=sl*.8,Y=v=>ph*v/ym,E=[];
+  const fn=19,nm=ser.map(z=>cutW(z.n,fn,190)),NW=Math.max(...nm.map(t=>txW(t,fn))),W=1100,H=o.h?o.h+80:560,L=64,R=o.R||NW+18,T=60,B=104,pw=W-L-R,ph=H-T-B,sl=pw/n,bw=sl*(o.bw||.8),Y=v=>ph*v/ym,E=[];
   for(let v=0;v<=ym+1e-9;v+=st){const y=T+ph-Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${v?.08:.25}"/><text x="${L-8}" y="${y+5}" text-anchor="end" fill="#fff" font-size="16" font-weight="700">${(o.f||tick)(v)}</text>`}
   const fs=Math.min(21,Math.max(15,(sl-2)/Math.max(...xs.map(x=>txW(ft(tot(x)),1))))),put=[],yh=yrHide(xs,sl,66);let t='';
   xs.forEach((x,i)=>{const x0=L+i*sl+(sl-bw)/2,cx=x0+bw/2;let y=T+ph;
     if(i===0||x.slice(0,4)!==xs[i-1].slice(0,4)){if(i)s+=`<line x1="${L+i*sl}" x2="${L+i*sl}" y1="${T-36}" y2="${H-B+92}" stroke="#4a5866" stroke-dasharray="4 4"/>`;
       if(!yh.has(i))s+=`<text x="${L+i*sl+6}" y="${T-24}" fill="#fff" font-size="18" font-weight="800">${x.slice(0,4)}년</text>`}
     ser.forEach((z,j)=>{const v=val(z,x),hh=Y(v);if(!v)return;y-=hh;
-      s+=`<rect x="${x0}" y="${y}" width="${bw}" height="${hh}" fill="${z.c}" class="wseg" data-og="${g}" data-om="${x}"/>`;if(i===en)E.push({t:nm[j],c:z.c,y:y+hh/2,a:kk(z)});
+      s+=`<rect x="${x0}" y="${y}" width="${bw}" height="${hh}" fill="${z.c}"${po(x)} class="wseg" data-og="${g}" data-om="${x}"/>`;if(i===en)E.push({t:nm[j],c:z.c,y:y+hh/2,a:kk(z)});
       const q=Math.min(17,(bw-2)/txW(ft(v),1),hh*.95);if(q>=9.5)s+=`<text x="${cx}" y="${y+hh/2+q*.36}" text-anchor="middle" fill="#0f1419" font-size="${q.toFixed(1)}" font-weight="800">${ft(v)}</text>`});
     const tt=tot(x),last=i===n-1,w=txW(ft(tt),fs);let ty=y-7;for(let k=0;k<4;k++){const c=put.find(p=>Math.abs(p.x-cx)<(p.w+w)/2+.5&&Math.abs(p.y-ty)<fs*.86);if(!c)break;ty=c.y-fs*.9}put.push({x:cx,y:ty,w});
-    if(tt)t+=sTxt(cx,ty,ft(tt),fs,last?'#FFCB05':'#fff');
+    if(tt)t+=sTxt(cx,ty,ft(tt),fs,last?'#FFCB05':'#fff');if(tt&&pt[x])t+=sTxt(cx+w/2+5,ty,pt[x],15,'#fff','','start');
     const lx=cx+6,ly=H-B+12;s+=`<text x="${lx}" y="${ly}" transform="rotate(-90 ${lx} ${ly})" text-anchor="end" fill="#fff" font-size="${Math.min(17,sl*.62).toFixed(1)}" font-weight="700">${lab(x)}</text>`;
     t+=`<rect x="${L+i*sl}" y="${T-24}" width="${sl}" height="${ph+24}" class="ohit" data-og="${g}" data-om="${x}"/>`});
   s+=t+endNames(E,W-NW-3,fn,T-10,T+ph+12)+zoomStrip('o-'+g,xs,'slot',L,pw,H-B+4,H,T,T+ph);return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
@@ -1426,7 +1426,7 @@ function sYoy(g,ms,vals,o={}){   // 꺾은선 하나(전년비·비중 등): 범
         t+=mark(m,v,p.x,p.y,6,last)+sTxt(p.x+(right?11:-11),p.y+5.5,f(v),16,last?'#FFCB05':'#fff','',right?'start':'end')}
       t+=`<rect x="0" y="${y}" width="${W}" height="${rh}" class="ohit" data-og="${g}" data-om="${m}"/>`});
     return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}${t}${sStrip(g,ms,W,8,W-16,yb+8)}</svg></div>`}
-  const {W,L,R}=S_PC,T=56,ph=340,B=104,H=T+ph+B,yb=T+ph,pw=W-L-R,sl=pw/n,pad=34,Y=v=>yb-pad-(ph-2*pad)*(cl(v)-lo)/(hi-lo);
+  const {W,L}=S_PC,R=o.R||S_PC.R,T=56,ph=340,B=104,H=T+ph+B,yb=T+ph,pw=W-L-R,sl=pw/n,pad=34,Y=v=>yb-pad-(ph-2*pad)*(cl(v)-lo)/(hi-lo);
   for(let v=lo;v<=hi;v+=stp)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v===0?.35:.07}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end" fill="#c5cdd6" font-size="16" font-weight="700">${v}</text>`;
   s+=sAxisX(ms,T,yb,sl,lab);
   const P=ms.map((m,i)=>vals[m]==null?null:{x:L+(i+.5)*sl,y:Y(vals[m])}),fs=Math.min(22,Math.max(16,sl*.5)),put=[];s+=seg(P);
@@ -1441,17 +1441,25 @@ function sYoy(g,ms,vals,o={}){   // 꺾은선 하나(전년비·비중 등): 범
     t+=`<rect x="${L+i*sl}" y="${T-30}" width="${sl}" height="${ph+30}" class="ohit" data-og="${g}" data-om="${m}"/>`});
   return `<div class="owrap"><svg viewBox="0 0 ${W} ${H}">${s}${t}${zoomStrip('o-'+g,ms,'slot',L,pw,yb+4,H,T,yb)}</svg></div>`}
 function shipBody(id,d){
-  const g='sh_'+id,M=d.m,all=[];
+  const g='sh_'+id,M=d.m,M2=d.m2,all=[];
   const k0=Object.keys(M).sort().find(k=>(M[k][2]||0)>0)||'2024-01',s0=k0>'2024-01'?k0:'2024-01';for(let y=+s0.slice(0,4),m=+s0.slice(5);`${y}-${String(m).padStart(2,'0')}`<=Object.keys(M).sort().pop();m++){if(m>12){y++;m=1}all.push(`${y}-${String(m).padStart(2,'0')}`)}
-  const ms=visMonths(all),T=m=>(M[m]||[0,0,0])[2],big=Math.max(...all.map(T))>=3000,V={},yoy={};
-  all.forEach(m=>{V[m]=big?T(m)/1000:T(m);const p=(+m.slice(0,4)-1)+m.slice(4);if(T(p)>=20)yoy[m]=(T(m)/T(p)-1)*100});
-  const pi=v=>(v>0?'+':'')+Math.round(v).toLocaleString()+'%',hasY=ms.some(m=>yoy[m]!=null),ck=(d.checked||'').split('-');
-  OT[g]=m=>{const r=M[m]||[0,0,0];return `<b>${ymLab(m)}</b><br>무게 ${onum(r[2])}톤 · ${onum(r[0])}건 · 20피트 컨테이너 ${onum(r[1])}개 분량`+(yoy[m]!=null?`<br>작년 같은 달보다 <b>${pi(yoy[m])}</b>`:'')};
-  const P=(t,u,b)=>oPanel(t,u,b),F=esc(d.flow||d.title);
-  return P(`${F} 월별 해상 화물 무게`,`(단위: ${big?'천 톤':'톤'})`,sBars(g,ms,V,big))
-   +(hasY?P(`${F} 해상 화물 무게 전년비`,'(단위: %)',sYoy(g,ms,yoy)):'')
-   +`<section class="panel ship-note"><p>${[esc(d.who),'배로 온 화물만 셌어요. 비행기로 온 건 빠져 있고, 무게에는 포장도 들어가요.','최근 1~2개월은 자료가 늦게 붙어서 숫자가 더 늘 수 있어요.',
-      hasY?'전년비는 자체 계산이에요. ▲▼는 80%보다 크거나 -20%보다 작은 달이고, 작년 같은 달이 20톤보다 적으면 비워 뒀어요.':`전년비 차트는 작년 숫자가 생기는 ${ymLab((+all[0].slice(0,4)+1)+all[0].slice(4))}부터 나와요.`,
+  const hid=S.wmHide||new Set(),on=M2?d.names.map(n=>!hid.has(n)):[true],Z=[0,0,0];   // 범례로 끈 갈래는 합계·전년비에서도 뺌
+  const R_=m=>{const a=on[0]?M[m]||Z:Z,b=M2&&on[1]?M2[m]||Z:Z;return a.map((v,i)=>v+b[i])},ck=(d.checked||'').split('-');
+  const cut=M2&&ck.length===3&&+ck[2]<new Date(+ck[0],+ck[1],0).getDate()?ck[0]+'-'+ck[1]:'';   // 자료 날짜가 그 달 끝보다 앞이면 덜 찬 달
+  const ms=visMonths(all),T=m=>R_(m)[2],big=Math.max(...all.map(T))>=3000,V={},yoy={};
+  all.forEach(m=>{V[m]=big?T(m)/1000:T(m);const p=(+m.slice(0,4)-1)+m.slice(4);if(m!==cut&&T(p)>=20)yoy[m]=(T(m)/T(p)-1)*100});
+  const pi=v=>(v>0?'+':'')+Math.round(v).toLocaleString()+'%',hasY=ms.some(m=>yoy[m]!=null);
+  const P=(t,u,b)=>oPanel(t,u,b),F=esc(d.flow||d.title);let bars,yo={};
+  if(M2){const R=Math.max(...d.names.map(n=>txW(n,19)))+18,ser=[M,M2].map((q,i)=>({n:d.names[i],c:wcol(d.names[i]),v:Object.fromEntries(all.map(m=>[m,(q[m]||Z)[2]]))}));
+    bars=wlegend(d.names)+wstack(g,ms,ser,{R,bw:.92,part:cut?{[cut]:`${+ck[2]}일까지`}:{}});
+    const top=Math.max(0,...ms.map(m=>yoy[m]||0));yo={R,lo:-100,hi:top>300?700:300,step:100}}   // 막 크는 중이라 80% 눈금으로는 전부 넘침
+  else bars=sBars(g,ms,V,big);
+  OT[g]=m=>{const r=R_(m);return `<b>${ymLab(m)}</b>${m===cut?` · ${+ck[2]}일까지`:''}<br>무게 ${onum(r[2])}톤 · ${onum(r[0])}건 · 20피트 컨테이너 ${onum(r[1])}개 분량`
+    +(M2&&on[0]&&on[1]?d.names.map((n,i)=>`<br><span style="color:${wcol(n)}">${esc(n)} ${onum(((i?M2:M)[m]||Z)[2])}톤</span>`).reverse().join(''):'')+(yoy[m]!=null?`<br>작년 같은 달보다 <b>${pi(yoy[m])}</b>`:'')};
+  return P(`${F} 월별 해상 화물 무게`,`(단위: ${big?'천 톤':'톤'})`,bars)
+   +(hasY?P(`${F} 해상 화물 무게 전년비`,'(단위: %)',sYoy(g,ms,yoy,yo)):'')
+   +`<section class="panel ship-note"><p>${[esc(d.who),...(d.notes||[]).map(esc),'배로 온 화물만 셌어요. 비행기로 온 건 빠져 있고, 무게에는 포장도 들어가요.','최근 1~2개월은 자료가 늦게 붙어서 숫자가 더 늘 수 있어요.',
+      hasY?`전년비는 자체 계산이에요. ▲▼는 ${yo.hi||80}%보다 크거나 ${yo.lo??-20}%보다 작은 달이고, 작년 같은 달이 20톤보다 적으면 비워 뒀어요.${M2?' 배가 몰리는 달이 해마다 달라서 한 달보다 여러 달을 합쳐 보는 게 맞아요.':''}`:`전년비 차트는 작년 숫자가 생기는 ${ymLab((+all[0].slice(0,4)+1)+all[0].slice(4))}부터 나와요.`,
       `자료: 미국 세관 공개 선적 자료(<a href="${d.source}" target="_blank" rel="noopener">임포트예티</a>)${ck.length===3?` · ${ck[0].slice(2)}년 ${+ck[1]}월 ${+ck[2]}일 확인`:''}`].join('<br>')}</p></section>`;
 }
 function ohover(e,on){const h=e.target.closest&&e.target.closest('.ohit');if(!h)return;const g=h.dataset.og,m=h.dataset.om,tip=$('#otip');
