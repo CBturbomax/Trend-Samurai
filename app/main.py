@@ -246,6 +246,8 @@ def _boot_run(box):
     cache.start()   # 새 자료가 온 키워드만 뒤에서 다시 계산
     threading.Thread(target=refresh_rank, daemon=True).start()
     threading.Thread(target=tg_job, daemon=True).start()
+    from . import webvisits
+    threading.Thread(target=webvisits.once, args=("muse.ai",), daemon=True).start()   # 월별 방문자 수, 딱 한 번(1달러, 무료 크레딧)
     threading.Thread(target=worker.refresh_current, daemon=True).start()   # 재시작해도 이번 달 숫자가 오래 묵지 않게
     sched.start()
     box["sched"] = sched
@@ -1065,6 +1067,13 @@ def visits_account():
     """Apify 요금제·이번 달 사용액(돈 안 드는 확인)."""
     from . import webvisits
     return webvisits.account()
+
+
+@app.get("/api/visits/muse")
+def visits_muse():
+    """받아 둔 muse.ai 월별 방문자 수(읽기만)."""
+    from . import webvisits
+    return webvisits.state("muse.ai")
 
 
 @app.get("/api/baidu/shot")
