@@ -699,10 +699,16 @@ def refresh(kid: int):
     return {"ok": True}
 
 
+BEAUTY = "https://cbturbomax.github.io"   # 뷰티사무라이 '업계 트렌드' 칸이 화면에서 바로 읽어 감(12/23 CB 허락: 실리콘투 화물 하나만, 읽기만)
+
+
 @app.get("/api/other/{name}")
-def other_get(name: str):
+def other_get(name: str, res: Response):
     if name not in other.DATA:
         raise HTTPException(404, "없는 지표")
+    if name == "ship_silicon2":
+        res.headers["Access-Control-Allow-Origin"] = BEAUTY
+        res.headers["Vary"] = "Origin"
     return other.DATA[name]()
 
 
