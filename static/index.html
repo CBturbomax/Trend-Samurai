@@ -4,16 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trend Samurai</title><meta property="og:title" content="Trend Samurai"><meta name="apple-mobile-web-app-title" content="Trend Samurai"><meta name="application-name" content="Trend Samurai">
-<link rel="icon" href="/static/samurai-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=42dot+Sans:wght@300..800&display=swap" rel="stylesheet">
+<link rel="icon" href="/static/icon-64.png">
+<link rel="preload" href="/static/42dot-ui-1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/api/keywords" as="fetch" crossorigin><link rel="preload" href="/api/alerts" as="fetch" crossorigin><link rel="preload" href="/api/high_log" as="fetch" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=42dot+Sans:wght@300..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style id="css">
+/* 화면에 나오는 글자만 담은 42dot Sans 한 파일(scripts/make_font.py). 여기 없는 글자는 위 구글 글꼴이 채움 */
+@font-face{font-family:"42dot UI";src:url(/static/42dot-ui-1.woff2) format("woff2");font-weight:300 800;font-display:swap;unicode-range:U+20-7E,U+A3,U+A5,U+B0-B3,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+203B,U+20A9,U+20AC,U+2103,U+2190-2193,U+25A0-25A1,U+25B2,U+25BC,U+25CB,U+25CF,U+2605-2606,U+266A,U+300C-300F,U+AC00-AC01,U+AC04,U+AC08,U+AC10,U+AC12,U+AC14-AC15,U+AC19,U+AC1C,U+AC24,U+AC31,U+AC70,U+AC74,U+AC78,U+AC80,U+AC83,U+AC8C,U+AC90,U+AC9F,U+ACA8-ACA9,U+ACAC,U+ACB0,U+ACB9,U+ACBD,U+ACC4,U+ACE0,U+ACE8,U+ACF3,U+ACF5,U+ACFC,U+AD00,U+AD04,U+AD11,U+AD50,U+AD6C-AD6D,U+AD70,U+AD74-AD75,U+ADDC,U+ADE0,U+ADF8,U+ADFC,U+AE00,U+AE08-AE09,U+AE0B,U+AE30,U+AE34,U+AE38,U+AE40,U+AE43,U+AE4C,U+AE68,U+AEBC,U+AEBE,U+AED8,U+AF2C-AF2D,U+AF34,U+AF49,U+AFBC,U+AFC8,U+B00C,U+B044,U+B048,U+B04A,U+B04C,U+B05D,U+B07C,U+B098,U+B09C,U+B0A0,U+B0A8-B0A9,U+B0AE,U+B0B4,U+B0B8,U+B0C4,U+B0D0,U+B108-B109,U+B110,U+B118,U+B123-B125,U+B12C,U+B140,U+B144,U+B178,U+B188,U+B18D,U+B192,U+B204,U+B208,U+B20C,U+B220,U+B290,U+B294,U+B298,U+B2A5-B2A6,U+B2C8-B2C9,U+B2CC,U+B2D0,U+B2DB,U+B2DD,U+B2E4,U+B2E8,U+B2EC-B2ED,U+B2F4-B2F5,U+B2F9,U+B300,U+B313,U+B354,U+B358,U+B35C,U+B369,U+B36E,U+B370,U+B378,U+B3C4-B3C5,U+B3C8,U+B3CC,U+B3D9,U+B3FC,U+B418,U+B41C,U+B428,U+B450,U+B454,U+B458,U+B460,U+B480,U+B4A4,U+B4DC,U+B4E0,U+B4E4,U+B4E6,U+B4F1,U+B514,U+B518,U+B525,U+B527,U+B529-B52A,U+B530,U+B54C,U+B5A1,U+B610-B611,U+B700,U+B72C,U+B73B,U+B744,U+B77C,U+B780,U+B791,U+B798-B799,U+B79C,U+B7A9,U+B7AB,U+B7B5,U+B7C9,U+B7EC-B7ED,U+B7FC-B7FD,U+B800,U+B808,U+B80C,U+B810,U+B824-B825,U+B828,U+B837-B838,U+B840,U+B844,U+B85C-B85D,U+B860,U+B864,U+B86C,U+B8CC,U+B8E8-B8E9,U+B8F0,U+B8F8-B8F9,U+B904,U+B93C,U+B958,U+B974,U+B978,U+B97C,U+B984,U+B9AC-B9AD,U+B9B0,U+B9B4,U+B9BC,U+B9C1,U+B9C8-B9C9,U+B9CC,U+B9CE,U+B9D0,U+B9DB,U+B9DE,U+B9E4-B9E5,U+B9E8,U+BA38,U+BA3C,U+BA40,U+BA48,U+BA4D,U+BA54-BA55,U+BA58,U+BA70,U+BA74,U+BA85,U+BA87,U+BAA8-BAA9,U+BAAC,U+BAB0,U+BABB,U+BB34,U+BB36,U+BB38,U+BB3B-BB3C,U+BBA4,U+BBC0,U+BBF8,U+BBFC,U+BBFF-BC00,U+BC0D,U+BC11,U+BC14-BC16,U+BC18,U+BC1B-BC1C,U+BC24,U+BC29,U+BC30-BC31,U+BC38,U+BC84,U+BC88,U+BC8C,U+BC94-BC95,U+BCA0,U+BCA4,U+BCC0,U+BCC4,U+BCCD,U+BCF4-BCF6,U+BCF8,U+BCFC,U+BD04,U+BD09,U+BD24,U+BD80-BD81,U+BD84,U+BD88,U+BD99,U+BDF0,U+BE0C,U+BE14,U+BE44,U+BE48,U+BE4C,U+BE59,U+BE60,U+BE7C,U+BE80,U+BE84,U+BE8C,U+BE90,U+BFD0,U+C090,U+C0AC-C0AD,U+C0B0,U+C0BC,U+C0C1,U+C0C8-C0C9,U+C0DD,U+C0E4,U+C0F7,U+C11C,U+C11E,U+C120,U+C124,U+C131,U+C138,U+C13C,U+C140,U+C148,U+C14C,U+C158,U+C18C-C18D,U+C190,U+C194,U+C1A1,U+C1FC,U+C218-C219,U+C21C,U+C228,U+C22B,U+C250,U+C26C,U+C27C,U+C288,U+C290,U+C2A4,U+C2AC,U+C2B7,U+C2DC-C2DD,U+C2E0,U+C2E4,U+C2EC-C2ED,U+C2F1,U+C2F8,U+C2FC,U+C313,U+C368,U+C3F8,U+C4F0,U+C4F4,U+C4F8,U+C500,U+C528-C529,U+C52C,U+C544,U+C548,U+C54A,U+C54C,U+C554,U+C558-C559,U+C55E,U+C560-C561,U+C564,U+C57C-C57D,U+C591,U+C5B4,U+C5B8-C5B9,U+C5BC,U+C5C4-C5C6,U+C5C8-C5C9,U+C5D0-C5D1,U+C5D4,U+C5D8,U+C5EC-C5ED,U+C5F0,U+C5F4,U+C5FC,U+C600-C601,U+C606,U+C608,U+C624,U+C628,U+C62C,U+C634-C635,U+C640,U+C644,U+C654-C655,U+C678,U+C67C,U+C694,U+C698,U+C6A9,U+C6B0,U+C6B4,U+C6B8,U+C6C0,U+C6C3,U+C6CC,U+C6D0,U+C6D4,U+C6E8,U+C704,U+C708,U+C719,U+C720,U+C728,U+C73C,U+C740,U+C744,U+C74C,U+C751,U+C758,U+C774-C775,U+C778,U+C77C-C77D,U+C784-C785,U+C787-C788,U+C790-C791,U+C798,U+C7A0-C7A1,U+C7A5,U+C7AC,U+C7B0,U+C7BC,U+C800-C801,U+C804,U+C808,U+C810-C811,U+C815,U+C81C,U+C824,U+C838,U+C84C,U+C870,U+C874,U+C880-C881,U+C885,U+C88B,U+C8FC,U+C900,U+C904,U+C90C,U+C911,U+C918,U+C950,U+C96C,U+C988-C989,U+C98C,U+C998,U+C99D,U+C9C0-C9C1,U+C9C4,U+C9C8,U+C9D0-C9D1,U+C9DC,U+C9E7,U+C9F8,U+CA61,U+CABC-CABD,U+CB48-CB49,U+CBD4,U+CC28-CC29,U+CC2C,U+CC38,U+CC3C-CC3E,U+CC44,U+CC54,U+CC57,U+CC98,U+CC9C,U+CCA9,U+CCAB,U+CCAD,U+CCB4,U+CCD0,U+CD08,U+CD18,U+CD39,U+CD5C,U+CD94-CD95,U+CD98,U+CD9C,U+CDA4,U+CDA9,U+CE20-CE21,U+CE58-CE59,U+CE60,U+CE68,U+CE74,U+CE78,U+CE90,U+CE98,U+CEA1,U+CEA3,U+CEE4,U+CEE8,U+CEEC,U+CEF4-CEF5,U+CF00,U+CF04,U+CF13,U+CF1C,U+CF2C,U+CF54,U+CF58,U+CF5C,U+CF64,U+CF69,U+CF70,U+CFE0,U+CFE4,U+D018,U+D050,U+D06C,U+D070,U+D074,U+D0A4,U+D0A8,U+D0C0-D0C1,U+D0C4,U+D0C8,U+D0D1,U+D0D5,U+D0DC-D0DD,U+D0ED,U+D0F1,U+D130,U+D14C-D14D,U+D150,U+D1A0-D1A1,U+D1A4,U+D1B0,U+D1B5,U+D22C,U+D234,U+D280,U+D284,U+D290,U+D29C,U+D2B8-D2B9,U+D2BC,U+D2C0,U+D2F0-D2F1,U+D2F4,U+D300-D301,U+D305,U+D30C-D30D,U+D310,U+D314,U+D31C,U+D328,U+D32C,U+D37C,U+D398,U+D39C,U+D3A9,U+D3C9,U+D3EC-D3ED,U+D3F0,U+D3FC,U+D45C,U+D478,U+D480,U+D488,U+D48D,U+D504,U+D50C,U+D53C-D53D,U+D540,U+D544,U+D551,U+D558,U+D55C,U+D560,U+D568-D569,U+D56B,U+D574-D575,U+D588-D589,U+D5C8,U+D5D8,U+D5E4,U+D5E8,U+D5EC,U+D600,U+D604,U+D614-D615,U+D638,U+D63C,U+D64D,U+D654-D655,U+D65C,U+D669,U+D68C,U+D69F,U+D6C4,U+D6E8,U+D720,U+D729,U+D734,U+D750,U+D788,U+D78C,U+D790,U+D798,U+FF05}
 /* TREND SAMURAI — 어닝사무라이 대시보드 테마를 따름: 각진 다크, 큰 글씨, 노랑 강조 */
 :root{--bg:#0f1419;--panel:#151b22;--panel-2:#1b232b;--line:#2a3540;--text:#ffffff;
   --yellow:#ffcb05;--blue:#5b9bd5;--orange:#ed7d31;--up:#ff5a5a;--down:#5b9bd5;
   --fs-h1:48px;--fs-h2:32px;--fs-kpi:54px;--fs-body:20px;--fs-cell:20px;--fs-head:19px;--fs-note:17px;
   --card:var(--panel);--box:var(--panel-2);--y:var(--yellow);--b:var(--blue);--o:var(--orange);--t:var(--text)}
-html{font-family:"42dot Sans","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+html{font-family:"42dot UI","42dot Sans","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
 *,*::before,*::after{font-family:inherit;box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--text)}
 body{font-size:var(--fs-body);line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
@@ -27,35 +31,16 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 .dash-head h1{font-size:var(--fs-h1);font-weight:800;letter-spacing:0;line-height:1.1}
 .brand-accent{color:#ffa826}
 .brand-by{font-size:.42em;font-weight:500;color:#8b97a3;margin-left:.2em;white-space:nowrap}
-.dash-sub{margin-top:8px;font-size:var(--fs-body);opacity:.72}
 .kpi-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--line);padding:22px 24px 20px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .kpi-label{font-size:var(--fs-note);opacity:.66;letter-spacing:.04em}
 .kpi-num{font-size:var(--fs-kpi);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
-.kpi.is-total{border-top-color:var(--text)}
-.kpi.is-done{border-top-color:var(--yellow)} .kpi.is-done .kpi-num{color:var(--yellow)}
 .kpi.is-todo{border-top-color:var(--orange)} .kpi.is-todo .kpi-num{color:var(--orange)}
 .kpi.is-blue{border-top-color:var(--blue)}
-.kgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
-.kgroup{background:var(--panel);border:1px solid var(--line);padding:10px 12px}
-.kg-title{font-weight:800;font-size:var(--fs-note);color:var(--yellow);margin-bottom:8px}
-.kg-items{display:flex;flex-wrap:wrap;gap:6px}
-.kchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel-2);padding:4px 10px 4px 8px}
-.kchip.on{background:var(--yellow);border-color:var(--yellow)} .kchip.on .kwbtn{color:#10161c}
-.kchip .kwbtn{font-weight:700;font-size:var(--fs-note);cursor:pointer;padding:0}
-.kchip input{margin:0;cursor:pointer}
 .gsel{background:var(--panel);border:1px solid var(--line);color:var(--text);font:inherit;font-size:var(--fs-note);padding:4px 8px}
-.manage{border:1px solid var(--line);background:var(--panel);padding:14px 18px}
-.manage summary{cursor:pointer;font-weight:700;opacity:.8}
 .kpi.is-red{border-top-color:var(--up)}
 .data-table tr.sec td{background:var(--panel-2);color:var(--yellow);font-weight:800;text-align:left;letter-spacing:.04em}
 .progress{display:flex;flex-direction:column;gap:12px}
-.progress-bar{display:flex;width:100%;height:34px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden}
-.progress-seg{display:flex;align-items:center;justify-content:center;font-size:var(--fs-note);font-weight:700;white-space:nowrap;overflow:hidden}
-.progress-seg.done{background:var(--yellow);color:#10161c} .progress-seg.todo{background:var(--orange);color:#10161c}
-.progress-legend{display:flex;flex-wrap:wrap;gap:26px;font-size:var(--fs-note);opacity:.8}
-.progress-legend span{display:inline-flex;align-items:center;gap:9px}
-.swatch{width:15px;height:15px;flex:none} .swatch.done{background:var(--yellow)} .swatch.todo{background:var(--orange)}
 .filters,.row{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
 .toggle-group{display:flex;flex-wrap:wrap;border:1px solid var(--line)}
 .toggle{padding:12px 22px;font-size:var(--fs-body);font-weight:700;cursor:pointer;background:var(--panel);border-right:1px solid var(--line)}
@@ -103,7 +88,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 @media(max-width:600px){
   :root{--fs-h1:34px;--fs-h2:24px;--fs-kpi:36px}
   .dash{padding:24px 12px 60px} .kpi{padding:16px 14px} .toggle,.btn{padding:10px 14px} .chart-box{padding:10px}
-  .pc{display:none} .mo{display:block}
+   .mo{display:block}
   .foot{flex-direction:column;gap:2px} .foot .src{text-align:left;white-space:normal}
   /* 연간 요약표는 폰 한 화면에 들어가게 줄임 */
   .data-table{font-size:10.5px} .data-table th{font-size:10.5px;padding:5px 2px} .data-table td{padding:5px 2px} .h-pc{display:none} .h-mo{display:inline}
@@ -121,14 +106,6 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .pstat{display:flex;flex-wrap:wrap;gap:10px}
 .pchip{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;background:var(--panel-2);border:1px solid var(--line);font-weight:700}
 .pst.ok{color:#5BD08A}.pst.ing{color:var(--yellow)}.pst.none{color:var(--dim,#888)}
-.kgroups{display:flex;flex-direction:column;gap:8px}
-.kgroup{display:flex;gap:12px;align-items:baseline;background:none;border:none;padding:0}
-.kg-title{flex:0 0 88px;margin:0;font-size:12px;color:var(--dim,#8a94a0);font-weight:700}
-.kg-items{gap:5px}
-.kchip{padding:4px 10px;background:transparent;border:1px solid var(--line);font-weight:600;font-size:13px;color:var(--text);cursor:pointer}
-.kchip.on{background:rgba(255,255,255,.06);border-width:2px;font-weight:800}
-@media (max-width:600px){.kgroup{flex-direction:column;gap:4px}.kg-title{flex:none}}
-
 /* ── 컨트롤: 세그먼트 버튼 ── */
 .filters{align-items:center;gap:10px}
 .toggle-group{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:#0d1217;border:1px solid var(--line);}
@@ -140,7 +117,6 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .btn.main{background:var(--yellow);border-color:var(--yellow);color:#10161c}
 .btn.warn{color:#ff7b72}.btn.warn:hover{border-color:#ff7b72}
 .actions{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
-.search-box input,#kw{}
 /* ── 차트 패널 ── */
 .chart-panel{border-top:2px solid var(--acc,var(--line));padding-top:18px}
 .chart-panel .panel-head{align-items:baseline}
@@ -173,24 +149,14 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .kcell.on{border-width:2px;padding:7px 9px;background:rgba(255,255,255,.04)}
 @media(max-width:640px){.kgrid{grid-template-columns:repeat(2,1fr)}.kcat{padding:8px 10px}}
 .alerts{border:1px solid var(--line);border-left:3px solid #3fb950;background:var(--panel-2);padding:10px 12px;margin-bottom:14px}
-.al-h{font-size:13px;margin-bottom:8px;color:#e8edf2}.al-h b{color:#3fb950;margin-right:4px}.al-h span{color:#8b96a2}
-.al-list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
 .al-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 6px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.05);text-align:left;cursor:pointer}
 .al-row:hover{background:rgba(255,255,255,.04)}
-.al-k{font-weight:800;font-size:13px;color:#fff;min-width:130px}
-.al-b{font-size:11px;font-weight:700;padding:2px 6px;border:1px solid}
-.al-b.high{color:#3fb950;border-color:#2f6f3a}.al-b.near{color:#d9b84a;border-color:#6b5a22}
 .kcell .hi{font-style:normal;color:#3fb950;font-size:10px;margin-left:5px}
 .alerts{margin-bottom:18px;border:0;background:none;padding:0}
 .al-head{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
 .al-head h3{font-size:15px;font-weight:800;margin:0;color:#fff}
 .al-head span{font-size:12px;color:#7d8996}
 .al-wrap{max-height:260px;overflow:auto;border:1px solid var(--line)}
-.al-table th{position:sticky;top:0;font-size:12px;padding:8px 10px;text-align:left}
-.al-table td{font-size:13px;padding:7px 10px;text-align:left;font-weight:600}
-.al-table td:first-child{font-weight:800;color:#fff}
-.al-table td.up{color:#3fb950}.al-table td.nr{color:#d9b84a}
-.al-tr{cursor:pointer}.al-tr:hover td{background:rgba(255,255,255,.03)}
 .al-head{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
 .al-head h3{font-size:14px;font-weight:800;letter-spacing:.02em;margin:0 10px 0 0;color:#fff}
 .al-k1{font-size:18px;font-weight:800;color:#3fb950;font-variant-numeric:tabular-nums}.al-k2{font-size:18px;font-weight:800;color:#d9b84a;margin-left:6px;font-variant-numeric:tabular-nums}
@@ -203,14 +169,14 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .mx th.r,.mx td.r{text-align:right}
 .mx td{padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.04);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mx tr{cursor:pointer}.mx tbody tr:hover td{background:rgba(255,255,255,.035)}
-.mx-k{font-weight:800;color:#fff}.mx-c{color:#7d8996;font-size:12px}.mx-d{color:#8b96a2;font-variant-numeric:tabular-nums;font-size:12px}
+.mx-k{font-weight:800;color:#fff}.mx-c{color:#7d8996;font-size:12px}
 .mx td.mx-h,.mx td.mx-p,.mx td.mx-n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .mx td.mx-h{color:#3fb950;background:rgba(63,185,80,.08)}.mx td.mx-p{color:#d9b84a}.mx td.mx-n{color:#3a4550}
 .al-row{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;align-items:start}.al-row>.al-wrap{min-width:0}
 .al-log{min-width:0;max-height:340px;overflow:auto;border:1px solid var(--line);background:#0f1419;scrollbar-width:thin;scrollbar-color:#2e3a46 transparent}
 .al-log h4{position:sticky;top:0;z-index:1;margin:0;background:#161d24;color:#c9d1d9;font-size:14px;font-weight:800;padding:10px 14px;border-bottom:1px solid var(--line)}
 .lg-day{padding:10px 14px 4px;color:#8b96a2;font-size:13px;font-weight:800}
-.lg-i{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 14px;font-size:15px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.03)}
+.lg-i{content-visibility:auto;contain-intrinsic-size:auto 42px;display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 14px;font-size:15px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.03)}
 .lg-i:hover{background:rgba(255,255,255,.035)}
 .lg-k{color:#fff;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lg-m{display:inline-flex;align-items:center;gap:5px;color:#c9d1d9;font-weight:600}.lg-m svg{width:20px;height:20px}
@@ -228,7 +194,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .kcell{font-size:16px;padding:13px 14px;gap:10px}.kcell em{font-size:13px;min-width:20px}.kcell small{font-size:13px}.kcell.on{padding:12px 13px}
 .al-head h3{font-size:19px}.al-k1,.al-k2{font-size:22px}.al-l{font-size:14px}
 .al-wrap{max-height:320px}
-.mx{font-size:15px}.mx th{font-size:13px;padding:10px 14px}.mx td{padding:10px 14px}.mx-c,.mx-d{font-size:14px}
+.mx{font-size:15px}.mx th{font-size:13px;padding:10px 14px}.mx td{padding:10px 14px}.mx-c{font-size:14px}
 .chart-panel h2{font-size:20px}
 .lg{font-size:14px;padding:6px 12px}
 .empty-chart svg{display:block;width:100%;height:auto}
@@ -244,11 +210,10 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .mx td.mx-h{background:rgba(46,160,67,.22);color:#56d364;font-weight:800}
 .mx td.mx-p{background:rgba(210,153,34,.13);color:#e3b341;font-weight:800}
 .mx td.mx-n{color:#2f3a45}
-.mx td.mx-d{border-left:1px solid var(--line)}
 .mx tbody tr:nth-child(even) td{background-color:rgba(255,255,255,.015)}
 .mx tbody tr:nth-child(even) td.mx-h{background:rgba(46,160,67,.22)}.mx tbody tr:nth-child(even) td.mx-p{background:rgba(210,153,34,.13)}
 @media(max-width:640px){.mx th.mh span{display:none}.mx th.mh .ico{margin:0}}
-.kcell{position:relative;padding:12px 14px 14px;align-items:center}
+.kcell{content-visibility:auto;contain-intrinsic-size:auto 66px;position:relative;padding:12px 14px 14px;align-items:center}
 .kc-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .kc-n{font-size:16px;font-weight:800;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kc-s{font-size:11.5px;font-weight:600;color:#7d8996;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -262,16 +227,12 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .owrap{position:relative}.owrap svg{width:100%;height:auto;display:block}
 svg .obar{fill:#5B9BD5}svg .obar.est{fill:#3a5a78}svg .obar.last{fill:#FFCB05}svg .obar.ohl{fill:#FFCB05}
 svg .opt{fill:#5B9BD5;stroke:#161d25;stroke-width:2}svg .opt.last{fill:#FFCB05}svg .opt.ohl{fill:#FFCB05;r:8}
-svg .olab.hide{display:none}svg .olab.hide.ohl{display:inline;fill:#FFCB05}
 svg .ohit{fill:transparent;cursor:pointer}
 svg .wpt.ohl{r:8;stroke:#fff;stroke-width:2}svg .wbar.ohl{fill:#FFCB05}svg .wseg.ohl{stroke:#fff;stroke-width:2.5}
 .wtbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}.wtbl th,.wtbl td{border-bottom:1px solid rgba(255,255,255,.06);padding:6px 8px;text-align:left}.wtbl td.n{text-align:right;font-variant-numeric:tabular-nums}.wtbl tr.mv td{background:rgba(255,203,5,.08)}
 @media(max-width:640px){.wtbl{font-size:11.5px}.wtbl th,.wtbl td{padding:4px 3px}}
 #otip{position:fixed;pointer-events:none;background:#0b0f13;border:1px solid var(--yellow);color:#fff;padding:8px 12px;font-size:14px;line-height:1.5;display:none;z-index:50;white-space:nowrap}
 #otip b{color:var(--yellow)}
-.okpi{display:flex;flex-wrap:wrap;gap:28px;margin:6px 0 2px}.okpi div{display:flex;flex-direction:column}
-.okpi span{font-size:13px;color:#7d8996;font-weight:600}.okpi strong{font-size:30px;font-weight:800;color:#fff}.okpi strong.y{color:var(--yellow)}
-@media(max-width:640px){.okpi{gap:16px}.okpi strong{font-size:22px}}
 /* 해상 화물(임포트예티): 제목이 차트 안 글씨보다 확실히 크게 */
 .ship-note p{font-size:17px;line-height:1.75;color:#fff;word-break:keep-all}.ship-note a{color:#9ecbff}
 @media(max-width:640px){.ship-note p{font-size:15px}}
@@ -308,7 +269,7 @@ svg .enm{cursor:pointer}
 <body>
 <main class="dash">
 <header class="dash-head">
-  <img class="brand-mark" src="/static/samurai-icon.png" alt="">
+  <img class="brand-mark" src="/static/mark-204.webp" width="68" height="68" alt="">
   <div><h1>Trend <span class="brand-accent">Samurai</span> <span class="brand-by">by CB</span></h1></div>
   <a href="/cands" style="margin-left:auto;color:#9ecbff;font-size:14px;text-decoration:none;border:1px solid #30363d;border-radius:6px;padding:6px 12px">➕ 추가 후보</a>
 </header>
@@ -340,8 +301,10 @@ async function apiC(u,cb){let c=null,old=null;
     if(t!==old){if(c)c.put(u,new Response(t)).catch(()=>{});cb(JSON.parse(t),false)}}
   catch(e){if(old==null)throw e}}   // 서버를 새로 올리는 중이어도 저장분은 보임
 const PAL=['#5B9BD5','#ED7D31','#70C1B3','#C792EA','#E06C75','#9CCC65','#4DD0E1','#B0BEC5'], Y='#FFCB05';
-const S={sel:[],geo:'WW',pgeo:'AVG',unit:'total',kid:null,data:null,tab:'reddit',range:'all',allLabels:false,cmp:new Set(),cmpData:{},liteData:{},hidden:{}};
+const S={sel:[],geo:'WW',pgeo:'AVG',unit:'total',kid:null,data:null,tab:'reddit',range:'all',cmpData:{},liteData:{},hidden:{}};
 const REG={};
+/* 바뀐 데만 그림: 같은 내용이면 화면을 건드리지 않음(목록·차트를 통째로 다시 그리는 게 가장 느린 일이었음). innerHTML 대신 늘 이걸로 */
+const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h}};
 
 /* ───── 숫자·날짜 ───── */
 /* 숫자 표기: 10 이상은 소수점 없이, 한 자리 수만 소수점 한 자리까지(정수는 그대로) */
@@ -360,7 +323,6 @@ function zoomCut(id,keys){const z=S.zoom[id];if(!z||!keys||keys.length<3)return 
 function zoomStrip(id,keys,mode,L,pw,y0,y1,pT,pB){const k='z'+(++zc);ZK[k]={id,keys,mode,L,pw,pT,pB};
   return `<rect class="zx" data-zk="${k}" x="${L-12}" y="${y0}" width="${pw+24}" height="${y1-y0}" fill="transparent" style="cursor:ew-resize;touch-action:none"/>`}
 function zIdx(r,x){const n=r.keys.length,t=(x-r.L)/r.pw;return Math.max(0,Math.min(n-1,r.mode==='slot'?Math.floor(t*n):Math.round(t*(n-1))))}
-function zX(r,i){const n=r.keys.length;return r.mode==='slot'?r.L+r.pw*i/n:r.L+(n>1?r.pw*i/(n-1):r.pw/2)}
 const ZD={};
 function zPt(svg,e){const b=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal;return (e.clientX-b.left)/b.width*vb.width}
 document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest('.zx');if(!el)return;const r=ZK[el.dataset.zk];if(!r)return;
@@ -496,6 +458,7 @@ function hover(e){const svg=e.target.closest&&e.target.closest('.pcwrap svg');if
   const r=REG[svg.dataset.id];if(!r||!r.g)return;const {W,L,R,T,H,B,ym}=r.g,pw=W-L-R,ph=H-T-B,b=svg.getBoundingClientRect(),n=r.months.length;
   const cx=(e.touches?e.touches[0].clientX:e.clientX);
   const i=Math.max(0,Math.min(n-1,Math.round(((cx-b.left)/b.width*W-L)/pw*(n-1)))),x=L+(n>1?i/(n-1):.5)*pw,m=r.months[i];
+  if(svg._i===i)return;svg._i=i;   // 같은 점 위에서 움직이는 동안은 다시 그리지 않음
   const Yv=v=>T+ph-v/ym*ph;
   const gl=svg.querySelector('.guide');gl.setAttribute('x1',x);gl.setAttribute('x2',x);gl.style.display='';
   svg.querySelector('.hov').innerHTML=r.series.filter(s=>s.pts[m]!=null).map(s=>`<circle cx="${x}" cy="${Yv(s.pts[m])}" r="4.5" fill="${s.color}" stroke="#fff" stroke-width="1.5"/>`).join('');
@@ -503,10 +466,10 @@ function hover(e){const svg=e.target.closest&&e.target.closest('.pcwrap svg');if
   const F=m===r.o.cur&&!r.o.index&&!r.o.daily?curF():null;
   tip.innerHTML=`<div class="tip-h">${isWeekly(r.months)?wkRange(m):m}${m===r.o.cur?' · '+(r.o.upto||uptoL()):''}</div>`+r.series.filter(s=>s.pts[m]!=null).sort((a,b)=>b.pts[m]-a.pts[m]).map(s=>`<div class="tip-r"><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${fmt(s.pts[m])}${F?` → ${fmt(Math.round(s.pts[m]*F))}`:''}</b></div>`).join('');
   tip.style.display='block';const px=x/W*b.width;tip.style.left=Math.max(0,px>b.width/2?px-tip.offsetWidth-14:px+14)+'px'}
-function unhover(svg){svg.querySelector('.guide').style.display='none';svg.querySelector('.hov').innerHTML='';svg.parentNode.querySelector('.tip').style.display='none'}
+function unhover(svg){svg._i=null;svg.querySelector('.guide').style.display='none';svg.querySelector('.hov').innerHTML='';svg.parentNode.querySelector('.tip').style.display='none'}
 document.addEventListener('mousemove',hover);document.addEventListener('touchmove',hover,{passive:true});document.addEventListener('touchstart',hover,{passive:true});
 document.addEventListener('mouseout',e=>{const svg=e.target.closest&&e.target.closest('.pcwrap svg');if(svg&&!svg.contains(e.relatedTarget))unhover(svg)});
-addEventListener('resize',()=>{clearTimeout(S.rz);S.rz=setTimeout(()=>render(),200)});
+let wasMob=oMobile();addEventListener('resize',()=>{clearTimeout(S.rz);S.rz=setTimeout(()=>{if(oMobile()!==wasMob){wasMob=oMobile();render()}},200)});   // 차트는 PC·폰 두 모양뿐. 폰은 주소줄이 접힐 때마다 resize 가 와서 스크롤만 해도 전부 다시 그렸음
 
 /* ───── 지표 계산 ───── */
 function ownSeries(d,idx){ // idx 0=글, 1=댓글 → 하루 평균
@@ -520,8 +483,6 @@ function totalOf(name,list){return[{name,color:Y,bold:true,isTotal:true,pts:{}},
 function sumSeries(name,list,months){const pts={};months.forEach(m=>{if(list.length&&list.every(s=>s.pts[m]!=null))pts[m]=list.reduce((a,s)=>a+s.pts[m],0)});return{name,color:Y,bold:true,pts}}
 function mentionParts(d,key,pre){return Object.entries(d[key||'mentions']||{}).map(([sub,ms],i)=>({name:(pre||'')+'r/'+sub,color:PAL[i%PAL.length],pts:Object.fromEntries(Object.entries(ms).map(([m,by])=>[m,Object.values(by).reduce((a,b)=>a+b,0)]))}))}
 function mentionBySub(d,key){const l=mentionParts(d,key);return l.length>1?[sumSeries('합계',l,d.months),...l]:l}
-function mentionByTerm(d){const subs=Object.values(d.mentions);const l=d.variants.map((t,i)=>{const pts={};d.months.forEach(m=>{if(subs.length&&subs.every(ms=>ms[m]))pts[m]=subs.reduce((a,ms)=>a+ms[m][t],0)});return{name:t,color:PAL[i%PAL.length],pts}});
-  return l.length>1?[sumSeries('합계',l,d.months),...l]:l}
 const GP={web:'구글',youtube:'유튜브'},GEO={US:'미국',WW:'전세계',JP:'일본',CN:'중국'};
 const jpW=(d,gp)=>{const f=g=>(d.trends_w||[]).find(t=>t.gprop===gp&&t.geo===g&&Object.keys(t.points).length);return f('JP')||(gp==='web'?f('JA'):null)};
 const jaName=d=>d&&d.ja?`${d.ja.term} (${d.ja.ko})`:'';
@@ -677,13 +638,6 @@ function mentionCharts(d,o){
   return both+one('men-s','mentions','글','개/월')
    +(Object.keys(d.mentions_c||{}).length?one('men-c','mentions_c','댓글','개/월 · 최근 2년 · 하루 단위까지 쪼개 받는 중'):'');
 }
-function redditManage(d){
-  const cands=d.candidates.length?`<div class="box"><b>후보</b><div class="row">${d.candidates.map(c=>`<label class="ck"><input type="checkbox" class="candck" value="${esc(c.name)}">r/${esc(c.name)} <span class="dim">${c.hits==null?'확인 대기':c.hits<0?'확인 실패':'최근 6개월 '+c.hits+(c.hits>=100?'+':'')+'건'}</span></label>`).join('')}</div></div>`:'';
-  return `<details class="manage"><summary>커뮤니티 목록 관리 (추적 중 ${d.subs.filter(x=>x.kind==='mention').length}곳)</summary><div class="panel" style="margin-top:14px">
-   <div class="row">${d.subs.filter(x=>x.kind==='mention').map(x=>`<span class="chip">r/${esc(x.name)} <a href="#" class="rmsub warn" data-s="${esc(x.name)}">✕</a></span>`).join('')||'<span class="dim">없음</span>'}</div>
-   ${cands}<div class="filters"><label class="search-box"><input type="text" id="addSubs" placeholder="서브레딧 추가"></label><button class="btn main" id="btnProbe">후보로 넣고 자동 선별</button><button class="btn" id="btnAddSubs">바로 추가</button></div></div></details>`;
-}
-function viewMention(d){return mentionCharts(d)}
 function redditTotal(d){
   if(!Object.keys(d.own).length)return '';   // 전용 커뮤니티가 없으면 아래 언급 합계와 같으므로 생략
   const o={months:d.months,cur:d.cur_month,source:'arctic-shift (레딧 아카이브)',foot:''};
@@ -983,7 +937,7 @@ function kpis(d){
 ;
 }
 function render(){
-  const d=S.data;
+  zc=0;const d=S.data;   // 날짜 줄 번호를 처음부터(같은 화면이면 같은 글자가 나오게)
   if(d&&S.tab==='other'&&(!d.other||S.sel.length>1))S.tab='reddit';
   if(S.geo==='CN')S.geo='WW';
   if(d&&S.tab==='douyin'&&!(S.sel.length>1?S.sel.some(i=>dyW(S.cmpData[i]||{})):dyOK(d)))S.tab='google';
@@ -992,27 +946,27 @@ function render(){
     const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도',amz:'아마존 · 검색량 (미국)',baidu:'바이두 · 검색 지수 (중국)',douyin:'더우인 · 검색 지수 (중국)'};
     const pl=PLAT[S.tab]||PLAT.reddit,Z=SZ(),{W,H,L,R,T:Tp,B,f}=Z;
     let g='';for(let i=0;i<=4;i++){const y=Tp+(H-Tp-B)*i/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${i===4?.18:.06}"/>`}
-    $('#result').innerHTML=`<section class="panel"><div class="filters">${`<div class="toggle-group">${TABS.map(([k,n])=>`<button class="toggle tab ${S.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`}</div></section>
+    setH($('#result'),`<section class="panel"><div class="filters">${`<div class="toggle-group">${TABS.map(([k,n])=>`<button class="toggle tab ${S.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`}</div></section>
      <section class="panel cpanel"><div class="ccard"><div class="panel-head"><h2>${pl.i}${T[S.tab]||T.reddit}</h2></div>
-     <div class="chart-box empty-chart"><svg viewBox="0 0 ${W} ${H}">${g}<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#7d8996" font-size="${f+6}">키워드를 선택하세요</text></svg></div></div></section>`;
+     <div class="chart-box empty-chart"><svg viewBox="0 0 ${W} ${H}">${g}<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#7d8996" font-size="${f+6}">키워드를 선택하세요</text></svg></div></div></section>`);
     return}
   if(S.sel.length>1){   // 여러 키워드 선택 → 겹쳐서 비교
     if(S.tab==='year')S.tab='reddit';
-    $('#kpis').innerHTML='';$('#progress').style.display='none';
+    $('#progress').style.display='none';
     const tg2=(items,cls,cur,attr)=>`<div class="toggle-group">${items.map(([k,n])=>`<button class="toggle ${cls} ${cur===k?'on':''}" data-${attr}="${k}">${n}</button>`).join('')}</div>`;
-    $('#result').innerHTML=`<section class="panel"><div class="panel-head">${S.sel.length?`<button class="btn" id="btnSelClear" style="border:2px solid ${Y};color:${Y};font-weight:700;padding:8px 16px;margin-right:12px">✕ 선택 초기화 (${S.sel.length})</button>`:''}<h2>${S.sel.map(id=>{const x=S.cmpData[id];return `<span style="color:${kcol(id)}">${esc(x?x.keyword:'…')}</span>`}).join(' <span class="dim">vs</span> ')}</h2></div>
+    setH($('#result'),`<section class="panel"><div class="panel-head">${S.sel.length?`<button class="btn" id="btnSelClear" style="border:2px solid ${Y};color:${Y};font-weight:700;padding:8px 16px;margin-right:12px">✕ 선택 초기화 (${S.sel.length})</button>`:''}<h2>${S.sel.map(id=>{const x=S.cmpData[id];return `<span style="color:${kcol(id)}">${esc(x?x.keyword:'…')}</span>`}).join(' <span class="dim">vs</span> ')}</h2></div>
       <div class="filters">${tg2(tabsWith(S.sel.some(i=>(S.cmpData[i]||{}).zh),S.sel.some(i=>dyW(S.cmpData[i]||{}))),'tab',S.tab,'tab')}</div>
-      <div class="filters">${S.tab==='google'?tg2([['WW','전세계'],['US','미국'],...(S.sel.some(i=>(S.cmpData[i]||{}).ja)?[['JP','일본']]:[])],'geo',S.geo,'g'):''}</div></section>`+viewCompare();
+      <div class="filters">${S.tab==='google'?tg2([['WW','전세계'],['US','미국'],...(S.sel.some(i=>(S.cmpData[i]||{}).ja)?[['JP','일본']]:[])],'geo',S.geo,'g'):''}</div></section>`+viewCompare());
     return}
-  $('#kpis').innerHTML='';
+  
   const tg=(items,cls,cur,attr)=>`<div class="toggle-group">${items.map(([k,n])=>`<button class="toggle ${cls} ${cur===k?'on':''}" aria-pressed="${cur===k}" data-${attr}="${k}">${n}</button>`).join('')}</div>`;
-  $('#result').innerHTML=`<section class="panel"><div class="panel-head">${S.sel.length?`<button class="btn" id="btnSelClear" style="border:2px solid ${Y};color:${Y};font-weight:700;padding:8px 16px;margin-right:12px">✕ 선택 초기화 (${S.sel.length})</button>`:''}<h2>${esc(d.keyword)}</h2><span class="count">변형: ${d.variants.map(esc).join(', ')} · 기준일 ${d.today} (UTC)</span>
+  setH($('#result'),`<section class="panel"><div class="panel-head">${S.sel.length?`<button class="btn" id="btnSelClear" style="border:2px solid ${Y};color:${Y};font-weight:700;padding:8px 16px;margin-right:12px">✕ 선택 초기화 (${S.sel.length})</button>`:''}<h2>${esc(d.keyword)}</h2><span class="count">변형: ${d.variants.map(esc).join(', ')} · 기준일 ${d.today} (UTC)</span>
    <span class="count">분류 <select class="gsel" id="gCat"><option value="">미분류</option>${CATS.map(c=>`<option ${d.category===c?'selected':''}>${c}</option>`).join('')}</select>
    <select class="gsel" id="gCtr"><option value="">미분류</option>${CTRS.map(c=>`<option ${d.country===c?'selected':''}>${c}</option>`).join('')}</select></span></div>
    <div class="filters">${tg(d.other?[...tabsWith(d.zh,dyOK(d)),['other',ICO.other+'기타 지표']]:tabsWith(d.zh,dyOK(d)),'tab',S.tab,'tab')}</div>
    <div class="filters">
    ${['yt','google','year'].includes(S.tab)?tg([['WW','전세계'],['US','미국'],...(['yt','google'].includes(S.tab)&&d.ja?[['JP','일본']]:[])],'geo',(S.geo==='JP'&&!(['yt','google'].includes(S.tab)&&d.ja))?'WW':S.geo,'g'):''}
-   <div class="actions"><button class="btn" id="btnRefresh">갱신</button>${d.full?'':'<button class="btn" id="btnFull">과거 데이터 받기</button>'}<button class="btn" id="btnCsv">CSV</button><button class="btn" id="btnHtml">리포트</button><button class="btn warn" id="btnDel">삭제</button></div></div></section>`+VIEW[S.tab](d);
+   <div class="actions"><button class="btn" id="btnRefresh">갱신</button>${d.full?'':'<button class="btn" id="btnFull">과거 데이터 받기</button>'}<button class="btn" id="btnCsv">CSV</button><button class="btn" id="btnHtml">리포트</button><button class="btn warn" id="btnDel">삭제</button></div></div></section>`+VIEW[S.tab](d));
 }
 
 /* ───── 기타 지표: 키워드가 아닌 월별 통계(지금은 스팀 게임 공급) ───── */
@@ -1028,7 +982,6 @@ function oPanel(title,unit,body,src){let lg='';body=body.replace(/^<!--lg-->([\s
 async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading===id&&!force)return;S.otherLoading=id;
   try{S.otherData[id]=await api('/api/other/'+id)}catch(e){S.otherErr=e.message}S.otherLoading=null;
   if(S.tab==='other'||S.tab==='amz')render()}
-function azSales(){const id='amazon_blokees',d=(S.otherData||{})[id];if(!d){loadOther(id);return `<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}return amazonBody(id,d)}
 /* 종류(해상 데이터·리뷰 수…)마다 한 구역. 종류가 둘 이상이면 맨 위에 바로가기 버튼과 구역 제목이 붙음.
    자료마다 [{c:종류, sub:제목 옆 짧은 말, id:지금 갱신할 자료, fail:지난 갱신 실패, b:차트들}] 를 돌려줌. 새 종류는 OCAT 에 순서대로 더할 것 */
 const OCAT=['해상 데이터','리뷰 수','별점 수','판매 순위','신작 수','AI 게임','새로 뜬 게임','신규 게임','동시접속자','접속 순위'];
@@ -1180,7 +1133,7 @@ function rhover(e){const h=e.target.closest&&e.target.closest('.rhit'),tip=$('#o
 document.addEventListener('mousemove',rhover);document.addEventListener('touchstart',rhover,{passive:true});
 
 /* ───── 월마트 블로키 (blokees 키워드의 기타 지표) ───── */
-const WIP=['트랜스포머','마블','쥬라기 월드','스타워즈'],WCOL={'미국 법인·유통사':'#5B9BD5','월마트 직납':'#FFCB05','트랜스포머':'#5B9BD5','마블':'#FFCB05','쥬라기 월드':'#7FC97F','스타워즈':'#ED7D31',
+const WCOL={'미국 법인·유통사':'#5B9BD5','월마트 직납':'#FFCB05','트랜스포머':'#5B9BD5','마블':'#FFCB05','쥬라기 월드':'#7FC97F','스타워즈':'#ED7D31',
   '봉지라면':'#FFCB05','컵·큰사발':'#5B9BD5','소스':'#ED7D31','떡볶이':'#E377C2','맥앤치즈':'#7FC97F','탱글':'#B39DDB',
   'PDRN 핑크':'#E377C2','제로 모공':'#5B9BD5','콜라겐':'#FFCB05','코직산·강황':'#ED7D31','비타민C':'#7FC97F','TXA':'#B39DDB','기타':'#8a96a3','일반 리뷰':'#FFCB05','인센티브 리뷰':'#8a96a3',
   '컵누들':'#ED7D31','탑라멘':'#FFCB05','차우멘':'#5B9BD5','핫앤스파이시':'#E377C2','라오':'#7FC97F',
@@ -1269,45 +1222,6 @@ const WCH=[['optimus primal','옵티머스 프라이멀'],['optimus prime','옵�
 const WLN=[['classic figure','클래식'],['classic class','클래식'],['classic','클래식'],['champion class lite','챔피언 클래스 라이트'],['champion','챔피언 클래스'],['defender','디펜더'],['galaxy','갤럭시'],['shining','샤이닝'],['shiny','샤이닝'],['action edition','액션 에디션'],['wheels','블로키 휠즈'],['legend','레전드'],['fantastics','판타스틱스']];
 function wname(t){const l=(t||'').toLowerCase(),c=WCH.find(([k])=>l.includes(k)),ln=WLN.find(([k])=>l.includes(k)),num=(l.match(/\b(?:cc|v|vol\.?|wave|class|figure|edition|version|series)\s*-?0*(\d{1,2})\b/)||l.match(/\b0(\d)\b/)||[])[1];
   const tag=ln?ln[1]+(num?' '+num.padStart(2,'0'):''):'';const base=l.includes('transformers')?'트랜스포머':l.includes('naruto')?'나루토':l.includes('saint seiya')?'세인트 세이야':l.includes('evangelion')?'에반게리온':/\bdc\b/.test(l)?'DC':l.includes('marvel')?'마블':l.includes('star wars')?'스타워즈':'블로키';const name=c?c[1]:base+(/pdq|case|box|\d+ct\b|set of/.test(l)?' 박스':'');return tag?`${name} (${tag})`:name}
-function walmartBody(id,d){
-  const P=d.products,ipOf=pid=>(P[pid]||{}).ip||'기타';
-  const mon={},monEx={},wk={};WIP.forEach(k=>{mon[k]={};monEx[k]={};wk[k]={}});
-  const wkOf=day=>{const t=new Date(day+'T00:00:00Z'),dw=(t.getUTCDay()+6)%7;return new Date(t.getTime()-dw*864e5).toISOString().slice(0,10)};
-  d.rev.forEach(([pid,day,n,ni])=>{const k=ipOf(pid);if(!mon[k])return;const m=day.slice(0,7),w=wkOf(day);
-    mon[k][m]=(mon[k][m]||0)+n;monEx[k][m]=(monEx[k][m]||0)+n-ni;wk[k][w]=(wk[k][w]||0)+n});
-  const first=d.rev.length?d.rev[0][1].slice(0,7):'2024-10',today=new Date().toISOString().slice(0,10),allM=[];
-  for(let y=+first.slice(0,4),m=+first.slice(5);`${y}-${String(m).padStart(2,'0')}`<=today.slice(0,7);m++){if(m>12){y++;m=1}allM.push(`${y}-${String(m).padStart(2,'0')}`)}
-  const fill=(src,xs)=>{const o={};WIP.forEach(k=>{o[k]={};const f=xs.find(x=>src[k][x]);xs.forEach(x=>{if(f&&x>=f)o[k][x]=src[k][x]||0})});return o};
-  const ms=visMonths(allM),M=fill(mon,ms),MX=fill(monEx,ms);
-  const wks=[];for(let t=new Date(wkOf(today)+'T00:00:00Z').getTime()-11*7*864e5;t<=new Date(wkOf(today)+'T00:00:00Z').getTime();t+=7*864e5)wks.push(new Date(t).toISOString().slice(0,10));
-  const WK={};WIP.forEach(k=>{WK[k]={};wks.forEach(w=>WK[k][w]=wk[k][w]||0)});
-  const ser=src=>WIP.map(k=>({n:k,c:wcol(k),v:src[k]}));
-  // 11월 비교
-  const yrs=[...new Set(allM.filter(m=>m.endsWith('-11')).map(m=>m.slice(0,4)))].slice(-2);
-  const nov=WIP.map(k=>[k,...yrs.map(y=>mon[k][y+'-11']||0)]);
-  // 제품별
-  const tot={},fst={};d.rev.forEach(([pid,day,n])=>{tot[pid]=(tot[pid]||0)+n;if(!fst[pid]||day<fst[pid])fst[pid]=day});
-  const short=wname;
-  const prow=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]).filter(pid=>!(S.wmHide||new Set()).has(ipOf(pid))).map(pid=>[short(P[pid].title),tot[pid],wcol(ipOf(pid)),` (${fst[pid].slice(2).replace(/-/g,'.')}~)`,pid]);
-  // 날마다 별점 합계·상위 40 구성
-  const days=d.days,DR={},ipsAll=[...new Set(Object.values(d.daily).flatMap(o=>Object.keys(o)))];
-  WIP.forEach(k=>{DR[k]={};days.forEach(day=>{const a=(d.daily[day]||{})[k];if(a)DR[k][day]=a[0]})});
-  const lastDay=days[days.length-1],t40=Object.entries(d.daily[lastDay]||{}).filter(([k,a])=>a[1]>0).sort((a,b)=>b[1][1]-a[1][1]).map(([k,a])=>[k,a[1],k==='마블'?'#FFCB05':'#5B9BD5','개']);
-  const lm=allM[allM.length-1],pm=allM[allM.length-2],mvShare=m=>{const t=WIP.reduce((s,k)=>s+(mon[k][m]||0),0);return t?Math.round((mon['마블'][m]||0)/t*100):0};
-  const upd=d.updated?`자동 갱신 ${d.updated.slice(0,10)}`:'자동 갱신 대기 중',bad=d.error&&d.error.split('|')[1];
-  const top=d.top.slice(0,20),prev=d.prev||{};
-  return `<section class="panel chart-panel" style="--acc:#FFCB05"><div class="panel-head"><h2>${ICO.other}미국 월마트 블로키</h2><span class="unit">출처: 월마트(API.SH 경유) · 매주 일요일 갱신 · ${upd}${bad?` · <span class="warn" title="${esc(d.error)}">지난 갱신 실패</span>`:''}</span></div>
-     <div class="okpi"><div><span>${om(pm)} 마블 글 리뷰</span><strong class="y">${onum(mon['마블'][pm]||0)}개</strong></div><div><span>${om(pm)} 마블 비중</span><strong>${mvShare(pm)}%</strong></div><div><span>${lastDay?lastDay.slice(5).replace('-','/'):''} 베스트셀러순 상위 40 중 마블</span><strong>${((d.daily[lastDay]||{})['마블']||[0,0])[1]}개</strong></div><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
-     <p class="desc">글 리뷰 = 월마트 상품 페이지에 글로 남긴 리뷰(날짜가 있음). 별점만 남긴 평가는 날짜가 없어 월별 그래프에서 빠지고, 아래 '별점 수'에만 들어감. 판매량을 대신하는 어림값 · 자체 집계(공식 수치 아님).</p></section>`
-   +oPanel('IP별 월별 글 리뷰 수','(단위: 개) · 리뷰 많은 상위 제품 기준 · 이번 달은 오늘까지',wlegend(WIP)+wlines('wm1',ms,ser(M),{}))
-   +oPanel('IP별 월별 글 리뷰 수 — 인센티브 리뷰 빼고','(단위: 개) · 월마트가 체험용 제품을 주고 받은 리뷰 제외',wlegend(WIP)+wlines('wm2',ms,ser(MX),{}))
-   +oPanel('최근 12주 주별 글 리뷰 수','(단위: 개) · 월요일 시작 주',wlegend(WIP)+wlines('wm3',wks,ser(WK),{lab:wkLab,tip:wkRng,h:440}))
-   +(yrs.length===2?oPanel(`11월 대목 비교 — ${yrs[0]}년 vs ${yrs[1]}년`,'(단위: 개) · IP별 11월 글 리뷰 수',whbars('wm4',nov.flatMap(([k,a,b])=>[[k+' '+yrs[0].slice(2)+'.11',a,wcol(k)+'88',''],[k+' '+yrs[1].slice(2)+'.11',b,wcol(k),'']]),{x0:300})):'')
-   +oPanel('제품별 글 리뷰 수 (전체 기간)','(단위: 개) · 괄호 안은 월마트 첫 리뷰 날짜',wlegend(WIP)+whbars('wm5',prow,{tip:r=>`글 리뷰 ${onum(r[1])}개<br>첫 리뷰 ${fst[r[4]]}`}))
-   +oPanel('IP별 월마트 별점 수 합계 — 주간','(단위: 개) · 베스트셀러순 상위 약 200개 상품의 별점 수(누적)를 매주 기록 · 2026-12-10부터',wlegend(WIP)+wlines('wm6',days,ser(DR),{lab:x=>x.slice(5).replace('-','/'),tip:x=>x,h:420}))
-   +oPanel(`베스트셀러순 상위 40개의 IP 구성 · ${lastDay||''}`,'(단위: 상품 수) · 월마트가 매기는 판매 순서',whbars('wm7',t40,{x0:220}))
-   +oPanel(`베스트셀러순 상위 20 · ${lastDay||''}`,'별점 수 · 전날 대비 증가',`<table class="wtbl"><tr><th>순위</th><th>상품</th><th>IP</th><th style="text-align:right">별점 수</th><th style="text-align:right">전날 대비</th></tr>${top.map(r=>`<tr class="${r[3]==='마블'?'mv':''}"><td class="n">${r[0]}</td><td>${esc(short(r[2]))}</td><td style="color:${wcol(r[3])}">${esc(r[3])}</td><td class="n">${r[4]==null?'–':onum(r[4])}</td><td class="n">${prev[r[1]]!=null&&r[4]!=null?'+'+onum(r[4]-prev[r[1]]):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">월마트 블로키 페이지</a>`);
-}
 /* ───── 월마트 삼양식품 불닭 (buldak 키워드의 기타 지표) ───── */
 const SYG=['봉지라면','컵·큰사발','소스','떡볶이','맥앤치즈','탱글'];
 const SYF=[['2x spicy','핵불닭'],['habanero','하바네로 라임'],['quattro','콰트로치즈'],['carbonara','까르보'],['rosé','로제'],['rose','로제'],['sweet corn','스위트콘'],['swicy','스위시'],['birria','비리아'],['truffle','트러플'],['jjajang','짜장'],['curry','커리'],['taco','타코'],['cheese','치즈'],['creamy mushroom','크리미 머쉬룸'],['bulgogi alfredo','불고기 알프레도'],['garlic oil','갈릭 오일'],['original','오리지널'],['hot chicken','오리지널']];
@@ -1370,31 +1284,6 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·
   return out;
 }
 /* ───── 아마존 블로키 (키파 판매 순위 이력 → 월 판매 추정, app/amazon.py) ───── */
-function amazonBody(id,d){
-  const head=(msg)=>`<section class="panel chart-panel" style="--acc:#FF9900"><div class="panel-head"><h2>${ICO.amz}아마존 미국 블로키 판매</h2></div><div class="box dim" style="font-size:20px;padding:30px">${msg}</div></section>`;
-  if(!d.has_token)return head('Apify 키(레일웨이 변수 APIFY_TOKEN)를 넣으면 지난 판매 이력을 받아요.');
-  if(!d.n_hist)return head(d.error&&d.error.split('|')[1]?'지난 이력 받기 실패: '+esc(d.error.split('|').slice(1).join(' ')):'지난 판매 이력을 받는 중이에요(처음 한 번 30분쯤).');
-  const today=new Date().toISOString().slice(0,7),all=d.months.filter(m=>(d.ranked[m]||0)>0),ms=visMonths(all),lm=all[all.length-1];
-  const U=d.units,yoy={};all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(U[p]>=100&&m!==today)yoy[m]=(U[m]/U[p]-1)*100});
-  const RV={};all.forEach(m=>{if(d.rev[m]!=null)RV[m]=d.rev[m]/1e6});
-  const pi=v=>(v>0?'+':'')+Math.round(v)+'%',cut=m=>m===lm?' (오늘까지)':'';
-  OT.az=m=>`<b>${om(m)}</b>${cut(m)}<br>판매 추정 ${onum(U[m])}개<br>매출 추정 ${onum(RV[m])} mil USD`+(yoy[m]!=null?`<br>전년비 <b>${pi(yoy[m])}</b>`:'')+`<br>순위 있는 상품 ${d.ranked[m]||0}개`;
-  OT.azr=m=>`<b>${om(m)}</b>${cut(m)}<br>새 평점 ${onum(d.ratings_new[m])}개`;
-  const ips=WIP.concat(['기타']).filter(k=>d.ip[k]),ser=ips.map(k=>({n:k,c:wcol(k),v:Object.fromEntries(ms.map(m=>[m,d.ip[k][m]]).filter(e=>e[1]!=null))}));
-  const upd=d.updated?`키파 이력 · ${d.updated.slice(0,10)} 받음 · 매달 1일·16일 자동 갱신`:'자동 갱신 대기 중',bad=d.error&&d.error.split('|')[1];
-  const fit=d.fit,note=fit?`판매량 = 키파가 쌓아 둔 날마다의 아마존 판매 순위를, 지금 아마존이 보여 주는 '지난달 N개 이상 구매' 표시(상품 ${fit.n}개)로 맞춘 '순위→판매량' 곡선에 넣어 더한 값이에요. '이상' 표시의 하한으로 맞춰 실제보다 낮게 나올 수 있어요. 매출 = 판매량 × 그날 가격. 자체 추정(회사 공식 수치 아님).`:`'지난달 구매' 표시가 붙은 상품이 ${d.cal_n}개뿐이라 판매량으로 바꾸지 못했어요. 아래 새 평점 수만 보여요.`;
-  const ms2=ms.filter(m=>d.ratings_new[m]!=null),ms3=ms.filter(m=>d.msold[m]!=null);
-  OT.azm=m=>`<b>${om(m)}</b><br>지난달 구매 표시 합계 ${onum(d.msold[m])}개`;
-  return `<section class="panel chart-panel" style="--acc:#FF9900"><div class="panel-head"><h2>${ICO.amz}아마존 미국 블로키 판매</h2><span class="unit">출처: 키파 판매 순위·평점 이력(Apify 경유) · 상품 ${d.n_hist}개 · ${upd}${bad?` · <span class="warn" title="${esc(d.error)}">지난 갱신 실패</span>`:''}</span><div class="actions" style="margin-left:auto"><button class="btn" id="btnOtherRefresh" data-o="${id}">지금 갱신</button></div></div>
-     <p class="desc">${note}</p></section>`
-   +(fit?oPanel('월별 판매량 추정','(단위: 개) · 이번 달은 오늘까지',obars('az',ms,U,{}))
-     +(ms.some(m=>yoy[m]!=null)?oPanel('판매량 전년비','(단위: %) · -20~80% 밖은 축 끝에 ▲▼ · 자체 계산(공식 수치 아님)',oline('az',ms.filter(m=>yoy[m]!=null),yoy,{range:[-20,80,20],unit:'%',f:pi,all:true,h:440,mh:340})):'')
-     +oPanel('월별 매출 추정','(단위: mil USD) · 판매량 × 그날 가격 · 이번 달은 오늘까지',obars('az',ms,RV,{}))
-     +oPanel('IP별 월별 판매량 추정','(단위: 개) · 이번 달은 오늘까지',wlegend(ips)+wlines('az2',ms,ser,{h:470})):'')
-   +(ms3.length?oPanel("아마존 '지난달 구매' 표시 합계",'(단위: 개) · 키파가 기록한 표시값(1천 개 이상처럼 하한) · 달마다 마지막 값의 합',obars('azm',ms3,d.msold,{})):'')
-   +(ms2.length?oPanel('월별 새 평점 수','(단위: 개) · 상품별 평점 수(누적)의 달 끝 값 차이 · 판매 추정과 별개인 실제 기록',obars('azr',ms2,d.ratings_new,{})):'')
-   +(fit&&d.top.length?oPanel('최근 30일 많이 팔린 상품','판매 추정 · 지금 표시',`<table class="wtbl"><tr><th>상품</th><th>IP</th><th style="text-align:right">30일 판매 추정</th><th style="text-align:right">지난달 구매 표시</th><th style="text-align:right">가격(USD)</th></tr>${d.top.map(r=>`<tr><td><a href="https://www.amazon.com/dp/${esc(r[0])}" target="_blank" style="color:#e6ecf1">${esc((r[1]||r[0]).replace(/^blokees\s*/i,'').slice(0,70))}</a></td><td style="color:${wcol(r[2])}">${esc(r[2])}</td><td class="n">${onum(r[3])}</td><td class="n">${r[4]?onum(r[4])+'+':'–'}</td><td class="n">${r[5]!=null?r[5].toFixed(2):'–'}</td></tr>`).join('')}</table>`,`<a href="${d.source}" target="_blank" style="color:#9ecbff">아마존 미국 blokees 검색</a>`):'');
-}
 /* ───── 미국 해상 수입 (임포트예티, 사람이 조회한 값) ─────
    제목은 '누가 어디로 보낸(받은) 무엇'이 보이게: d.flow(app/other.py SHIP) + '월별 해상 화물 무게'.
    숫자는 막대 바로 위에 붙이고, 옆 숫자와 정말 겹칠 때만 한 줄 올림. */
@@ -1494,65 +1383,53 @@ document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest
 
 /* ───── 진행 패널 ───── */
 let lastDone=-1,lastLoad=0;
+let pollT=0;
 async function pollStatus(){
-  if(S.kid){try{
-    const s=await api('/api/status?kid='+S.kid),c=s.counts,done=c.done||0,total=Object.values(c).reduce((a,b)=>a+b,0),left=(c.queued||0)+(c.running||0);
-    const p=$('#progress');p.style.display=total?'':'none';S.prog=total?Math.round(done/total*100):null;const kp=$('#kpiProg');if(kp)kp.textContent=S.prog==null?'–':S.prog+'%';
+  clearTimeout(pollT);const kid=S.kid;
+  if(kid){try{
+    const s=await api('/api/status?kid='+kid),c=s.counts,done=c.done||0,total=Object.values(c).reduce((a,b)=>a+b,0),left=(c.queued||0)+(c.running||0);
+    if(S.kid!==kid)return;   // 그 사이 다른 키워드를 눌렀으면 그쪽에서 다시 물음
+    const p=$('#progress');
     // 플랫폼별로 '다 받음 / 받는 중'만 보여 줌
     const bk=s.by_kind||[],pend=kinds=>bk.some(r=>kinds.includes(r.kind)&&['queued','running','hold'].includes(r.status));
     const d=S.data||{},st=(on,txt)=>`<span class="pst ${on?'ok':'ing'}">${on?'✓':'…'} ${txt}</span>`;
-    const tt=(d.tiktok||[]).some(t=>t.rows.length);
     p.style.display=S.sel.length>1?'none':'';
-    p.innerHTML=`<div class="pstat">
+    setH(p,`<div class="pstat">
       <span class="pchip">${ICO.reddit}레딧 ${st(!pend(['mention','totals','discover']),pend(['mention','totals','discover'])?'받는 중':'완료')}</span>
       <span class="pchip">${ICO.yt}유튜브 ${st(!pend(['yt','ytstats']),pend(['yt','ytstats'])?'받는 중':'완료')}</span>
       <span class="pchip">${ICO.google}구글 ${(g=>st(g,g?'완료':'받는 중'))(!pend(['trends'])||(d.trends_w||[]).some(t=>t.gprop==='web'&&t.geo==='WW'&&Object.keys(t.points).length))}</span>
       <span class="pchip">${ICO.pin}핀터레스트 ${(d.trends_w||[]).some(t=>t.gprop==='pinterest'&&Object.keys(t.points).length)?st(true,'완료'):pend(['pin'])?st(false,'받는 중'):'<span class="pst none">자료 없음</span>'}</span>
-      <span class="pchip">${ICO.tiktok}틱톡 ${(d.tiktok_history||[]).length>1?(d.tiktok_src||{}).unit==='views'?st(true,'완료'):'<span class="pst none">참고만</span>':'<span class="pst none">자료 없음</span>'}</span></div>`;
+      <span class="pchip">${ICO.tiktok}틱톡 ${(d.tiktok_history||[]).length>1?(d.tiktok_src||{}).unit==='views'?st(true,'완료'):'<span class="pst none">참고만</span>':'<span class="pst none">자료 없음</span>'}</span></div>`);
     if(lastDone===-2)lastDone=done;   // 방금 불러왔으면 다시 받지 않음
     if(done!==lastDone&&Date.now()-lastLoad>60000){lastDone=done;lastLoad=Date.now();await loadData(false)}   // 수집 중엔 1분에 한 번만 새로 그림
     S.busy=left>0;
   }catch(e){}}
-  // 창이 안 보이면 30초, 받을 게 없으면 15초, 수집 중일 때만 3초(12/05 — 열어 둔 탭이 3초마다 서버를 두드려 CPU 를 상시 썼다)
-  setTimeout(pollStatus,document.hidden?30000:S.busy===false?15000:3000);
+  // 창이 안 보이면 30초, 받을 게 없으면 15초, 수집 중이면 10초(자료는 어차피 1분에 한 번만 새로 봄). 키워드를 누르면 바로 한 번 물음(select)
+  clearTimeout(pollT);if(S.kid)pollT=setTimeout(pollStatus,document.hidden?30000:S.busy===false?15000:10000);
 }
 async function loadData(force=true){
-  if(!S.kid)return;const kid=S.kid,d=await api('/api/keywords/'+kid+'/data'+(force?'?fresh=1':''));S.cmpData[kid]=d;if(S.kid!==kid)return;S.data=d;   // 받는 사이 다른 키워드를 눌렀으면 그 화면을 덮지 않음
-  const a=document.activeElement;if(force||!(a&&(a.id==='addSubs'||a.id==='ytKey'))&&!document.querySelector('details.manage[open]')&&!document.querySelector('.candck:checked'))render();
+  if(!S.kid)return;const kid=S.kid,d=await api('/api/keywords/'+kid+'/data'+(force?'?fresh=1':''));S.cmpData[kid]=d;if(S.kid!==kid)return;S.data=d;render();   // 받는 사이 다른 키워드를 눌렀으면 그 화면을 덮지 않음
 }
 /* 저장된 키워드: 카테고리별 / 국가별로 묶어서 보여 줌 */
 const CATS=['뷰티','식음료','리테일·외식','패션·신발','스포츠·아웃도어','완구·캐릭터','게임·전자','헬스케어','생활용품'];
 const CTRS=['한국','미국','일본','중국','유럽','기타'];
-const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
-S.groupBy=ls('kt_group')||'category';S.sortBy=ls('kt_sort')||'score';S.kwq='';S.ks=[];
-function savedHtml(){
-  const key='category',order=CATS,f=S.kwq.trim().toLowerCase();
-  const all=[...S.ks].filter(k=>!SUB_OF[k.name]).sort((a,b)=>(b.mom??-1)-(a.mom??-1)||b.score-a.score);
-  const groups={};all.forEach(k=>{const g=k[key]||'미분류';(groups[g]||(groups[g]=[])).push(k)});
-  const names=[...order.filter(g=>groups[g]),...Object.keys(groups).filter(g=>!order.includes(g))];
-  if(!S.cat||(S.cat!=='전체'&&!groups[S.cat]))S.cat='전체';
-  const seg=(items,cls,cur,attr)=>`<div class="toggle-group">${items.map(([k,n])=>`<button class="toggle ${cls} ${cur===k?'on':''}" data-${attr}="${k}">${n}</button>`).join('')}</div>`;
-  const list=f?all.filter(k=>k.name.includes(f)):S.cat==='전체'?all:groups[S.cat]||[];
-  const selIn=g=>groups[g].filter(k=>S.sel.includes(k.id)).length;
-  const al=S.alerts||[],nh=al.filter(r=>r.highs).length;
-  const MET=['구글 검색','유튜브 검색','레딧 글 수','틱톡 조회수','핀터레스트 검색','아마존 검색','기타 지표'];
-  const MC={'구글 검색':{c:'#4285F4',i:ICO.google,t:'검색'},'유튜브 검색':{c:'#FF0000',i:ICO.yt,t:'검색'},'레딧 글 수':{c:'#FF4500',i:ICO.reddit,t:'글'},'틱톡 조회수':{c:'#25F4EE',i:ICO.tiktok,t:'조회'},'핀터레스트 검색':{c:'#E60023',i:ICO.pin,t:'검색'},'아마존 검색':{c:'#FF9900',i:ICO.amz,t:'검색'},'기타 지표':{c:'#FFCB05',i:ICO.other,t:'기타'}};
-  const MT={'구글 검색':'google','유튜브 검색':'yt','레딧 글 수':'reddit','틱톡 조회수':'tiktok','핀터레스트 검색':'pin','아마존 검색':'amz','기타 지표':'other'};
+S.kwq='';S.ks=[];
+const MET=['구글 검색','유튜브 검색','레딧 글 수','틱톡 조회수','핀터레스트 검색','아마존 검색','기타 지표'];
+const MC={'구글 검색':{c:'#4285F4',i:ICO.google},'유튜브 검색':{c:'#FF0000',i:ICO.yt},'레딧 글 수':{c:'#FF4500',i:ICO.reddit},'틱톡 조회수':{c:'#25F4EE',i:ICO.tiktok},'핀터레스트 검색':{c:'#E60023',i:ICO.pin},'아마존 검색':{c:'#FF9900',i:ICO.amz},'기타 지표':{c:'#FFCB05',i:ICO.other}};
+const MT={'구글 검색':'google','유튜브 검색':'yt','레딧 글 수':'reddit','틱톡 조회수':'tiktok','핀터레스트 검색':'pin','아마존 검색':'amz','기타 지표':'other'};
+function alertHtml(){   // 신고가 모니터 표
+  const al=S.alerts||[],nh=al.filter(r=>r.highs).length;if(!al.length)return '';
   const OM=m=>MC[m]?m:'기타 지표';   // 월마트·해상 수입·스팀·로블록스는 '기타 지표' 한 칸에(신고가가 있으면 신고가)
   const cell=(a,m)=>!a?`<td class="mx-n" data-t="${MT[m]}">·</td>`:a.kind==='high'?`<td class="mx-h" data-t="${MT[m]}">신고가</td>`:`<td class="mx-p" data-t="${MT[m]}">${a.pct}%</td>`;
-  const abox=al.length?`<section class="alerts"><div class="al-head"><h3>신고가 모니터</h3><span class="al-k1">${nh}</span><span class="al-l">신고가</span><span class="al-k2">${al.length-nh}</span><span class="al-l">근접 (최고 대비 95%↑)</span></div>
+  return `<section class="alerts"><div class="al-head"><h3>신고가 모니터</h3><span class="al-k1">${nh}</span><span class="al-l">신고가</span><span class="al-k2">${al.length-nh}</span><span class="al-l">근접 (최고 대비 95%↑)</span></div>
    <div class="al-row"><div class="al-wrap"><table class="mx"><colgroup><col class="c-k"><col class="c-c">${MET.map(()=>'<col class="c-m">').join('')}</colgroup>
    <thead><tr><th>키워드</th><th>분류</th>${MET.map(m=>`<th class="mh" title="${m}" style="--pc:${MC[m].c}">${MC[m].i}</th>`).join('')}</tr></thead>
-   <tbody>${al.map(r=>{const by={};r.alerts.forEach(a=>{const k=OM(a.metric),b=by[k];if(!b||a.kind==='high'&&b.kind!=='high'||a.kind===b.kind&&a.pct>b.pct)by[k]=a});const at=r.alerts.map(a=>a.at.slice(0,7)).sort().pop();
+   <tbody>${al.map(r=>{const by={};r.alerts.forEach(a=>{const k=OM(a.metric),b=by[k];if(!b||a.kind==='high'&&b.kind!=='high'||a.kind===b.kind&&a.pct>b.pct)by[k]=a});
      const first=MET.find(m=>by[m]&&by[m].kind==='high')||MET.find(m=>by[m]);
-     return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}</tr>`}).join('')}</tbody></table></div>${logHtml(MC,MT)}</div></section>`:'';
-  return abox+`<div class="filters"><label class="search-box kw-search"><input type="text" id="kwFilter" placeholder="찾기" value="${esc(S.kwq)}"></label></div>
-   ${f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${selIn(g)?'<b>•</b>':''}</button>`).join('')}</div>`}
-   <div class="kgrid">${list.map((k,i)=>{const on=S.sel.includes(k.id),c=on?kcol(k.id):'';
-     const sc=k.mom??0,tier=sc>=80?'t1':sc>=60?'t2':sc>=40?'t3':'t4';
-     return `<button class="kcell kwbtn ${on?'on':''}" data-id="${k.id}" ${on?`style="color:${c};border-color:${c}"`:''}><em>${i+1}</em><div class="kc-m"><span class="kc-n">${esc(k.name)}${(S.alertIds||{})[k.id]?'<i class="hi">▲</i>':''}</span><span class="kc-s">${k.near==null?'수집 중':`최고 대비 ${k.near}%`}</span></div><b class="kc-sc ${tier}">${k.mom??'–'}</b><i class="kc-bar ${tier}" style="width:${sc}%"></i></button>`}).join('')||'<span class="dim">없음</span>'}</div>`;
-}
-function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최신 순
+     return `<tr class="mxrow" data-id="${r.id}" data-t="${MT[first]||'reddit'}"><td class="mx-k">${esc(r.keyword)}</td><td class="mx-c">${esc(r.category||'')}</td>${MET.map(m=>cell(by[m],m)).join('')}</tr>`}).join('')}</tbody></table></div><div id="sbL" style="display:contents"></div></div></section>`}
+function kcellHtml(k,i){const on=S.sel.includes(k.id),c=on?kcol(k.id):'',sc=k.mom??0,tier=sc>=80?'t1':sc>=60?'t2':sc>=40?'t3':'t4';
+  return `<button class="kcell kwbtn ${on?'on':''}" data-id="${k.id}" ${on?`style="color:${c};border-color:${c}"`:''}><em>${i+1}</em><div class="kc-m"><span class="kc-n">${esc(k.name)}${(S.alertIds||{})[k.id]?'<i class="hi">▲</i>':''}</span><span class="kc-s">${k.near==null?'수집 중':`최고 대비 ${k.near}%`}</span></div><b class="kc-sc ${tier}">${k.mom??'–'}</b><i class="kc-bar ${tier}" style="width:${sc}%"></i></button>`}
+function logHtml(){   // 신고가 기록: 언제 처음 잡혔는지 최신 순
   const L=S.highLog||[];if(!L.length)return '';
   const MON=['레딧 글 수','틱톡 조회수','아마존 검색'];
   const per=(a,m)=>{const mo=+a.slice(5,7);return a.length===7||(MON.includes(m)&&a.endsWith('-01'))?`${mo}월`:wkRange(a)};
@@ -1563,14 +1440,25 @@ function logHtml(MC,MT){   // 신고가 기록: 언제 처음 잡혔는지 최�
     out+=`<div class="lg-i" data-id="${r.keyword_id}" data-t="${MT[r.metric]||'other'}" title="${esc(r.metric)} · ${esc(r.at)}"><span class="lg-k">${esc(r.keyword)}</span><span class="lg-m" title="${esc(r.metric)}">${c.i}</span><span class="lg-p">${per(r.at,r.metric)}</span></div>`});
   return `<aside class="al-log"><h4>신고가 기록 · 최신 순</h4>${out}</aside>`;
 }
-function renderSaved(){const a=document.activeElement,typing=a&&a.id==='kwFilter',pos=typing?a.selectionStart:0;$('#savedBox').innerHTML=S.ks.length?savedHtml():'';if(typing){const i=$('#kwFilter');i.focus();i.setSelectionRange(pos,pos)}}
+let svQ=0;function renderSaved(){if(!svQ){svQ=1;requestAnimationFrame(()=>{svQ=0;drawSaved()})}}   // 목록·신고가·기록이 잇달아 와도 한 번만 그림
+function drawSaved(){
+  const B=$('#savedBox');if(!S.ks.length){setH(B,'');return}
+  setH(B,'<div id="sbA" style="display:contents"></div><div class="filters"><label class="search-box kw-search"><input type="text" id="kwFilter" placeholder="찾기"></label></div><div id="sbC" style="display:contents"></div><div class="kgrid"></div>');   // 틀은 한 번만
+  setH($('#sbA'),alertHtml());setH($('#sbL'),logHtml());
+  const f=S.kwq.trim().toLowerCase(),all=S.ks.filter(k=>!SUB_OF[k.name]).sort((a,b)=>(b.mom??-1)-(a.mom??-1)||b.score-a.score),groups={};
+  all.forEach(k=>{const g=k.category||'미분류';(groups[g]||(groups[g]=[])).push(k)});
+  const names=[...CATS.filter(g=>groups[g]),...Object.keys(groups).filter(g=>!CATS.includes(g))];
+  if(!S.cat||(S.cat!=='전체'&&!groups[S.cat]))S.cat='전체';
+  setH($('#sbC'),f?'':`<div class="kcats"><button class="kcat ${S.cat==='전체'?'on':''}" data-cat="전체">전체<span>${all.length}</span></button>${names.map(g=>`<button class="kcat ${g===S.cat?'on':''}" data-cat="${esc(g)}">${esc(g)}<span>${groups[g].length}</span>${groups[g].some(k=>S.sel.includes(k.id))?'<b>•</b>':''}</button>`).join('')}</div>`);
+  // 키워드 칸: 줄이 그대로면 달라진 칸만 바꿈(누를 때마다 261칸을 새로 그리지 않고, 목록 스크롤 자리도 그대로)
+  const list=f?all.filter(k=>k.name.includes(f)):S.cat==='전체'?all:groups[S.cat]||[],G=B.querySelector('.kgrid'),C=list.map(kcellHtml),ids=list.map(k=>k.id).join(),o=G._c;
+  if(o&&C.length&&G._ids===ids)C.forEach((h,i)=>{if(h!==o[i])G.children[i].outerHTML=h});else G.innerHTML=C.join('')||'<span class="dim">없음</span>';
+  G._c=C;G._ids=ids}
 async function loadAlerts(){try{apiC('/api/high_log',r=>{S.highLog=r;renderSaved()}).catch(()=>{});await apiC('/api/alerts',r=>{S.alerts=r;S.alertIds={};r.forEach(r=>{if(r.highs)S.alertIds[r.id]=1});renderSaved()})}catch(e){setTimeout(loadAlerts,15000)}}   // 서버 재시작 중이면 실패 → 15초 뒤 다시(전엔 새로고침 전까지 신고가 모니터가 안 보였음)
-setInterval(loadAlerts,600000);
+setInterval(()=>{if(!document.hidden)loadAlerts()},600000);
 async function loadSaved(){
   if(!S.alerts)loadAlerts();   // 목록과 신고가 표를 같이 부름
-  await apiC('/api/keywords',r=>{S.ks=r;renderSaved();if(!S.data)render()});
-
-}
+  await apiC('/api/keywords',r=>{S.ks=r;renderSaved()})}
 let selTok=0;
 async function select(id){   // 누를 때마다 선택에 넣고/빼기. 2개 이상이면 겹쳐서 비교
   if(S.sel.includes(id))S.sel=S.sel.filter(x=>x!==id);else S.sel.push(id);
@@ -1579,11 +1467,14 @@ async function select(id){   // 누를 때마다 선택에 넣고/빼기. 2개 �
   const tok=++selTok;if(S.kid!==S.sel[S.sel.length-1])S.zoom={};S.kid=S.sel[S.sel.length-1];
   const G=S.gotAt||(S.gotAt={}),now=Date.now();
   if(S.cmpData[S.kid]){S.data=S.cmpData[S.kid];render()}   // 받아 둔 게 있으면 바로 그림
-  else{S.data=null;$('#result').innerHTML='<section class="panel"><div class="box dim">불러오는 중…</div></section>'}
+  else{S.data=null;setH($('#result'),'<section class="panel"><div class="box dim">불러오는 중…</div></section>')}
   const kid=S.kid,sel=[...S.sel],draw=()=>{if(tok===selTok&&S.cmpData[kid]&&sel.every(i=>S.cmpData[i])){S.data=S.cmpData[kid];redraw()}};
   try{await Promise.all(sel.filter(i=>!S.cmpData[i]||now-(G[i]||0)>300000).map(i=>apiC('/api/keywords/'+i+'/data',r=>{S.cmpData[i]=r;G[i]=Date.now();draw()})))}catch(e){}
   if(tok!==selTok)return;   // 그 사이 다른 걸 눌렀으면 이전 응답은 버림
-  S.data=S.cmpData[S.kid]||null;lastLoad=Date.now();lastDone=-2;render()}
+  S.data=S.cmpData[S.kid]||null;lastLoad=Date.now();lastDone=-2;redraw();pollStatus();warm()}
+/* 고른 키워드와 같이 볼 자료를 한가할 때 미리 받아 둠 → 구글 탭을 누르면 바로 뜸 */
+function warm(){const d=S.data;if(!d||S.sel.length>1)return;const n=[...new Set([...(PEERS[d.keyword]||[]),...(grpOf(d.keyword)[0]||[])])];
+  if(n.length)(window.requestIdleCallback||setTimeout)(()=>{if(S.data===d)kwDatas(d,n)},{timeout:1500})}
 
 /* ───── 1단계: 후보 확인 ───── */
 $('#btnSuggest').onclick=async()=>{
@@ -1616,24 +1507,15 @@ document.addEventListener('click',async e=>{
   else if(t.closest('.wmlg')){const k=t.closest('.wmlg').dataset.k,h=S.wmHide||(S.wmHide=new Set());h.has(k)?h.delete(k):h.add(k);render()}
   else if(t.closest('.amzlg')){const k=t.closest('.amzlg').dataset.k,h=S.amzHide||(S.amzHide=new Set());h.has(k)?h.delete(k):h.add(k);render()}
   else if(t.closest('.kcat')){S.cat=t.closest('.kcat').dataset.cat;renderSaved()}
-  else if(t.classList.contains('sortby')){S.sortBy=t.dataset.o;ls('kt_sort',S.sortBy);renderSaved()}
   else if(t.dataset.osec)oGo(+t.dataset.osec);
-  else if(t.id==='btnOtherRefresh'){const o=t.dataset.o;t.textContent='받는 중…';try{const r=await api('/api/other/'+o+'/refresh',{});if(!r.ok)alert('갱신 실패: '+r.error)}catch(err){alert(err.message)}loadOther(o,true)}
+  else if(t.id==='btnOtherRefresh'){const o=t.dataset.o;t.textContent='받는 중…';try{const r=await api('/api/other/'+o+'/refresh',{});if(!r.ok)alert('갱신 실패: '+r.error)}catch(err){alert(err.message)}t.textContent='지금 갱신';loadOther(o,true)}
   else if(t.classList.contains('kwbtn'))select(+t.dataset.id);
-  else if(t.classList.contains('grpby')){S.groupBy=t.dataset.g;ls('kt_group',S.groupBy);renderSaved()}
   else if(t.classList.contains('tab')){S.tab=t.dataset.tab;render()}
-  else if(t.classList.contains('rng')){S.range=t.dataset.r;render()}
   else if(t.classList.contains('gscale')){S.gscale=t.dataset.r;render()}
-  else if(t.classList.contains('unit')){S.unit=t.dataset.u;render()}
   else if(t.classList.contains('geo')){S.geo=t.dataset.g;render()}
   else if(t.classList.contains('pgeo')){S.pgeo=t.dataset.pg;render()}
   else if(t.classList.contains('preg')){S.preg=t.dataset.r;S.pgeo='AVG';render()}
-  else if(t.id==='btnLabels'){S.allLabels=!S.allLabels;render()}
   else if(t.closest('.lg')){const b=t.closest('.lg'),h=S.hidden[b.dataset.chart];h.has(b.dataset.s)?h.delete(b.dataset.s):h.add(b.dataset.s);render()}
-  else if(t.id==='btnAddSubs'){const subs=[...vals('.candck'),...split($('#addSubs').value)];if(subs.length){await api(`/api/keywords/${S.kid}/mention_subs`,{body:{subs}});loadData()}}
-  else if(t.id==='btnProbe'){const subs=split($('#addSubs').value);if(subs.length){await api(`/api/keywords/${S.kid}/probe`,{body:{subs}});$('#addSubs').value='';lastDone=-1}}
-  else if(t.classList.contains('rmsub')){e.preventDefault();if(confirm(`r/${t.dataset.s} 을(를) 빼고 남은 수집을 취소할까요?`)){await api(`/api/keywords/${S.kid}/subs/${encodeURIComponent(t.dataset.s)}`,{method:'DELETE'});loadData()}}
-  else if(t.id==='btnYtKey'){const m=$('#ytKeyMsg');m.textContent='키 확인 중…';try{await api('/api/settings/youtube',{body:{key:$('#ytKey').value}});lastDone=-1;await loadData()}catch(err){m.textContent=err.message}}
   else if(t.id==='btnCsv')location.href=`/api/keywords/${S.kid}/export.csv`;
   else if(t.id==='btnFull'){await api(`/api/keywords/${S.kid}/full`,{});await loadData()}
   else if(t.id==='btnRefresh'){await api(`/api/keywords/${S.kid}/refresh`,{});lastDone=-1}
@@ -1654,7 +1536,10 @@ function exportHtml(){
 </main></body></html>`;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=`${d.keyword}-report-${d.today}.html`;a.click();
 }
-loadSaved();pollStatus();
+/* 화면 틀 저장(static/sw.js). 새 판이 올라와 있으면, 아직 아무것도 누르지 않았을 때만 저절로 새로 고침(아니면 다음에 열 때) */
+if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='new'&&!S.sel.length&&!S.kwq&&!$('#kw').value&&scrollY<50&&performance.now()<20000)location.reload()});
+  addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
+render();loadSaved();
 </script>
 </body>
 </html>

@@ -9,13 +9,13 @@
   서버를 새로 올려도 그대로 씀. 계산 코드가 바뀌면(sig) 전체 화면 자료만 다시 계산.
 - 보여주기: 저장분이 있으면 오래됐어도 바로 주고, 다시 계산은 뒤에서.
 """
-import datetime as dt
 import gzip
 import hashlib
 import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import worker
@@ -67,16 +67,18 @@ def setup(build, info, lite, sig_src):
 def load():
     DIR.mkdir(parents=True, exist_ok=True)
     ids = {r["id"] for r in q("SELECT id FROM keywords")}
-    for f in DIR.glob("*.info.json"):
+
+    def one(kid):
         try:
-            kid = int(f.name.split(".")[0])
-            if kid not in ids:
-                continue
-            info = json.loads(f.read_text(encoding="utf-8"))
+            info = json.loads((DIR / f"{kid}.info.json").read_text(encoding="utf-8"))
             B[kid] = {"gz": (DIR / f"{kid}.json.gz").read_bytes(), "lite": (DIR / f"{kid}.lite.gz").read_bytes(),
                       "etag": info["etag"], "info": info}
+        except FileNotFoundError:
+            pass
         except Exception as e:   # 쓰다 만 파일 → 없는 셈 치고 다시 계산
-            print("cache load:", f.name, type(e).__name__, e, flush=True)
+            print("cache load:", kid, type(e).__name__, e, flush=True)
+    with ThreadPoolExecutor(16) as ex:   # 파일 800개를 하나씩 읽으면 디스크를 800번 기다림 → 한꺼번에(서버가 새로 뜨는 시간을 줄임)
+        list(ex.map(one, ids))
     print(f"cache: 저장된 키워드 {len(B)}/{len(ids)}", flush=True)
 
 
@@ -114,9 +116,10 @@ def rebuild(kid, fresh=True):
         return b
 
 
-def get(kid, fresh=False):
+def get(kid, fresh=False, seen=True):
     """저장분을 바로. 없거나, 계산 코드가 바뀌었거나, 방금 고친 것(fresh)이면 지금 계산."""
-    _SEEN[kid] = time.time()
+    if seen:
+        _SEEN[kid] = time.time()
     b = B.get(kid)
     if not b or b["info"].get("sig") != _cfg["sig"] or (fresh and is_dirty(kid)):
         b = rebuild(kid, fresh)

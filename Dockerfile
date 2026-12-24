@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-
 ENV KT_CHROMIUM=/usr/bin/chromium
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app app
+RUN python -m compileall -q app
 COPY static static
 COPY seed seed
 # DB는 /data 에 저장 → 호스팅 서비스에서 /data 에 볼륨(영구 디스크)을 붙일 것

@@ -173,8 +173,3 @@ def render_svgs(svgs):
         except Exception:
             pass
     return out
-
-
-def render(charts):
-    """charts = [(키워드, items)] → [PNG bytes] (신고가 차트만)."""
-    return render_svgs([svg(kw, items) for kw, items in charts])

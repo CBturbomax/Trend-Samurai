@@ -321,8 +321,6 @@ def roblox_data():
   없으면 Claude 예약 작업이 매일 같은 자료를 seed CSV 로 올려 재배포 때 채움.
 """
 WM_DIR = C.ROOT / "seed" / "other" / "walmart_blokees"
-WM_BROWSE = "https://www.walmart.com/browse/blokees/YnJhbmQ6Qmxva2Vlcwieie?sort=best_seller&page={p}"
-WM_REV = "https://www.walmart.com/reviews/product/{id}?sort=submission-desc&limit=50&page=1"
 WM_MIN_RATINGS = 50   # 이 이상 별점 받은 상품은 글 리뷰도 따라감
 WM_IP = [("마블", ("marvel", "infinity saga", "deadpool", "wolverine", "spider-man", "venom", "daredevil")),
          ("스타워즈", ("star wars", "mandalorian", "darth", "skywalker")),
@@ -385,13 +383,6 @@ def _wm_load_seed():
                    int(r["ratings"]) if r["ratings"] else None))
 
 
-def _next_data(text):
-    m = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', text, re.S)
-    if not m:
-        raise ValueError("페이지 자료(__NEXT_DATA__)가 없음 — 월마트가 봇으로 보고 막았을 수 있음")
-    return json.loads(m.group(1))
-
-
 def _walk(o):
     if isinstance(o, dict):
         yield o
@@ -402,20 +393,6 @@ def _walk(o):
             yield from _walk(v)
 
 
-def parse_wm_browse(text):
-    """브랜드 페이지 → [(상품번호, 이름, 별점 수)] 페이지 순서대로."""
-    data = _next_data(text)
-    root = next((d["itemStacks"] for d in _walk(data) if isinstance(d.get("itemStacks"), list)), data)
-    out, seen = [], set()
-    for d in _walk(root):
-        i = d.get("usItemId")
-        if i and d.get("name") and str(i) not in seen:
-            seen.add(str(i))
-            n = d.get("numberOfReviews")
-            out.append((str(i), d["name"], int(n) if isinstance(n, (int, float)) else None))
-    return out
-
-
 def _mdy(s):
     s = str(s)
     m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
@@ -423,16 +400,6 @@ def _mdy(s):
         return f"{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
     m = re.match(r"(\d{4}-\d{2}-\d{2})", s)
     return m.group(1) if m else None
-
-
-def parse_wm_reviews(text):
-    """리뷰 페이지(최신순) → [(날짜, 인센티브 여부)]."""
-    out = []
-    for d in _walk(_next_data(text)):
-        t = d.get("reviewSubmissionTime")
-        if t and _mdy(t):
-            out.append((_mdy(t), "incentiv" in json.dumps(d, ensure_ascii=False).lower()))
-    return out
 
 
 def wm_apply_reviews(pid, rows, full_page=50, tbl="wm"):

@@ -138,7 +138,6 @@ def enqueue_keyword(kid, refresh=False, daily=False):
 
 
 def _enqueue_keyword(kid, refresh=False, daily=False):
-    terms = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=?", (kid,))]
     subs = q("SELECT name,kind FROM subreddits WHERE keyword_id=?", (kid,))
     full = bool(q("SELECT 1 FROM meta WHERE key=?", (f"full:{kid}",)))   # 과거(2019~)까지 받기로 고른 키워드
     yt_from = C.START_DATE[:7] if full else C.YT_WEB_START
@@ -204,7 +203,7 @@ def _enqueue_keyword(kid, refresh=False, daily=False):
     if C.AUTO_DISCOVER and seeds and (not d or time.time() - d[0]["updated_at"] > 7 * 86400):
         _add(kid, "discover", 4 if any(s["kind"] == "mention" for s in subs) else 1)
     # 틱톡: 오늘 기록이 없으면 받음
-    pass   # 틱톡 해시태그 일일 기록은 하지 않음(과거 추이는 TickerTrends 자료만)
+    # 틱톡 해시태그 일일 기록은 하지 않음(과거 추이는 TickerTrends 자료만)
     if True:
         t0 = today()
         if yt_key():   # 공식 API: 지난 해는 1년 단위, 올해는 월 단위
@@ -229,7 +228,7 @@ def _enqueue_keyword(kid, refresh=False, daily=False):
             if (a, b) not in have:
                 _add(kid, "yt", 2, month=a[:7], start=a, end=b)
         yt_equalize(kid)
-        pass   # 유튜브 댓글 수는 수집하지 않음(정확도 낮음)
+        # 유튜브 댓글 수는 수집하지 않음(정확도 낮음)
     cur = all_months()[-1]
     for s in subs:
         if s["kind"] != "mention":
@@ -263,17 +262,6 @@ def _enqueue_keyword(kid, refresh=False, daily=False):
                     a, b = month_bounds(m)
                     _add(kid, "mention", 5, sub=s["name"], term=t, month=m, start=a, end=b)
                 continue
-            if False:
-                am = all_months()
-                run = [m for m in am if m >= comment_from and month_bounds(m)[0] not in have]
-                if len(run) > 12 and not C.MENTION_MULTIYEAR:   # 긴 창은 시간 초과가 잦음(실측) → 최근 12개월부터, 나머지는 다음 차례
-                    _add(kid, "mention", 4, sub=s["name"], term=t, month=run[-1],
-                         start=month_bounds(run[-12])[0], end=month_bounds(run[-1])[1])
-                    run = run[:-12]
-                if len(run) > 1 and am.index(run[-1]) - am.index(run[0]) == len(run) - 1:
-                    _add(kid, "mention", 4, sub=s["name"], term=t, month=run[-1],
-                         start=month_bounds(run[0])[0], end=month_bounds(run[-1])[1])
-                    continue
             # 글: 통째로 빈 해들이 이어져 있으면 한 번에 묻고(100건씩 이어 받아 달별로 나눔) — 키워드·커뮤니티당 요청 1~몇 번
             full_years = [y for y in sorted(years) if not t.startswith(CPFX) and len(years[y]) > 1
                           and all(month_bounds(m)[0] not in have for m in years[y])]
@@ -1089,7 +1077,7 @@ def do_trends(job):
     br = joint.bridge_for(kid, job["geo"], terms) if weekly and job["gprop"] == "web" else None
     try:
         data = trends.fetch_weekly(terms + [br[1]] if br else terms, gprop, geo) if weekly else trends.fetch(terms, gprop, geo, C.START_DATE, today().isoformat())
-    except trends.TrendsBlocked as e:
+    except trends.TrendsBlocked:
         # 구글이 429로 막으면 계속 두드릴수록 오래 막힘 → 트렌드 작업 전체를 40분, 80분, 160분… 최대 6시간 뒤로 미룸
         return _trends_pause(job, "요청 과다(429)로 잠시 막음")
     if br:
@@ -1395,31 +1383,10 @@ def ytday_enqueue(backfill=0):
                 _add(k["id"], "ytday", 1 if i == 0 else 6, start=d, month=d[:7])
 
 
-def yt_is_big(ws):
-    """유튜브가 한 번 검색에 주는 한도(수백 개)에 걸리는 키워드: 한 달이라도 8페이지 이상에서 한도 or 200개 이상."""
-    return any(w["capped"] in (1, 3, 4) or (w["n"] or 0) >= 200 for w in ws)
-
-
 def yt_equalize(kid, priority=3):
     """유튜브는 한 번 검색에 수백 개까지만 줌 → 큰 키워드는 한 달 숫자가 실제보다 훨씬 적고 들쭉날쭉(카시오: 실제 하루 ~150개인데 한 달 300).
     큰 키워드는 모든 달을 하루 단위 표본(4일)으로 추정. 작은 키워드는 3페이지 한도 달만 8페이지로."""
     return 0   # 더는 안 씀: 업로드 수는 하루 단위(ytday)로 셈. 달 단위 검색은 조회수 상위 영상 목록용으로 얕게만
-    ws = q("SELECT start, end, capped, n FROM yt_windows WHERE keyword_id=? AND status!='split'", (kid,))
-    big = yt_is_big(ws)
-    recent = set(all_months()[-2:])   # 유튜브 검색은 두세 달 지난 영상을 대부분 숨김(카시오 하루: 11/25 265개, 10/5 115개, 8/12 5개) → 지난 달·이번 달만 다시 받을 가치 있음
-    n = 0
-    for w in ws:
-        m = w["start"][:7]
-        if m not in recent or w["capped"] == 4 or (not big and w["capped"] != 2):
-            continue
-        gp = "sample" if big else "deep"
-        pr = priority
-        x("DELETE FROM jobs WHERE keyword_id=? AND kind='yt' AND month=? AND IFNULL(gprop,'')!=? AND status IN ('queued','hold')", (kid, m, gp))
-        _add(kid, "yt", pr, month=m, start=w["start"], end=w["end"], gprop=gp)
-        x("UPDATE jobs SET priority=? WHERE keyword_id=? AND kind='yt' AND month=? AND gprop=? AND status='queued' AND priority>?",
-          (pr, kid, m, gp, pr))
-        n += 1
-    return n
 
 
 def do_yt_web(job):
@@ -1666,7 +1633,6 @@ def do_pin(job):
         return _set(job, "done", "핀터레스트 자료 없음")
     x("BEGIN")
     x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='pinterest' AND geo=?", (kid, job["geo"]))
-    last = max(pts)
     for w, v in pts.items():
         x("INSERT INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, "pinterest", job["geo"], w, v, 0, now_iso()))
     x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"pin_term:{kid}", used, time.time()))

@@ -8,8 +8,6 @@ import requests
 
 from .db import q, x
 
-SITE = "https://trend-samurai-production.up.railway.app"
-
 
 def _tok():
     return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() or (_meta("tg_token") or "").strip()   # 사이트 /tg 화면에서 넣은 토큰
@@ -55,13 +53,6 @@ def chats():
     return ids
 
 
-def _when(at):
-    y, m = at[:4], int(at[5:7])
-    if len(at) == 7 or at.endswith("-01"):
-        return f"{m}월"
-    return f"{m}/{int(at[8:10])} 주"
-
-
 def _album(c, pics):
     """pics = [(png, 캡션)] → 10장씩 앨범(첫 장 캡션이 앨범 설명). 채널은 1분 20건 한도라 사이에 3초 쉼."""
     ok = False
@@ -78,17 +69,6 @@ def _album(c, pics):
             time.sleep(((r.get("parameters") or {}).get("retry_after") or 5) + 1)
         time.sleep(3)
     return ok
-
-
-WIN = {"구글 검색": "최근 2년 최고", "유튜브 검색": "최근 2년 최고", "핀터레스트 검색": "최근 2년 최고",
-       "틱톡 조회수": "수집 기간 최고", "레딧 글 수": "2023년 이후 최고", "아마존 검색": "수집 기간 최고"}
-UNIT = {"구글 검색": "검색 지수", "유튜브 검색": "검색 지수", "핀터레스트 검색": "검색 지수",
-        "틱톡 조회수": "조회수", "레딧 글 수": "글", "아마존 검색": "검색량"}
-
-
-def _n(v):
-    v = float(v)
-    return f"{v / 1e6:.1f}M" if v >= 1e6 else f"{v / 1e3:.1f}K" if v >= 1e4 else f"{v:,.0f}"
 
 
 EMO = {"구글 검색": "🔍", "유튜브 검색": "▶️", "레딧 글 수": "💬", "틱톡 조회수": "🎵", "핀터레스트 검색": "📌", "아마존 검색": "🛒",

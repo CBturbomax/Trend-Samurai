@@ -76,6 +76,7 @@ def conn() -> sqlite3.Connection:
         c = sqlite3.connect(DB_PATH, timeout=30, isolation_level=None)
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA synchronous=NORMAL")   # 저장할 때마다 디스크를 기다리지 않음(WAL 에서는 이래도 파일이 깨지지 않음)
         _local.c = c
     return c
 

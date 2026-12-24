@@ -1,5 +1,4 @@
 import base64
-from fastapi.middleware.gzip import GZipMiddleware
 import calendar
 import datetime as dt
 from datetime import datetime, timezone
@@ -20,6 +19,7 @@ from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -42,6 +42,7 @@ async def lifespan(app):
     cache.setup(build, _info, _lite, [inspect.getsource(f) for f in (
         build, title_months, _info, _lite, _metrics, base_alerts, _highs, momentum, _wk_mom, worker.reddit_terms, worker.covered, spike.lone_spikes)])
     cache.load()   # 저장해 둔 화면 자료 → 서버를 새로 올려도 바로 보여 줌
+    threading.Thread(target=_hot_loop, daemon=True, name="hot").start()   # 첫 화면 표들을 미리 만들어 둠
     box = {}
     threading.Thread(target=_boot, args=(box,), daemon=True, name="boot").start()   # 정리·대기열 채우기(20초쯤)를 기다리지 않고 화면부터 엶
     yield
@@ -270,22 +271,83 @@ async def auth(request, call_next):
             given = None
         if given is None or not secrets.compare_digest(given, PASSWORD):
             return Response("비밀번호 필요", 401, {"WWW-Authenticate": 'Basic realm="keyword-tracker"'})
-    return await call_next(request)
+    r = await call_next(request)
+    if request.method not in ("GET", "HEAD"):   # 키워드를 더하거나 고치면 미리 만들어 둔 표를 버리고 다시 만듦
+        _HOT_N[0] += 1
+        _HOT.clear()
+    return r
 
 
-app.mount("/static", StaticFiles(directory=C.ROOT / "static"), name="static")
+class Static(StaticFiles):
+    """그림·글꼴은 브라우저가 1년 저장(내용이 바뀌면 파일 이름을 바꿀 것: icon-64, mark-204, 42dot-ui-1)."""
+    def file_response(self, full_path, *a, **k):
+        r = super().file_response(full_path, *a, **k)
+        r.headers["Cache-Control"] = "public, max-age=31536000, immutable" if str(full_path).endswith((".woff2", ".webp", ".png")) else "no-cache"
+        return r
 
 
-_PAGE = (C.ROOT / "static" / "index.html").read_bytes()
-_PAGE_TAG = f'"{hashlib.sha1(_PAGE).hexdigest()[:16]}"'
+app.mount("/static", Static(directory=C.ROOT / "static"), name="static")
+
+
+# ── 미리 압축해 둔 답: 누가 열 때마다 다시 만들고 다시 압축하지 않음 ──
+def _pack(raw):
+    return gzip.compress(raw, 9), f'"{hashlib.sha1(raw).hexdigest()[:16]}"'
+
+
+def _packed(request, gz, tag, media):
+    """그대로면 304(내용 없이 '안 바뀜'), 아니면 압축한 그대로."""
+    h = {"ETag": tag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+    if tag in request.headers.get("if-none-match", ""):   # 중간에서 W/ 를 앞에 붙이기도 하므로 == 가 아니라 in
+        return Response(status_code=304, headers=h)
+    if "gzip" not in request.headers.get("accept-encoding", ""):
+        return Response(gzip.decompress(gz), media_type=media, headers=h)
+    return Response(gz, media_type=media, headers={**h, "Content-Encoding": "gzip"})
+
+
+_PAGE = _pack((C.ROOT / "static" / "index.html").read_bytes())
+_SW = _pack((C.ROOT / "static" / "sw.js").read_bytes())
 
 
 @app.get("/")
 def index(request: Request):
-    h = {"ETag": _PAGE_TAG, "Cache-Control": "no-cache"}
-    if _PAGE_TAG.strip('"') in request.headers.get("if-none-match", ""):   # 압축하면 W/ 가 붙으므로 값만 비교
-        return Response(status_code=304, headers=h)
-    return Response(_PAGE, media_type="text/html; charset=utf-8", headers=h)
+    return _packed(request, *_PAGE, "text/html; charset=utf-8")
+
+
+@app.get("/sw.js")
+def sw(request: Request):
+    """화면 틀을 브라우저에 저장하는 서비스 워커(static/sw.js). 사이트 전체에 걸리려면 주소가 맨 위여야 함."""
+    return _packed(request, *_SW, "text/javascript; charset=utf-8")
+
+
+_HOT_N = [0]   # 고칠 때마다 +1: 고치기 전에 만들기 시작한 표가 뒤늦게 덮어쓰지 않게
+_HOT = {}   # 이름 → (압축본, 꼬리표). 화면을 열면 늘 부르는 표 3개를 1분마다 뒤에서 새로 만듦
+
+
+def _hot_make(name):
+    n = _HOT_N[0]
+    v = {"keywords": keywords, "alerts": alerts, "high_log": high_rows}[name]()
+    p = _pack(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode())
+    if n == _HOT_N[0]:
+        _HOT[name] = p
+    return p
+
+
+def _hot(request, name):
+    return _packed(request, *(_HOT.get(name) or _hot_make(name)), "application/json")
+
+
+def _hot_loop():
+    while True:
+        for n in ("keywords", "alerts", "high_log"):
+            try:
+                _hot_make(n)
+            except Exception as e:
+                print("hot:", n, type(e).__name__, e, flush=True)
+        try:
+            _alerts_save()
+        except Exception as e:
+            print("alerts save:", type(e).__name__, e, flush=True)
+        time.sleep(60)
 
 
 # ── 1) 키워드 입력 → 후보 ─────────────────────────────────
@@ -449,16 +511,10 @@ def title_months(kid, daily, filmot):
     days = {d for d in daily if d[:7] > last}
     if not days:
         return {}
-    cal = {d for d in daily if d[:7] == last}   # Filmot 마지막 달 중 직접 센 날 → 비율 보정(우리 검색은 키워드마다 덜 잡음)
-    days_all = days | cal
     cnt = {}
-    for r in q("SELECT substr(published,1,10) d, title FROM yt_videos WHERE keyword_id=? AND published>=?", (kid, min(days_all))):
-        if r["d"] in days_all and (tt := nz(r["title"])) and any(all(w in tt for w in g) for g in rx):
+    for r in q("SELECT substr(published,1,10) d, title FROM yt_videos WHERE keyword_id=? AND published>=?", (kid, min(days))):
+        if r["d"] in days and (tt := nz(r["title"])) and any(all(w in tt for w in g) for g in rx):
             cnt[r["d"][:7]] = cnt.get(r["d"][:7], 0) + 1
-    ratio = None
-    if len(cal) >= 5:
-        own = cnt.get(last, 0) / len(cal) * calendar.monthrange(int(last[:4]), int(last[5:]))[1]
-        ratio = filmot[last][0] / own if own >= 3 else None
     out = {}
     for m in sorted({d[:7] for d in days}):
         nd = calendar.monthrange(int(m[:4]), int(m[5:]))[1]
@@ -777,6 +833,10 @@ def _lite(d):
 
 
 @app.get("/api/keywords")
+def keywords_get(request: Request):
+    return _hot(request, "keywords")
+
+
 def keywords():
     """목록 + 인기 점수. 키워드끼리 바로 비교되는 절대값만 씀(최근 12개월):
     유튜브 영상 조회수 합, 유튜브 영상 수, 레딧 글 수(전용 커뮤니티 전체 + 다른 커뮤니티 언급).
@@ -1247,7 +1307,10 @@ def status(kid: int | None = None):
     mine = [j for j in running if j["keyword_id"] == kid] if kid else running
     cur = (mine or running or [None])[0]
     where, args = ("WHERE keyword_id=?", (kid,)) if kid else ("", ())
-    counts = {r["status"]: r["n"] for r in q(f"SELECT status, COUNT(*) n FROM jobs {where} GROUP BY status", args)}
+    by_kind = [dict(r) for r in q(f"SELECT kind, status, COUNT(*) n FROM jobs {where} GROUP BY kind, status", args)]
+    counts = {}
+    for r in by_kind:
+        counts[r["status"]] = counts.get(r["status"], 0) + r["n"]
     holds = [dict(r) for r in q(
         f"SELECT sub, term, COUNT(*) n, MIN(start) first, MAX(end) last, MAX(msg) msg, MIN(next_at) next_at "
         f"FROM jobs {where + ' AND' if where else 'WHERE'} status IN ('hold','failed') GROUP BY kind, sub, term", args)]
@@ -1261,7 +1324,7 @@ def status(kid: int | None = None):
         "note": worker.state["note"],
         "cooldown": max(0, int(worker.state["cooldown_until"] - time.time())),
         "counts": counts, "holds": holds, "now": time.time(),
-        "by_kind": [dict(r) for r in q(f"SELECT kind, status, COUNT(*) n FROM jobs {where} GROUP BY kind, status", args)],
+        "by_kind": by_kind,
     }
 
 
@@ -1288,14 +1351,14 @@ def build(kid: int):
         out = {}
         for s in (s["name"] for s in subs if s["kind"] == "mention"):
             roots, cnt = set(), {}
-            for r in q(f"SELECT term,start,end,count,status FROM mention_windows WHERE sub=? AND term IN ({ph})",
-                       (s, *tms)):
+            rows = q(f"SELECT term,start,end,count,status FROM mention_windows WHERE sub=? AND term IN ({ph})", (s, *tms))
+            for r in rows:
                 m = r["start"][:7]
                 if (r["start"], r["end"]) == worker.month_bounds(m):
                     roots.add((r["term"], m))
                 if r["status"] != "split":
                     cnt[(r["term"], m)] = cnt.get((r["term"], m), 0) + (r["count"] or 0)
-            cov = worker.covered(q(f"SELECT term,start,end,status FROM mention_windows WHERE sub=? AND term IN ({ph})", (s, *tms)))
+            cov = worker.covered(rows)
             out[s] = {m: {tm.removeprefix("c:"): cnt.get((tm, m), 0) for tm in tms} for m in months
                       if all((tm, m) in roots and (tm, m) in cov for tm in tms)}   # 달 전체를 다 센 것만(빈 조각이 0으로 보이지 않게). 다시 세는 중에도 지난번 값을 보여 줌(전엔 다시 셀 때마다 사라졌음)
         return out
@@ -1307,7 +1370,7 @@ def build(kid: int):
         mentions_c = {sb: v for sb, v in mentions_c.items() if sb.lower() not in C.COMMENT_SKIP_SUBS}
 
     tr = {}
-    for r in q("SELECT * FROM trends WHERE batch LIKE ? ORDER BY month", (f"{kid}:%",)):
+    for r in q("SELECT * FROM trends WHERE batch>=? AND batch<? ORDER BY month, rowid", (f"{kid}:", f"{kid};")):   # LIKE 는 표 전체를 훑음 → 범위로
         key = (r["gprop"], r["geo"], r["term"])
         tr.setdefault(key, {})[r["month"]] = [r["value"], r["partial"]]
     trends = [{"gprop": g, "geo": geo, "term": k[0]["name"] if term.startswith("/") else term, "points": pts}   # '/' 로 시작하면 구글 주제
@@ -1347,16 +1410,16 @@ def build(kid: int):
             capm |= ms
     # 달마다 '마지막으로 받았을 때 본 영상'만 셈(예전에 본 것까지 쌓으면 자주 다시 받은 달만 2배로 튀었음)
     agg = {r["m"]: r for r in q(
+        "WITH w AS MATERIALIZED (SELECT substr(start,1,7) wm, capped, n, strftime('%Y-%m-%dT%H:%M:%S', updated_at, '-3 hours') since "
+        "FROM yt_windows WHERE keyword_id=? AND status!='split') "   # 창마다 한 번만 계산(예전엔 영상×창마다 다시 계산)
         "SELECT substr(v.published,1,7) m, CASE WHEN MAX(w.capped)=4 THEN MAX(w.n) ELSE COUNT(*) END n, "
         "CASE WHEN MAX(w.capped)=4 THEN SUM(v.views) * MAX(w.n) / COUNT(*) ELSE SUM(v.views) END v, SUM(v.comments) c, SUM(v.likes) l, "
         "SUM(v.comments_at IS NOT NULL) cn "
-        "FROM yt_videos v JOIN yt_windows w ON w.keyword_id=v.keyword_id AND substr(w.start,1,7)=substr(v.published,1,7) "
-        "AND w.status!='split' "
-        "WHERE v.keyword_id=? AND v.updated_at >= strftime('%Y-%m-%dT%H:%M:%S', w.updated_at, '-3 hours') GROUP BY 1"
+        "FROM yt_videos v JOIN w ON w.wm=substr(v.published,1,7) WHERE v.keyword_id=? AND v.updated_at >= w.since GROUP BY 1"
         if not worker.yt_key() else
         "SELECT substr(published,1,7) m, COUNT(*) n, SUM(views) v, SUM(comments) c, SUM(likes) l, "
         "SUM(comments_at IS NOT NULL) cn "
-        "FROM yt_videos WHERE keyword_id=? GROUP BY 1", (kid,))}
+        "FROM yt_videos WHERE keyword_id=? GROUP BY 1", (kid,) if worker.yt_key() else (kid, kid))}
     for m in sorted(covered):
         r = agg.get(m)
         # 댓글 수는 그 달 영상의 95% 이상을 받았을 때만 보여 줌(덜 받은 달은 '없음')
@@ -1369,7 +1432,7 @@ def build(kid: int):
         "GROUP BY channel ORDER BY views DESC LIMIT 10", (kid,))]
     yt["snapshots"] = [dict(r) for r in q(
         "SELECT day, videos, views, comments FROM yt_snapshots WHERE keyword_id=? ORDER BY day DESC LIMIT 60", (kid,))]
-    yt["total"] = q("SELECT COUNT(*) n FROM yt_videos WHERE keyword_id=?", (kid,))[0]["n"]
+    yt["total"] = n_c["n"]
     yt["filmot"] = {r["month"]: [r["n"], r["est"]] for r in q("SELECT month, n, est FROM yt_filmot WHERE keyword_id=? ORDER BY month", (kid,))}
     yt["daily"] = {r["day"]: [r["n"], r["age"]] for r in q("SELECT day, n, age FROM yt_daily WHERE keyword_id=? ORDER BY day", (kid,))}
     yt["title_m"] = title_months(kid, yt["daily"], yt["filmot"])
@@ -1575,6 +1638,10 @@ def momentum(d):
 
 
 @app.get("/api/alerts")
+def alerts_get(request: Request):
+    return _hot(request, "alerts")
+
+
 def alerts():
     """지표별 신고가(최근 완료 기간이 역대 최고 초과) 또는 근접(최고의 95% 이상) 키워드.
     키워드마다 저장해 둔 결과(cache.py)를 모으기만 함 — 예전엔 부를 때마다 245개를 다시 계산해 2~4분 걸렸음."""
@@ -1597,10 +1664,16 @@ def alerts():
             res.append({"id": kid, "keyword": i["keyword"], "category": i["category"], "alerts": a,
                         "highs": sum(z["kind"] == "high" for z in a)})
     res.sort(key=lambda r: (-r["highs"], -len(r["alerts"]), r["keyword"]))
-    if res != _ALERT["v"] and len(inf) >= len(ids) * 0.9:
-        x("INSERT OR REPLACE INTO meta VALUES('alerts_cache',?,?)", (json.dumps(res, ensure_ascii=False), time.time()))
-    _ALERT.update(t=time.time(), v=res)
+    _ALERT.update(t=time.time(), v=res, full=len(inf) >= len(ids) * 0.9)
     return res
+
+
+def _alerts_save():
+    """저장(아직 계산 안 된 키워드용)은 뒤에서만 — 화면 요청이 쓰기 잠금을 기다리다 서버를 새로 올린 직후 6~15초 걸렸음."""
+    v = _ALERT["v"]
+    if v is not None and _ALERT.get("full") and v != _ALERT.get("saved"):
+        x("INSERT OR REPLACE INTO meta VALUES('alerts_cache',?,?)", (json.dumps(v, ensure_ascii=False), time.time()))
+        _ALERT["saved"] = v
 
 
 def refresh_rank():
@@ -1930,7 +2003,6 @@ def usage():
     cpu = (int(st[13]) + int(st[14]) + int(st[15]) + int(st[16])) / tck if len(st) > 16 else None
     cg = rd("/sys/fs/cgroup/memory.current").strip() or rd("/sys/fs/cgroup/memory/memory.usage_in_bytes").strip()
     cgcpu = next((int(l.split()[1]) / 1e6 for l in rd("/sys/fs/cgroup/cpu.stat").splitlines() if l.startswith("usage_usec")), None)
-    up = time.time() - float(rd("/proc/uptime").split()[0]) if rd("/proc/uptime") else None
     return {"rss_mb": rss, "cpu_s": cpu, "cg_mem_mb": int(cg) // 2**20 if cg.isdigit() else None, "cg_cpu_s": cgcpu,
             "uptime_s": float(rd("/proc/uptime").split()[0]) if rd("/proc/uptime") else None, "threads": threading.active_count(),
             "jobs": {r["status"]: r["n"] for r in q("SELECT status, COUNT(*) n FROM jobs GROUP BY status")},
@@ -1938,7 +2010,11 @@ def usage():
 
 
 @app.get("/api/high_log")
-def high_log(limit: int = 200):
+def high_log(request: Request, limit: int = 200):
+    return _hot(request, "high_log") if limit == 200 else high_rows(limit)
+
+
+def high_rows(limit=200):
     """신고가가 언제 잡혔는지 기록(최신 순)."""
     return [dict(r) for r in q("SELECT keyword_id, keyword, metric, at, seen_at, est FROM high_log "
                                "ORDER BY seen_at DESC, at DESC LIMIT ?", (limit,))]
@@ -1959,15 +2035,8 @@ def data(kid: int, request: Request, fresh: int = 0, lite: int = 0):
     """저장해 둔 화면 자료를 바로 줌(다시 계산은 cache.py 가 뒤에서). fresh=1: 방금 고친 것까지 계산해서. lite=1: 비교 차트용."""
     if not q("SELECT 1 FROM keywords WHERE id=?", (kid,)):
         raise HTTPException(404)
-    b = cache.get(kid, bool(fresh))
-    tag = f'"{b["etag"]}{"l" if lite else ""}"'
-    h = {"ETag": tag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
-    if request.headers.get("if-none-match", "") == tag:
-        return Response(status_code=304, headers=h)
-    raw = b["lite" if lite else "gz"]
-    if "gzip" not in request.headers.get("accept-encoding", ""):
-        return Response(gzip.decompress(raw), media_type="application/json", headers=h)
-    return Response(raw, media_type="application/json", headers={**h, "Content-Encoding": "gzip"})
+    b = cache.get(kid, bool(fresh), seen=not lite)
+    return _packed(request, b["lite" if lite else "gz"], f'"{b["etag"]}{"-lite" if lite else ""}"', "application/json")
 
 
 @app.get("/api/cache")
