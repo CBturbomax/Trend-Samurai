@@ -22,10 +22,15 @@
 - blokees_wm.csv ← https://www.importyeti.com/supplier/kunshan-haihui-precision + https://www.importyeti.com/supplier/expeditors-o-b-kunshan-haihui 를 달마다 더함 (2024-05)
   - 블로키 두 파일은 덜 찬 이번 달도 넣고, app/other.py 의 SHIP_TWO 에서 asof(페이지의 ImportYeti synced 날짜)를 같이 고침. 그 달은 흐리게 그리고 전년비·신고가에서 뺌
 - binggrae.csv ← https://www.importyeti.com/supplier/binggrae (2023-01)
+- casio.csv ← https://www.importyeti.com/company/casio-america (2018-01) — 카시오 미국 법인. 해상분은 계산기(84류)·전자악기(92류)가 대부분이고 시계(91류)는 누적 건수의 약 14%
+- citizen.csv ← https://www.importyeti.com/company/citizen-watch-of-america (2018-01) — 시티즌 미국 법인. 해상분은 시계 상자·진열대·포장재가 많음. 2019-08~2020-03, 2025-05 톤·TEU에 잘못 적힌 큰 값이 섞여 있음(페이지 값 그대로 둠)
+- seiko.csv ← https://www.importyeti.com/company/seiko-watch-of-america (2018-01) — 세이코 미국 법인. 시계는 항공으로 들여와 해상 선적이 2018년 이후 3건뿐(거의 0)
+  - 세 회사 페이지엔 시계만 나눈 월별 값·박스(상자) 수 월별 값이 없음. 품목(HS)별은 누적 합계만, 공급사별은 분기 값만, 상자 수는 최근 선적 50건에만 있음
 
 ## 값 뽑는 코드 (크롬 javascript_tool, 페이지가 다 뜬 뒤)
-첫 "totalShipments" 는 화면 조각일 때가 있어서, 바로 뒤에 "data":{"01/MM/YYYY" 가 오는 것을 찾는다.
+월별 값은 "data":{"01/MM/YYYY":{"shipments" 로 시작하는 덩어리(2026-12 기준, 앞에 "databaseUpdated" 가 붙음).
 
-    const all=[...document.scripts].map(s=>s.textContent).join('\n').replace(/\\"/g,'"');const i=all.search(/"totalShipments":\{[^{}]{0,200}"data":\{"\d\d\/\d\d\/\d{4}"/);const j=all.indexOf('"data":',i)+7;let d=0,k=j;for(;k<all.length;k++){if(all[k]=='{')d++;else if(all[k]=='}'){d--;if(d==0)break}}const D=JSON.parse(all.slice(j,k+1));Object.entries(D).map(([dt,v])=>[dt.slice(6)+'-'+dt.slice(3,5),v.shipments,v.teu,Math.round(v.weight/1000)]).sort().map(r=>r.join(',')).join(';')
+    const all=[...document.scripts].map(s=>s.textContent).join('\n').replace(/\\"/g,'"');const i=all.search(/"data":\{"\d\d\/\d\d\/\d{4}":\{"shipments"/);const j=i+7;let d=0,k=j;for(;k<all.length;k++){if(all[k]=='{')d++;else if(all[k]=='}'){d--;if(d==0)break}}const D=JSON.parse(all.slice(j,k+1));window.__ser=Object.entries(D).map(([dt,v])=>[dt.slice(6)+'-'+dt.slice(3,5),v.shipments,v.teu,Math.round(v.weight/1000)]).sort();window.__ser.length
 
-못 찾으면(스크립트 길이가 3만 자 안팎) 로그인하라는 화면이 뜬 것 — 비로그인 조회 한도. 하루에 십여 페이지 넘게 열면 뜬다.
+- 결과는 `window.__ser.slice(0,55).map(r=>r.join(' ')).join('\n')` 처럼 55줄씩 나눠 받음(한 번에 1,000자까지만 보임). 쉼표·세미콜론으로 이으면 크롬 확장이 쿠키 값으로 보고 막음 — 띄어쓰기·줄바꿈으로.
+- 페이지 스크립트의 "requestLimitRemaining" 이 비로그인 남은 조회 수. 0이 되면 로그인하라는 화면이 뜸(스크립트 길이 3만 자 안팎).
