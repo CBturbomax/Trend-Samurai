@@ -170,3 +170,9 @@ cerave                # 로레알 OR.PA
 loreal                # 로레알 OR.PA
 nivea                 # 바이어스도르프 BEI.DE
 lancome               # 로레알 OR.PA
+
+# ── 바르는 피부약 (2026-12-28 추가) — 구글 차트에 같이 봄 ──
+zoryve                # 아큐티스 ARQT (건선·지루피부염·아토피 크림·폼) — 기타 지표에 처방 건수
+vtama                 # 오가논 OGN (건선·아토피 크림)
+opzelura              # 인사이트 INCY (아토피·백반증 크림)
+eucrisa               # 화이자 PFE (아토피 연고)

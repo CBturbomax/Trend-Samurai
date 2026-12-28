@@ -37,6 +37,7 @@ GitHub만으로는 서버를 돌릴 수 없다(GitHub Pages는 고정 페이지�
 | `app/cache.py` | 화면 자료 저장. 키워드마다 한 번 계산해 `/data/built` 에 두고 새 자료가 온 키워드만 뒤에서 다시 계산 |
 | `app/joint.py` | 구글 '크기 비교'. 원자료를 한 번만 받아 두고 어떤 조합이든 저장된 값으로 이어 붙임 |
 | `app/topics.py` | 구글 값을 '주제' 기준으로 바꾸고 검사 |
+| `app/rx.py` | 바르는 피부약 처방 건수(미국 메디케이드) 자동 수집 |
 | `app/other.py` | 기타 지표(스팀 신작·AI 비중) 자동 수집 |
 | `static/index.html` | 화면 전체 (차트는 손코딩 SVG) |
 
@@ -138,6 +139,11 @@ GitHub만으로는 서버를 돌릴 수 없다(GitHub Pages는 고정 페이지�
   - 오프패스 '일주일에 새로 뜬 게임 수'(처음으로 동시접속자 25명을 넘긴 게임, 최근 7일 합계)의 월평균 — `seed/other/roblox_offpath.csv`. 오프패스가 원데이터를 공개하지 않아 차트 이미지를 픽셀로 읽은 **자체 추정**(±50개)이고 자동 갱신 없음. 새 차트가 나오면 이 파일을 고쳐 올리면 서버 시작 때 덮어씀.
   - 로워처(RoWatcher) 'The Roblox Week in Numbers' 주간 신규 게임·알고리즘 브레이크아웃·평균 동접 — `seed/other/roblox_rowatcher.csv` 로 첫 값, 서버가 12시간마다 `rowatcher.com/news/roblox-week-in-numbers-YYYY-wNN`(ISO 주, 월~일)을 찾아 새 주를 추가. 숫자는 요약 문장('… new games and … algorithm breakouts', 'averaging …M')에서 읽음.
   - 두 출처는 세는 기준이 달라 숫자 크기를 서로 비교하면 안 됨.
+
+- **처방 건수**(zoryve 키워드, 2026-12-28): 조리브 제형별·전년비, 브이타마·옵젤루라·유크리사와 비교.
+  - 출처: 미국 메디케이드 분기별 처방 자료(`app/rx.py`, 키 없음). 서버가 주 1번 2022년부터 다시 받음. 첫 값은 `seed/other/rx_medicaid.csv`.
+  - 메디케이드로 처방된 것만이라 미국 전체 처방 건수(아이큐비아, 유료)와 크기가 다름.
+  - 매출은 넣지 않음(사용자 지정). FDA 부작용 신고는 여러 약이 같이 튀는 분기가 있고, 위키백과 조회수는 먹는 약이 섞여서 안 넣음.
 
 - **접속 순위**(muse ai · roblox · on running · mercari · oura ring · hims · nike · ulta · uniqlo 키워드): 그 사이트 주소의 접속 순위.
   - 출처: 시스코 엄브렐라가 매일 공개하는 상위 100만 주소 목록(키 없음). 방문자 수가 아니라 접속한 곳의 수로 매긴 순위. 하루 방문자 수(시밀러웹)는 유료 API 뿐.

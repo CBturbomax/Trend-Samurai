@@ -25,7 +25,7 @@ import requests
 
 from . import config as C
 from .db import q, x
-from . import amazon
+from . import amazon, rx
 
 # 키워드 → 그 키워드 화면의 '기타 지표' 탭에 보여 줄 통계
 # 여러 지표를 한 탭에 보이려면 '+' 로 이음
@@ -33,7 +33,8 @@ OTHER_BY_KW = {"steam": "steam", "roblox": "roblox+web_roblox", "blokees": "walm
                "medicube": "walmart_medicube+ship_apr", "nissin": "walmart_nissin", "anker": "walmart_anker",
                "kbeauty": "ship_silicon2", "muse ai": "web_muse",
                "on running": "web_on", "mercari": "web_mercari", "oura ring": "web_oura", "hims": "web_hims",
-               "nike": "web_nike", "ulta": "web_ulta", "uniqlo": "web_uniqlo"}
+               "nike": "web_nike", "ulta": "web_ulta", "uniqlo": "web_uniqlo",
+               "zoryve": "rx_skin"}
 
 
 def for_keyword(name):
@@ -57,6 +58,7 @@ def init():
     wm_init()
     ship_init()
     amazon.init()
+    rx.init()
 
 
 def _now():
@@ -137,6 +139,8 @@ def _due(name):
         if kst.weekday() != 6 or kst.hour < 21:
             return False
         return not last or time.time() - last[0]["updated_at"] > 6 * 86400
+    if name == "rx_skin":   # 분기에 한 번 바뀌는 자료 → 주 1번이면 충분
+        return not last or time.time() - last[0]["updated_at"] > 7 * 86400
     return not last or time.time() - last[0]["updated_at"] > EVERY - 60
 
 
@@ -146,7 +150,7 @@ def _loop():
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
                          ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube),
                          ("walmart_nissin", refresh_nissin), ("walmart_anker", refresh_anker),
-                         ("web", refresh_web)):
+                         ("web", refresh_web), ("rx_skin", rx.refresh)):
             if _due(name):
                 _meta(f"other:{name}:try", _now())
                 fn()
@@ -782,6 +786,11 @@ def high_series(oid):
 # ───────────── 아마존 블로키 판매 이력(키파 이력, Apify 경유) — app/amazon.py ─────────────
 DATA["amazon_blokees"] = amazon.data
 REFRESH["amazon_blokees"] = lambda: amazon.refresh()
+
+
+# ───────────── 바르는 피부약 처방 건수(미국 메디케이드) — app/rx.py ─────────────
+DATA["rx_skin"] = rx.data
+REFRESH["rx_skin"] = rx.refresh
 
 
 # ───────────── 사이트 접속 순위 (시스코 엄브렐라 상위 100만 주소) ─────────────

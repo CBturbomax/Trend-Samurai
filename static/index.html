@@ -733,6 +733,7 @@ const PEER_GROUPS=[
   {title:'트레이딩 카드',names:['pokemon cards','one piece card game']},
   {title:'시계',names:['casio','seiko','citizen watch']},
   {title:'애슬레저',names:['lululemon','alo yoga','vuori','athleta','sweaty betty']},
+  {title:'바르는 피부약',names:['zoryve','vtama','opzelura','eucrisa']},
 ];
 const PEERS={};   // 키워드 → 같이 볼 키워드들(여러 묶음이면 합침, 하위 라인 포함)
 PEER_GROUPS.forEach(g=>g.names.forEach(n=>g.names.forEach(x=>{if(x!==n)(PEERS[n]||(PEERS[n]=[])).includes(x)||PEERS[n].push(x)})));
@@ -984,7 +985,7 @@ async function loadOther(id,force){S.otherData=S.otherData||{};if(S.otherLoading
   if(S.tab==='other'||S.tab==='amz')render()}
 /* 종류(해상 데이터·리뷰 수…)마다 한 구역. 종류가 둘 이상이면 맨 위에 바로가기 버튼과 구역 제목이 붙음.
    자료마다 [{c:종류, sub:제목 옆 짧은 말, id:지금 갱신할 자료, fail:지난 갱신 실패, b:차트들}] 를 돌려줌. 새 종류는 OCAT 에 순서대로 더할 것 */
-const OCAT=['해상 데이터','리뷰 수','별점 수','판매 순위','신작 수','AI 게임','새로 뜬 게임','신규 게임','동시접속자','접속 순위'];
+const OCAT=['처방 건수','해상 데이터','리뷰 수','별점 수','판매 순위','신작 수','AI 게임','새로 뜬 게임','신규 게임','동시접속자','접속 순위'];
 const oNote=L=>`<section class="panel ship-note"><p>${L.filter(Boolean).join('<br>')}</p></section>`;   // 구역 맨 아래 설명
 const oDay=x=>`${ymLab(x.slice(0,7))} ${+x.slice(8,10)}일`,oUpd=d=>d.updated?` · ${oDay(d.updated)} 갱신`:'',oFail=d=>!!(d.error&&d.error.split('|')[1]);
 function otherBody(ids){
@@ -1001,6 +1002,7 @@ function otherParts(id){
   const d=(S.otherData||{})[id];if(!d){loadOther(id);return [{b:`<section class="panel"><div class="box dim">${S.otherErr?esc(S.otherErr):'불러오는 중…'}</div></section>`}]}
   if(id.startsWith('ship_'))return [{c:'해상 데이터',b:shipBody(id,d)}];
   if(id==='roblox')return robloxBody(id,d);
+  if(id==='rx_skin')return rxBody(id,d);
   if(id.startsWith('web_'))return [{c:'접속 순위',b:webRankBody(id,d)}];
   if(id==='walmart_blokees')return wbrandBody(id,d,WB.blokees);
   if(id==='walmart_samyang')return wbrandBody(id,d,WB.samyang);
@@ -1023,6 +1025,17 @@ function otherParts(id){
 }
 const wkLab=m=>`${+m.slice(5,7)}/${+m.slice(8)}`;   // '2026-11-23' → '11/23'
 const wkRng=m=>{const a=new Date(m+'T00:00:00'),b=new Date(a.getTime()+6*864e5);return `${a.getMonth()+1}/${a.getDate()}~${b.getMonth()+1}/${b.getDate()}`};
+function rxBody(id,d){   // 바르는 피부약 처방 건수(미국 메디케이드, 분기): 조리브 제형별 · 전년비 · 경쟁 약
+  const Z=d.drugs['조리브'],qs=d.quarters,zq=qs.filter(m=>Z[m]!=null),yoy={},F=Object.keys(d.forms),N=Object.keys(d.drugs),ser=(o,ks)=>ks.map(k=>({n:k,c:wcol(k),v:o[k]}));
+  zq.forEach(m=>{const p=Z[(+m.slice(0,4)-1)+m.slice(4)];if(p>=1000)yoy[m]=(Z[m]/p-1)*100});   // 1,000건도 안 되던 출시 초기와 견준 값은 뜻이 없어 뺌
+  const yv=Object.values(yoy),yhi=Math.ceil(Math.max(80,...yv)/100)*100,R=Math.max(...F.map(n=>txW(n,19)))+18;
+  const man=Object.fromEntries(N.map(k=>[k,Object.fromEntries(Object.entries(d.drugs[k]).map(([m,v])=>[m,v/1e4]))]));   // 다섯 자리 숫자 네 줄이 붙어서 만 건으로
+  OT.rxy=m=>`<b>${qLab(m)}</b><br>처방 ${onum(Z[m])}건`+(yoy[m]!=null?`<br>전년비 <b>${opct(yoy[m])}</b>`:'');
+  return [{c:'처방 건수',id,fail:oFail(d),b:oPanel('조리브 처방 건수 (미국 메디케이드)','(단위: 건)',wlegend(F)+wstack('rxf',zq,ser(d.forms,F),{lab:qLab,R,solo:1}))
+    +oPanel('조리브 처방 건수 전년비','(단위: %)',sYoy('rxy',zq,yoy,{lo:Math.min(0,...yv)<0?-100:0,hi:yhi,step:100,lab:qLab,R}))
+    +oPanel('바르는 피부약 처방 건수 (미국 메디케이드)','(단위: 만 건)',wlegend(N)+wlines('rxd',qs,ser(man,N),{lab:qLab}))
+    +oNote(['메디케이드(저소득층 공공보험)로 처방된 것만 셌어요. 미국 전체 처방 건수는 아니에요.','분기가 끝나고 몇 달 뒤에 올라오고, 최근 분기는 나중에 숫자가 바뀔 수 있어요.','조리브 폼은 지루피부염·두피 건선, 크림 0.3%는 건선, 0.15%와 0.05%는 아토피에 써요.','전년비는 자체 계산이에요.',`자료: <a href="${d.source}" target="_blank" rel="noopener">미국 메디케이드 처방 자료</a>${oUpd(d)}`])}];
+}
 function robloxBody(id,d){   // 로블록스 게임 공급: 오프패스(월별, 고정값) + 로워처(주간, 자동 갱신)
   const all=d.months,ms=visMonths(all),O=d.offpath,yoy={},part=d.offpath_partial||{};
   all.forEach(m=>{const p=(+m.slice(0,4)-1)+m.slice(4);if(O[p])yoy[m]=(O[m]/O[p]-1)*100});
@@ -1139,7 +1152,7 @@ const WCOL={'미국 법인·유통사':'#5B9BD5','월마트 직납':'#FFCB05','�
   '컵누들':'#ED7D31','탑라멘':'#FFCB05','차우멘':'#5B9BD5','핫앤스파이시':'#E377C2','라오':'#7FC97F',
   '보조배터리':'#FFCB05','충전기':'#5B9BD5','케이블':'#7FC97F','오디오':'#E377C2',
   '뮤즈':'#FFCB05','챗지피티':'#7FC97F','제미나이':'#5B9BD5','클로드':'#ED7D31','그록':'#E6ECF1','딥시크':'#B39DDB','커서':'#E377C2',
-  'roblox.com':'#FFCB05','on.com':'#FFCB05','mercari.com':'#FFCB05','jp.mercari.com':'#5B9BD5','ouraring.com':'#FFCB05','hims.com':'#FFCB05','forhers.com':'#E377C2','nike.com':'#FFCB05','ulta.com':'#FFCB05','uniqlo.com':'#FFCB05'};
+  '폼 0.3%':'#FFCB05','크림 0.3%':'#5B9BD5','크림 0.15%':'#7FC97F','크림 0.05%':'#E377C2','조리브':'#FFCB05','브이타마':'#7FC97F','옵젤루라':'#5B9BD5','유크리사':'#ED7D31','roblox.com':'#FFCB05','on.com':'#FFCB05','mercari.com':'#FFCB05','jp.mercari.com':'#5B9BD5','ouraring.com':'#FFCB05','hims.com':'#FFCB05','forhers.com':'#E377C2','nike.com':'#FFCB05','ulta.com':'#FFCB05','uniqlo.com':'#FFCB05'};
 const wcol=k=>WCOL[k]||'#8a96a3';
 function wlegend(keys){const h=S.wmHide||new Set();return `<!--lg-->${keys.map(k=>`<button class="lg wmlg ${h.has(k)?'off':''}" data-k="${esc(k)}"><i style="background:${wcol(k)}"></i>${esc(k)}</button>`).join('')}<!--/lg-->`}
 /* 폰(아래로 갈수록 최근)용 끝 이름: 맨 아래 줄 점 밑에, 겹치면 다음 줄로 */
