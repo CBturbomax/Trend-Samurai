@@ -39,7 +39,10 @@ OTHER_BY_KW = {"steam": "steam", "roblox": "roblox+web_roblox", "blokees": "walm
 
 
 def for_keyword(name):
-    return OTHER_BY_KW.get((name or "").strip().lower())
+    v = OTHER_BY_KW.get((name or "").strip().lower())
+    if v and v.startswith("echotik_") and not echotik.data(v[8:])["updated"]:   # 아직 받은 주가 없으면 빈 탭을 만들지 않음
+        return None
+    return v
 
 
 STEAM_URL = "https://gameschart.com/data/steam-ai-disclosure-count/"
@@ -153,6 +156,8 @@ def _due(name):
 
 def _loop():
     time.sleep(30)   # 서버가 다 뜬 뒤에
+    for b in echotik.SHOPS:   # 점검용: 받아 둔 주간 판매량을 로그에
+        print("echotik 주간", b, json.dumps(echotik.weeks(b)), flush=True)
     while True:
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
                          ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube),
