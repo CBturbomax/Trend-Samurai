@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config as C
-from . import autotune, baidu, cache, db, discover, joint, other, seed, spike, tg, variants, worker
+from . import autotune, baidu, cache, db, discover, joint, mem, other, seed, spike, tg, variants, worker
 from .db import q, x
 from .sources import arctic, youtube
 
@@ -43,6 +43,7 @@ async def lifespan(app):
         build, title_months, _info, _lite, _metrics, base_alerts, _highs, momentum, _wk_mom, worker.reddit_terms, worker.covered, spike.lone_spikes)])
     cache.load()   # 저장해 둔 화면 자료 → 서버를 새로 올려도 바로 보여 줌
     threading.Thread(target=_hot_loop, daemon=True, name="hot").start()   # 첫 화면 표들을 미리 만들어 둠
+    mem.start()   # 읽은 파일이 메모리에 쌓이면 비움(메모리 요금)
     box = {}
     threading.Thread(target=_boot, args=(box,), daemon=True, name="boot").start()   # 정리·대기열 채우기(20초쯤)를 기다리지 않고 화면부터 엶
     yield
@@ -2004,6 +2005,7 @@ def usage():
     cg = rd("/sys/fs/cgroup/memory.current").strip() or rd("/sys/fs/cgroup/memory/memory.usage_in_bytes").strip()
     cgcpu = next((int(l.split()[1]) / 1e6 for l in rd("/sys/fs/cgroup/cpu.stat").splitlines() if l.startswith("usage_usec")), None)
     return {"rss_mb": rss, "cpu_s": cpu, "cg_mem_mb": int(cg) // 2**20 if cg.isdigit() else None, "cg_cpu_s": cgcpu,
+            "cg_mb": {k: v >> 20 for k, v in mem.stat().items()}, "file_drop": mem.last,
             "uptime_s": float(rd("/proc/uptime").split()[0]) if rd("/proc/uptime") else None, "threads": threading.active_count(),
             "jobs": {r["status"]: r["n"] for r in q("SELECT status, COUNT(*) n FROM jobs GROUP BY status")},
             "running": [f'{j["kind"]}:{j["keyword_id"]}' for j in worker.state.get("running", {}).values()]}

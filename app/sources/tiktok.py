@@ -24,7 +24,7 @@ def tag_for(term):
 
 def drop_cache():
     """크롬·playwright 실행 파일이 페이지 캐시에 남으면 Railway 가 메모리로 쳐서 돈을 받는다 → 쓰고 나면 비운다."""
-    dirs = ["/usr/lib/chromium"]
+    dirs = ["/usr/lib/chromium", "/usr/lib/x86_64-linux-gnu", "/usr/share/fonts"]   # 크롬이 끌어 쓰는 시스템 파일·글꼴도
     try:
         import playwright
         dirs.append(os.path.dirname(playwright.__file__))

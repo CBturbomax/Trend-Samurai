@@ -1,0 +1,97 @@
+"""메모리 요금 줄이기(12/29): 디스크에서 읽은 파일이 메모리에 남는 것(페이지 캐시)도 Railway 는 쓴 메모리로 쳐서 돈을 받는다.
+
+서버가 실제로 쓰는 건 0.3GB 인데 DB(수백 MB)와 크롬 파일이 읽힌 채 남아 0.7~1.0GB 로 잡혔음 → 1분마다 보고 LIMIT 를 넘으면 비움.
+파일 내용은 디스크에 그대로 있고, 다음에 읽을 때 디스크에서 다시 읽을 뿐.
+
+- 누가 화면을 보고 있으면(최근 2분) DB 는 그대로 둠 — 보는 동안 느려지지 않게.
+- 크롬이 떠 있으면 이번엔 건너뜀.
+- **DB 파일은 한 번 열어 두고 절대 닫지 않는다.** 같은 프로세스에서 닫으면 SQLite 가 걸어 둔 잠금이 풀려(POSIX 잠금) DB 가 깨질 수 있음.
+"""
+import ctypes
+import os
+import threading
+import time
+from pathlib import Path
+
+from . import cache
+from .config import DB_PATH
+
+LIMIT = int(os.environ.get("KT_FILE_CACHE_MB", "100")) << 20   # 0 이면 끔
+STAT = "/sys/fs/cgroup/memory.stat"
+_db_fd = [None]
+last = {}   # 점검용(/api/usage)
+
+
+def stat():
+    """이 서버 전체의 메모리 갈래(MB): anon = 프로그램이 쓰는 것, file = 읽은 파일이 남은 것."""
+    try:
+        with open(STAT) as f:
+            d = dict(ln.split()[:2] for ln in f if ln.strip())
+        return {k: int(d[k]) for k in ("anon", "file", "slab") if k in d}
+    except (OSError, ValueError):
+        return {}
+
+
+def _browser_on():
+    for p in Path("/proc").glob("[0-9]*/comm"):
+        try:
+            if p.read_text().startswith("chrom"):
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def drop_db():
+    if _db_fd[0] is None:
+        _db_fd[0] = os.open(DB_PATH, os.O_RDONLY)   # 닫지 않음(위 설명)
+    os.posix_fadvise(_db_fd[0], 0, 0, os.POSIX_FADV_DONTNEED)
+
+
+def drop_built():
+    """저장해 둔 화면 자료(/data/built) — 켤 때 다 읽어 메모리에 들고 있으므로 파일 쪽 사본은 필요 없음."""
+    for f in cache.DIR.glob("*"):
+        try:
+            fd = os.open(f, os.O_RDONLY)
+            try:
+                os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
+
+
+def trim():
+    """glibc 가 풀어 둔 메모리를 운영체제에 돌려줌."""
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
+def tick():
+    st = stat()
+    if not LIMIT or st.get("file", 0) <= LIMIT or _browser_on():
+        return False
+    from .sources.tiktok import drop_cache
+    drop_cache()
+    drop_built()
+    if time.time() - max(list(cache._SEEN.values()), default=0) > 120:
+        drop_db()
+    trim()
+    last.update(at=int(time.time()), before_mb=st["file"] >> 20, after_mb=stat().get("file", 0) >> 20)
+    return True
+
+
+def _loop():
+    while True:
+        time.sleep(60)
+        try:
+            tick()
+        except Exception as e:
+            print("mem:", type(e).__name__, e, flush=True)
+
+
+def start():
+    if hasattr(os, "posix_fadvise"):
+        threading.Thread(target=_loop, daemon=True, name="mem").start()
