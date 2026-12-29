@@ -1,13 +1,14 @@
-"""에코틱 API 시험: 틱톡샵 매장의 하루 판매량·판매액(최근 180일, 에코틱 추정치).
+"""에코틱 API: 틱톡샵 미국 공식 매장의 하루 판매량(에코틱 추정치) → 월~일 주간 판매량.
 
 - 레일웨이 변수 ECHOTIK_USER · ECHOTIK_PASS (https://echotik.live/platform/api-keys 의 username·password). 없으면 아무것도 안 함.
-- 한 쪽 10일 → 180일에 약 19번. 무료 시험 100번을 넘지 않게 모두 합쳐 MAX_CALLS 번에서 멈춤.
-- 다 받으면 다시 부르지 않음. 받은 값은 echotik_day 표, 결과는 로그(ECHOTIK).
+- 과거는 최근 180일까지만 줌. 2026-12-29 에 2026-07-03 부터 받아 둠(echotik_day 표) → 그 뒤로는 주 1번 새 날짜만 이어 받음(1번 호출).
+- 무료 시험은 100번 → 모두 합쳐 MAX_CALLS 번에서 멈춤.
+- 판매액(gmv)은 화면에 쓰지 않음: 개당 40~180달러로 흔들림(2026-12-29 확인. 틱톡샵 상품 값 자체가 틀리게 오는 것이 있음).
+- 하루 0개·다음 날 두 배처럼 하루씩 밀린 날이 있음(8/8·8/9) → 하루 값은 보여 주지 않고 7일이 다 찬 주만 더함.
+- 하루 판매량의 합과 누적 판매량의 차이는 대개 맞지만 11월 중순 두 주는 누적이 27~35% 더 늘었음 → 작은 쪽인 하루 판매량을 씀.
 """
 import datetime as dt
-import json
 import os
-import threading
 import time
 
 import requests
@@ -16,11 +17,17 @@ from .db import q, x
 
 URL = "https://open.echotik.live/api/v3/echotik/seller/trend"
 SHOPS = {"medicube": "7495514739648989419"}
-MAX_CALLS = 60
+MAX_CALLS = 95
+D1 = dt.timedelta(days=1)
 
 
-def log(*a):
-    print("ECHOTIK", *[v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in a], flush=True)
+def init():
+    x("""CREATE TABLE IF NOT EXISTS echotik_day(
+          brand TEXT, day TEXT, sold INTEGER, gmv REAL, sold_all INTEGER, gmv_all REAL, PRIMARY KEY(brand, day))""")
+
+
+def _val(k, d=""):
+    return (q("SELECT value FROM meta WHERE key=?", (k,)) or [{"value": d}])[0]["value"]
 
 
 def _meta(k, v):
@@ -28,11 +35,10 @@ def _meta(k, v):
 
 
 def _get(params):
-    k = "echotik:calls"
-    n = int((q("SELECT value FROM meta WHERE key=?", (k,)) or [{"value": "0"}])[0]["value"])
+    n = int(_val("echotik:calls", "0"))
     if n >= MAX_CALLS:
-        raise RuntimeError(f"시험 호출 {n}번 — 한도에서 멈춤")
-    _meta(k, str(n + 1))
+        raise RuntimeError(f"무료 호출 {n}번을 다 씀")
+    _meta("echotik:calls", str(n + 1))
     r = requests.get(URL, params=params, timeout=60,
                      auth=(os.environ["ECHOTIK_USER"].strip(), os.environ["ECHOTIK_PASS"].strip()))
     try:
@@ -44,37 +50,50 @@ def _get(params):
     return j.get("data") or []
 
 
-def run():
-    x("""CREATE TABLE IF NOT EXISTS echotik_day(
-          brand TEXT, day TEXT, sold INTEGER, gmv REAL, sold_all INTEGER, gmv_all REAL, PRIMARY KEY(brand, day))""")
-    for brand, sid in SHOPS.items():
-        if q("SELECT 1 FROM meta WHERE key=?", (f"echotik:done:{brand}",)):
-            continue
-        try:
-            end = dt.datetime.utcnow().date()
-            p = {"seller_id": sid, "start_date": (end - dt.timedelta(days=179)).isoformat(), "end_date": end.isoformat(), "page_size": 10}
-            for page in range(1, 21):
-                rows = _get({**p, "page_num": page})
-                if page == 1 and rows:
-                    log("첫 줄", rows[0])
-                for r in rows:
-                    x("INSERT OR REPLACE INTO echotik_day VALUES(?,?,?,?,?,?)",
-                      (brand, r["dt"][:10], r.get("total_sale_1d_cnt"), r.get("total_sale_gmv_1d_amt"), r.get("total_sale_cnt"), r.get("total_sale_gmv_amt")))
-                if len(rows) < 10:
-                    break
-                time.sleep(1)
-            D = q("SELECT * FROM echotik_day WHERE brand=? ORDER BY day", (brand,))
-            if D:
-                _meta(f"echotik:done:{brand}", "1")
-            log("받음", brand, f"{len(D)}일")
-            for i in range(0, len(D), 10):   # 날짜, 하루 판매량, 하루 판매액, 누적 판매량
-                log("값", [[r["day"], r["sold"], r["gmv"], r["sold_all"]] for r in D[i:i + 10]])
-        except Exception as e:
-            log("실패", brand, f"{type(e).__name__}: {e}"[:250])
+def weeks(brand):
+    """{일요일: 월~일 판매량}. 7일이 다 있는 주만."""
+    D = {r["day"]: r["sold"] for r in q("SELECT day, sold FROM echotik_day WHERE brand=? AND sold IS NOT NULL", (brand,))}
+    out = {}
+    for d in sorted(D):
+        e = dt.date.fromisoformat(d)
+        if e.weekday() == 6:
+            w = [D.get((e - D1 * i).isoformat()) for i in range(7)]
+            if None not in w:
+                out[d] = sum(w)
+    return out
 
 
-def start():
-    if os.environ.get("ECHOTIK_USER") and os.environ.get("ECHOTIK_PASS"):
-        threading.Thread(target=run, daemon=True, name="echotik").start()
-    else:
-        log("키 없음")
+def due(brand):
+    """다음 일요일 값이 나왔을 때(이틀 늦게 올라옴)만. 아직 없으면 하루 뒤 다시."""
+    if not (os.environ.get("ECHOTIK_USER") and os.environ.get("ECHOTIK_PASS")):
+        return False
+    w = weeks(brand)
+    if w and dt.datetime.utcnow().date() < dt.date.fromisoformat(max(w)) + D1 * 9:
+        return False
+    t = q("SELECT updated_at FROM meta WHERE key=?", (f"other:echotik_{brand}:try",))
+    return not t or time.time() - t[0]["updated_at"] > 23 * 3600
+
+
+def refresh(brand):
+    try:
+        end = dt.datetime.utcnow().date()
+        w = weeks(brand)
+        start = dt.date.fromisoformat(max(w)) + D1 if w else end - D1 * 179
+        n = 0
+        for page in range(1, 21):
+            rows = _get({"seller_id": SHOPS[brand], "start_date": start.isoformat(), "end_date": end.isoformat(),
+                         "page_num": page, "page_size": 10})
+            for r in rows:
+                x("INSERT OR REPLACE INTO echotik_day VALUES(?,?,?,?,?,?)",
+                  (brand, r["dt"][:10], r.get("total_sale_1d_cnt"), r.get("total_sale_gmv_1d_amt"), r.get("total_sale_cnt"), r.get("total_sale_gmv_amt")))
+            n += len(rows)
+            if len(rows) < 10:
+                break
+            time.sleep(1)
+        _meta(f"other:echotik_{brand}:err", "")
+        print("echotik", brand, f"{n}일 받음, 호출 {_val('echotik:calls')}번째", flush=True)
+        return {"ok": True, "n": n}
+    except Exception as e:
+        _meta(f"other:echotik_{brand}:err", f"{time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())}|{type(e).__name__}: {e}"[:300])
+        print("echotik 실패", brand, str(e)[:200], flush=True)
+        return {"ok": False, "error": str(e)[:200]}

@@ -1305,19 +1305,20 @@ function ttmc(p,t){const l=(t||'').toLowerCase(),n=TTN[p]||mcname((t||'').replac
   const g=/세트/.test(n)||/\b(set|duo|trio|kit)\b/.test(l)?'세트':has('booster pro','age-r','device','ultra tune','glow booster -')?'기기':has('body','scalp','hair','deodorant')?'바디·헤어':has('nad+')?'NAD+':has('pdrn')?'PDRN 핑크':has('zero pore','zero foam')?'제로 모공':has('kojic')?'코직산·강황':has('collagen')?'콜라겐':'기타';
   return {n,g}}
 function ttshopBody(id,d,B,nm,GR){
-  if(!d.days.length)return [];
   const M={};Object.entries(d.titles).forEach(([p,t])=>M[p]=nm(p,t));
-  const man=v=>v/1e4,ws=Object.keys(d.week).sort(),L=d.last,src=`자료: <a href="${d.source}" target="_blank" rel="noopener">틱톡샵 미국 공식 매장</a>(DataXAPI 경유, 매주)${oUpd(d)}`;
-  if(ws.length<TTMIN)return [];   // 시계열이 될 만큼 쌓이기 전에는 아무것도 안 보임(누적 판매량은 넣지 않음: 사용자 지정 2026-12-29)
-  const use=GR.filter(g=>Object.keys(L).some(p=>M[p].g===g)),tot={},G={};
-  ws.forEach(w=>{const r={};Object.entries(d.week[w]).forEach(([p,v])=>{const g=M[p].g;r[g]=(r[g]||0)+v});tot[w]=man(Object.values(r).reduce((a,v)=>a+v,0));use.forEach(g=>(G[g]=G[g]||{})[w]=man(r[g]||0))});
-  const sum={};ws.slice(-4).forEach(w=>Object.entries(d.week[w]).forEach(([p,v])=>sum[p]=(sum[p]||0)+v));   // 제품은 최근 4주에 많이 팔린 8개
-  const u={},T8=Object.keys(sum).sort((a,b)=>sum[b]-sum[a]).slice(0,8).map((p,i)=>{let n=M[p].n;u[n]=(u[n]||0)+1;if(u[n]>1)n+=' '+u[n];WCOL[n]=GPAL[i];return {n,c:GPAL[i],v:Object.fromEntries(ws.map(w=>[w,d.week[w][p]]))}});
-  const o={lab:wkLab,tip:x=>`${wkLab(x)}까지 1주`};
-  return [{c:'틱톡샵 판매',sub:`미국 ${B} 공식 매장`,fail:oFail(d),b:oPanel(`틱톡샵 ${B} 주간 판매량`,'(단위: 만 개)',wlines('tta',ws,[{n:B,c:'#FFCB05',v:tot}],o))
-    +oPanel(`틱톡샵 ${B} 제품군별 주간 판매량`,'(단위: 만 개)',wlegend(use)+wlines('ttb',ws,use.map(g=>({n:g,c:wcol(g),v:G[g]})),o))
-    +oPanel(`틱톡샵 ${B} 제품별 주간 판매량`,'(단위: 개)',wlegend(T8.map(z=>z.n))+wlines('ttc',ws,T8,o))
-    +oNote(['공식 매장이 파는 것만 셌어요. 다른 판매자가 파는 건 빠져 있어요. 세트는 한 세트를 1개로 세요.','제품별은 최근 4주에 많이 팔린 8개예요. 주간 판매량은 자체 계산이라 공식 수치가 아니에요.',src])}]}
+  const H=d.hist||{},hs=Object.keys(H).sort(),man=v=>v/1e4,ws=Object.keys(d.week).sort(),L=d.last,o={lab:wkLab,tip:x=>`${wkLab(x)}까지 1주`},out=[];
+  // 매장 전체: 에코틱(2026-07부터). 누적 판매량은 넣지 않음(사용자 지정 2026-12-29)
+  if(hs.length)out.push(oPanel(`틱톡샵 ${B} 주간 판매량`,'(단위: 만 개)',wlines('tta',hs,[{n:B,c:'#FFCB05',v:Object.fromEntries(hs.map(w=>[w,man(H[w])]))}],o))
+    +oNote(['미국 공식 매장의 월~일 판매량이에요. 틱톡 공식 수치가 아니라 에코틱이 추정한 값이에요.',`자료: <a href="https://echotik.live" target="_blank" rel="noopener">에코틱</a> (매주) · ${oDay(hs[hs.length-1])}까지`]));
+  if(ws.length>=TTMIN){   // 제품별: 우리가 매주 적은 값. 시계열이 될 만큼 쌓인 뒤에만
+    const use=GR.filter(g=>Object.keys(L).some(p=>M[p].g===g)),G={};
+    ws.forEach(w=>{const r={};Object.entries(d.week[w]).forEach(([p,v])=>{const g=M[p].g;r[g]=(r[g]||0)+v});use.forEach(g=>(G[g]=G[g]||{})[w]=man(r[g]||0))});
+    const sum={};ws.slice(-4).forEach(w=>Object.entries(d.week[w]).forEach(([p,v])=>sum[p]=(sum[p]||0)+v));   // 제품은 최근 4주에 많이 팔린 8개
+    const u={},T8=Object.keys(sum).sort((a,b)=>sum[b]-sum[a]).slice(0,8).map((p,i)=>{let n=M[p].n;u[n]=(u[n]||0)+1;if(u[n]>1)n+=' '+u[n];WCOL[n]=GPAL[i];return {n,c:GPAL[i],v:Object.fromEntries(ws.map(w=>[w,d.week[w][p]]))}});
+    out.push(oPanel(`틱톡샵 ${B} 제품군별 주간 판매량`,'(단위: 만 개)',wlegend(use)+wlines('ttb',ws,use.map(g=>({n:g,c:wcol(g),v:G[g]})),o))
+      +oPanel(`틱톡샵 ${B} 제품별 주간 판매량`,'(단위: 개)',wlegend(T8.map(z=>z.n))+wlines('ttc',ws,T8,o))
+      +oNote(['제품별은 최근 4주에 많이 팔린 8개예요. 세트는 한 세트를 1개로 세요. 틱톡샵 누적 판매량을 매주 적어 그 차이로 낸 자체 계산이에요.',`자료: <a href="${d.source}" target="_blank" rel="noopener">틱톡샵 미국 공식 매장</a>(DataXAPI 경유, 매주)${oUpd(d)}`]))}
+  return out.length?[{c:'틱톡샵 판매',sub:`미국 ${B} 공식 매장`,fail:oFail(d),b:out.join('')}]:[]}
 /* ───── 아마존 블로키 (키파 판매 순위 이력 → 월 판매 추정, app/amazon.py) ───── */
 /* ───── 미국 해상 수입 (임포트예티, 사람이 조회한 값) ─────
    제목은 '누가 어디로 보낸(받은) 무엇'이 보이게: d.flow(app/other.py SHIP) + '월별 해상 화물 무게'.

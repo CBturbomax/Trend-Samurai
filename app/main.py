@@ -65,7 +65,6 @@ def _boot_run(box):
         print("douyin import", dataxapi.import_saved(), flush=True)
     except Exception as e:
         print("douyin import 실패", e, flush=True)
-    from . import echotik; echotik.start()   # 틱톡샵 매장 하루 판매량 시험(ECHOTIK_USER·ECHOTIK_PASS 있을 때 한 번만)
     from . import douyin_tags; douyin_tags.start()   # 더우인 화제 누적 조회수, 하루 1번
     from . import douyin_index; douyin_index.start()   # 抖音指数 로그인 쿠키(DOUYIN_COOKIE) 확인, 6시간마다
     baidu.start()   # 바이두 지수(중국 검색): 중국어 검색어가 있는 키워드만, 주 1번. 쿠키(BAIDU_COOKIE) 없으면 쉼

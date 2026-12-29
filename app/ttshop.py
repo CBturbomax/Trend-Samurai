@@ -9,6 +9,7 @@ import datetime as dt
 import time
 
 from . import dataxapi as dx
+from . import echotik
 from .db import q, x
 
 SHOPS = {"medicube": "7495514739648989419"}   # 이름: 매장 번호(medicube US Store)
@@ -123,6 +124,8 @@ def data(brand):
         gap = (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days
         k = 7 / gap if gap > 8 else 1
         week[b] = {p: round(max(0, v - days[a][p]) * k) for p, v in days[b].items() if p in days[a]}
+    err = err or (q("SELECT value FROM meta WHERE key=?", (f"other:echotik_{brand}:err",)) or [{"value": ""}])[0]["value"]
+    hist = echotik.weeks(brand)   # 매장 전체 주간 판매량(에코틱 추정)
     nxt = (dt.date.fromisoformat(ds[-1]) + dt.timedelta(days=EVERY_DAYS)).isoformat() if ds else ""
-    return {"titles": prod, "days": ds, "last": days[ds[-1]] if ds else {}, "week": week, "next": nxt,
-            "updated": ds[-1] if ds else "", "error": err, "source": "https://www.tiktok.com/shop"}
+    return {"titles": prod, "days": ds, "last": days[ds[-1]] if ds else {}, "week": week, "hist": hist, "next": nxt,
+            "updated": max([*ds[-1:], *hist], default=""), "error": err, "source": "https://www.tiktok.com/shop"}
