@@ -111,5 +111,9 @@ def refresh(brand):
 
 def data(kw):
     shops = [{"n": n, "week": weeks(b)} for b, n in KW[kw]]
+    top = max((d for s in shops for d in s["week"]), default="")
+    if top:   # 받다가 만 매장(닌자 키친: 두 주만)은 선이 끊겨 안 팔린 것처럼 보임 → 석 주 넘게 뒤처지면 뺌
+        cut = (dt.date.fromisoformat(top) - D1 * 21).isoformat()
+        shops = [s for s in shops if s["week"] and max(s["week"]) >= cut]
     err = next((e for b, _ in KW[kw] if (e := _val(f"other:echotik_{b}:err"))), "")
-    return {"shops": shops, "error": err, "updated": max((d for s in shops for d in s["week"]), default="")}
+    return {"shops": shops, "error": err, "updated": top}
