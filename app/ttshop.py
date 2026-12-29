@@ -100,6 +100,10 @@ def refresh(brand):
         for _ in range(20):
             p = {"id": SHOPS[brand], **({"cursor": cur} if cur else {})}
             _, code, j = dx.shop("GET", PATH, p, reuse=False)
+            if code == 402:   # 잔액 없음: 충전하지 않기로 함(사용자 결정 2026-12-29) → 실패로 띄우지 않고 받아 둔 데까지만 보임
+                _meta(f"other:ttshop_{brand}:err", "")
+                print("ttshop 잔액 없음", brand, flush=True)
+                return {"ok": False, "error": "잔액 없음"}
             if code != 200:
                 raise RuntimeError(f"{code} {str(j)[:150]}")
             items += (j.get("data") or {}).get("items") or []
