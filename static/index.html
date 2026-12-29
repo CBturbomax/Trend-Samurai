@@ -1299,27 +1299,25 @@ function wbrandBody(id,d,C){   // 월마트 브랜드 공통(블로키·불닭·
 }
 /* ───── 틱톡샵 미국 공식 매장 판매량 (app/ttshop.py) ───── 이름표에 없는 새 상품은 월마트 이름표(mcname)로 */
 const TTN={"1729508370969629931":"PDRN 핑크 멀티밤","1732052189676081387":"스무스 앤 클리어 바디 세트","1732293553906094315":"NAD+ EGF 세럼","1729606769780232427":"글래스 글로우 스킨케어 세트","1729471510999109867":"제로 모공 패드","1729471514529403115":"콜라겐 젤리 크림","1729474590509797611":"콜라겐 나이트 랩핑 마스크","1729573439193649387":"PDRN 핑크 콜라겐 젤 마스크","1732224555871080683":"로즈마리 PDRN 두피·모발","1732399179294806251":"PDRN 괄사 목주름 크림","1731192157304754411":"토너 패드 골라 담기 세트","1729471516161183979":"트리플 콜라겐 크림","1731893082802589931":"코직산 강황 바디워시","1732293620479201515":"데오도란트 바닐라·피스타치오","1729487555554349291":"제로 모공 블랙헤드 머드 마스크","1731513004788453611":"보바 크림 골라 담기 세트","1729478699850043627":"레드 숙신산 필링 패드","1732363645554692331":"리얼 에이지 5단계 세트","1731738460512030955":"하이포아염소산 필 샷 2종 세트","1732702287607402731":"NAD+ EGF 멀티밤","1731893022493348075":"콜라겐 선크림","1732406488217719019":"디옥시리보스 두피 세럼","1731761697513836779":"코직산 강황 2종 세트","1729472398099321067":"홈 에스테틱 2종 세트","1732269507528855787":"PDRN 핑크 카페인 아이패치","1731636104152912107":"밀키 글로우 콜라겐 2종 세트","1732793494679884011":"NAD+ EGF 세럼 마스크","1729474587396772075":"딥 비타C 캡슐 크림","1731644049925509355":"미란다 장벽 세트","1731174836359172331":"연어 DNA 홈 에스테틱 2종 세트","1730743239066095851":"코직산 강황 나이트 마스크","1729635321949098219":"PDRN 핑크 펩타이드 세럼","1732133829067772139":"아이 세럼 골라 담기 세트","1730276862207693035":"클리어 앤 글로우 세트","1730460271165542635":"포어펙트 세트","1731416487804506347":"코직산 강황 토너 패드","1731233913351344363":"바디 고마쥬 패드","1732397931521020139":"PDRN 핑크 젤리 아이마스크","1732472680192577771":"코직산 강황 젤리 아이마스크","1732588114508746987":"PDRN 립밤","1732311456669012203":"PDRN 핑크 펩타이드 세럼 라이트","1730601732364931307":"PDRN 핑크 캡슐 크림","1732182201234002155":"코직산 강황 필 샷 2종 세트","1730725281550799083":"PDRN 핑크 아이 세럼","1729665042171465963":"제로 폼 클렌저","1732292630979711211":"3H 나이트 드라잉 로션","1729471516758282475":"제로 엑소좀 샷 세럼","1732536493608505579":"리본 체리 헤어 브러시","1732293689002201323":"SOS 투명 패치","1731065386569011435":"TXA 캡슐 크림"};
+const TTMIN=4;   // 주간 값이 이만큼 쌓이면 보임
 const TTG=['PDRN 핑크','NAD+','콜라겐','제로 모공','코직산·강황','바디·헤어','세트','기기','기타'];
 function ttmc(p,t){const l=(t||'').toLowerCase(),n=TTN[p]||mcname((t||'').replace(/^(\s*\[[^\]]*\]\s*)+/,'')),has=(...a)=>a.some(k=>l.includes(k));
   const g=/세트/.test(n)||/\b(set|duo|trio|kit)\b/.test(l)?'세트':has('booster pro','age-r','device','ultra tune','glow booster -')?'기기':has('body','scalp','hair','deodorant')?'바디·헤어':has('nad+')?'NAD+':has('pdrn')?'PDRN 핑크':has('zero pore','zero foam')?'제로 모공':has('kojic')?'코직산·강황':has('collagen')?'콜라겐':'기타';
   return {n,g}}
 function ttshopBody(id,d,B,nm,GR){
-  if(!d.days.length)return [{c:'틱톡샵 판매',b:'<section class="panel"><div class="box dim">아직 받은 자료가 없어요.</div></section>'}];
+  if(!d.days.length)return [];
   const M={};Object.entries(d.titles).forEach(([p,t])=>M[p]=nm(p,t));
-  const hid=S.wmHide||new Set(),man=v=>v/1e4,ws=Object.keys(d.week).sort(),L=d.last,on=p=>!hid.has(M[p].g),src=`자료: <a href="${d.source}" target="_blank" rel="noopener">틱톡샵 미국 공식 매장</a>(DataXAPI 경유, 매주)${oUpd(d)}`;
-  const top=(o,k)=>{const u={};return Object.keys(o).filter(p=>o[p]>0&&on(p)).sort((a,b)=>o[b]-o[a]).slice(0,k).map(p=>{let n=M[p].n;u[n]=(u[n]||0)+1;if(u[n]>1)n+=' '+u[n];return [n,o[p],wcol(M[p].g),'',p]})};
-  const by=o=>{const r={};Object.entries(o).forEach(([p,v])=>{const g=M[p].g;r[g]=(r[g]||0)+v});return r};
-  const use=GR.filter(g=>Object.keys(L).some(p=>M[p].g===g)),gs=by(L);let b='';
-  if(ws.length){
-    const tot={},G={};ws.forEach(w=>{const r=by(d.week[w]);tot[w]=man(Object.values(r).reduce((a,v)=>a+v,0));use.forEach(g=>(G[g]=G[g]||{})[w]=man(r[g]||0))});
-    b+=oPanel(`틱톡샵 ${B} 주간 판매량`,'(단위: 만 개)',wlines('tta',ws,[{n:B,c:'#FFCB05',v:tot}],{lab:wkLab,tip:x=>`${wkLab(x)}까지 1주`}))
-      +oPanel(`틱톡샵 ${B} 제품군별 주간 판매량`,'(단위: 만 개)',wlegend(use)+wlines('ttb',ws,use.map(g=>({n:g,c:wcol(g),v:G[g]})),{lab:wkLab,tip:x=>`${wkLab(x)}까지 1주`}))
-      +oPanel(`틱톡샵 ${B} 제품별 최근 1주 판매량`,'(단위: 개)',wlegend(use)+whbars('ttc',top(d.week[ws[ws.length-1]],20),{x0:330}))}
-  b+=oPanel(`틱톡샵 ${B} 제품별 누적 판매량`,'(단위: 만 개)',wlegend(use)+whbars('ttd',top(L,20).map(r=>[r[0],man(r[1]),r[2],r[3],r[4]]),{x0:330,tip:r=>`누적 ${onum(L[r[4]])}개`}))
-    +oPanel(`틱톡샵 ${B} 제품군별 누적 판매량`,'(단위: 만 개)',whbars('tte',use.map(g=>[g,man(gs[g]),wcol(g),'']).sort((a,b)=>b[1]-a[1]),{x0:330}));
-  return [{c:'틱톡샵 판매',sub:`미국 ${B} 공식 매장`,fail:oFail(d),b:b+oNote([
-    ws.length?'':`주간 판매량 차트는 다음 기록(${oDay(d.next)})부터 나와요. 틱톡샵이 지난 판매량은 알려 주지 않아서 ${oDay(d.days[0])}부터 직접 쌓고 있어요.`,
-    '누적 판매량은 상품이 올라온 뒤 지금까지 팔린 개수예요. 세트는 한 세트를 1개로 세요.','공식 매장이 파는 것만 셌어요. 다른 판매자가 파는 메디큐브는 빠져 있어요.','합계와 주간 판매량은 자체 계산이라 공식 수치가 아니에요.',src])}]}
+  const man=v=>v/1e4,ws=Object.keys(d.week).sort(),L=d.last,src=`자료: <a href="${d.source}" target="_blank" rel="noopener">틱톡샵 미국 공식 매장</a>(DataXAPI 경유, 매주)${oUpd(d)}`;
+  if(ws.length<TTMIN)return [];   // 시계열이 될 만큼 쌓이기 전에는 아무것도 안 보임(누적 판매량은 넣지 않음: 사용자 지정 2026-12-29)
+  const use=GR.filter(g=>Object.keys(L).some(p=>M[p].g===g)),tot={},G={};
+  ws.forEach(w=>{const r={};Object.entries(d.week[w]).forEach(([p,v])=>{const g=M[p].g;r[g]=(r[g]||0)+v});tot[w]=man(Object.values(r).reduce((a,v)=>a+v,0));use.forEach(g=>(G[g]=G[g]||{})[w]=man(r[g]||0))});
+  const sum={};ws.slice(-4).forEach(w=>Object.entries(d.week[w]).forEach(([p,v])=>sum[p]=(sum[p]||0)+v));   // 제품은 최근 4주에 많이 팔린 8개
+  const u={},T8=Object.keys(sum).sort((a,b)=>sum[b]-sum[a]).slice(0,8).map((p,i)=>{let n=M[p].n;u[n]=(u[n]||0)+1;if(u[n]>1)n+=' '+u[n];WCOL[n]=GPAL[i];return {n,c:GPAL[i],v:Object.fromEntries(ws.map(w=>[w,d.week[w][p]]))}});
+  const o={lab:wkLab,tip:x=>`${wkLab(x)}까지 1주`};
+  return [{c:'틱톡샵 판매',sub:`미국 ${B} 공식 매장`,fail:oFail(d),b:oPanel(`틱톡샵 ${B} 주간 판매량`,'(단위: 만 개)',wlines('tta',ws,[{n:B,c:'#FFCB05',v:tot}],o))
+    +oPanel(`틱톡샵 ${B} 제품군별 주간 판매량`,'(단위: 만 개)',wlegend(use)+wlines('ttb',ws,use.map(g=>({n:g,c:wcol(g),v:G[g]})),o))
+    +oPanel(`틱톡샵 ${B} 제품별 주간 판매량`,'(단위: 개)',wlegend(T8.map(z=>z.n))+wlines('ttc',ws,T8,o))
+    +oNote(['공식 매장이 파는 것만 셌어요. 다른 판매자가 파는 건 빠져 있어요. 세트는 한 세트를 1개로 세요.','제품별은 최근 4주에 많이 팔린 8개예요. 주간 판매량은 자체 계산이라 공식 수치가 아니에요.',src])}]}
 /* ───── 아마존 블로키 (키파 판매 순위 이력 → 월 판매 추정, app/amazon.py) ───── */
 /* ───── 미국 해상 수입 (임포트예티, 사람이 조회한 값) ─────
    제목은 '누가 어디로 보낸(받은) 무엇'이 보이게: d.flow(app/other.py SHIP) + '월별 해상 화물 무게'.
