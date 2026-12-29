@@ -1992,8 +1992,38 @@ def trend_cands_cleanup(only_src: str = ""):
     return {"deleted": n}
 
 
+def _deep():
+    """점검용: 메모리에 큰 자리를 차지하는 것(MB). 모듈 전역마다 따라가며 더함."""
+    import gc
+    import re
+    import sys
+    seen, out = set(), []
+    for mn, m in sorted(sys.modules.items()):
+        if mn.startswith("app"):
+            for k, v in list(vars(m).items()):
+                if isinstance(v, (dict, list, set, tuple, str, bytes)) and not k.startswith("__"):
+                    n, st = 0, [v]
+                    while st:
+                        o = st.pop()
+                        if id(o) not in seen:
+                            seen.add(id(o))
+                            n += sys.getsizeof(o)
+                            st += [*o.keys(), *o.values()] if isinstance(o, dict) else o if isinstance(o, (list, set, tuple, frozenset)) else ()
+                    if n > 200000:
+                        out.append([round(n / 1e6, 1), f"{mn}.{k}"])
+    maps, name = {}, ""
+    for ln in open("/proc/self/smaps"):
+        h = re.match(r"[0-9a-f]+-[0-9a-f]+ \S+ \S+ \S+ \S+\s*(.*)", ln)
+        if h:
+            name = h[1] if h[1].startswith("[") else "lib" if h[1] else "mmap"
+        elif ln.startswith("Anonymous:"):
+            maps[name] = maps.get(name, 0) + int(ln.split()[1])
+    return {"big": sorted(out, reverse=True)[:12], "anon": {k: v >> 10 for k, v in maps.items() if v > 1024}, "objects": len(gc.get_objects()),
+            "blocks": sys.getallocatedblocks(), "modules": len(sys.modules)}
+
+
 @app.get("/api/usage")
-def usage():
+def usage(deep: int = 0):
     """서버가 지금 쓰는 자원: 메모리(MB)·누적 CPU 초·켜진 시간·일 대기열(요금 줄이기 점검용)."""
     def rd(p):
         try:
@@ -2006,7 +2036,7 @@ def usage():
     cpu = (int(st[13]) + int(st[14]) + int(st[15]) + int(st[16])) / tck if len(st) > 16 else None
     cg = rd("/sys/fs/cgroup/memory.current").strip() or rd("/sys/fs/cgroup/memory/memory.usage_in_bytes").strip()
     cgcpu = next((int(l.split()[1]) / 1e6 for l in rd("/sys/fs/cgroup/cpu.stat").splitlines() if l.startswith("usage_usec")), None)
-    return {"rss_mb": rss, "cpu_s": cpu, "cg_mem_mb": int(cg) // 2**20 if cg.isdigit() else None, "cg_cpu_s": cgcpu,
+    return {**({"deep": _deep()} if deep else {}), "rss_mb": rss, "cpu_s": cpu, "cg_mem_mb": int(cg) // 2**20 if cg.isdigit() else None, "cg_cpu_s": cgcpu,
             "cg_mb": {k: v >> 20 for k, v in mem.stat().items()}, "file_drop": mem.last,
             "uptime_s": float(rd("/proc/uptime").split()[0]) if rd("/proc/uptime") else None, "threads": threading.active_count(),
             "jobs": {r["status"]: r["n"] for r in q("SELECT status, COUNT(*) n FROM jobs GROUP BY status")},

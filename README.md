@@ -114,6 +114,7 @@ GitHub만으로는 서버를 돌릴 수 없다(GitHub Pages는 고정 페이지�
 - **pandas 를 끌고 오는 것을 서버 안에서 쓰지 말 것**(켜기만 해도 40MB 넘게 하루 종일 차지). 구글 트렌드 창구는 `app/sources/gtrends.py` 가 pytrends 4.9.2 와 똑같은 요청을 보냄
   (주소·순서·머리말·쿠키·값이 같은 것 확인). `requirements.txt` 의 pytrends 는 이제 안 쓰지만, 지우면 크롬·playwright 판까지 새로 깔리므로 그 둘을 올릴 때 같이 지울 것.
 - DB 연결은 줄(스레드)마다 하나라 `cache_size` 를 작게(256KB) 둠. 큰 값으로 바꾸면 줄 수(20여 개)만큼 곱해짐.
+- 무엇이 메모리를 차지하는지는 `/api/usage?deep=1`(큰 전역 변수·anon 갈래)로 봄.
 - `lean.c`: 켤 때 한 번 읽고 안 쓰는 실행 파일 조각을 10분마다 메모리에서 내림(Dockerfile 의 `LD_PRELOAD`). 되돌리기: Railway 에서 앞 배포로.
 
 ## 구글 값은 '주제' 기준 (2026-12-22 사용자 지정)

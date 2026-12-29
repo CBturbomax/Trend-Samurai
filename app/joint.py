@@ -19,6 +19,7 @@ import datetime as dt
 import heapq
 import json
 import statistics
+import sys
 import threading
 import time
 
@@ -187,6 +188,8 @@ def _build(geo):
     size = {}
     for c in comp.values():
         size[c] = size.get(c, 0) + 1
+    same = {}   # 날짜·값이 키워드마다 똑같이 되풀이되므로 하나만 두고 같이 가리킴(메모리만 줄고 내용은 같음)
+    shape = {n: {sys.intern(w): same.setdefault((type(v), v), v) for w, v in s.items()} for n, s in shape.items()}
     g = {"t": time.time(), "shape": shape, "at": at, "raw": raw, "adj": adj, "comp": comp, "pair": pair, "since": since, "bad": bad, "last": reqs[-1][0] if reqs else 0, "n": len(reqs), "jp": gg == "JP",
          "main": max(size, key=size.get) if size else None, "size": size}
     g["scale"], g["cost"] = _walk(g, _hub(g)) if g["main"] else ({}, {})
