@@ -35,14 +35,11 @@ OTHER_BY_KW = {"steam": "steam", "roblox": "roblox+web_roblox", "blokees": "walm
                "on running": "web_on", "mercari": "web_mercari", "oura ring": "web_oura", "hims": "web_hims",
                "nike": "web_nike", "ulta": "web_ulta", "uniqlo": "web_uniqlo",
                "zoryve": "rx_skin",
-               "sharkninja": "echotik_sharkninja", "popmart": "echotik_popmart"}
+               "sharkninja": "ttshops_sharkninja"}
 
 
 def for_keyword(name):
-    v = OTHER_BY_KW.get((name or "").strip().lower())
-    if v and v.startswith("echotik_") and not echotik.data(v[8:])["updated"]:   # 아직 받은 주가 없으면 빈 탭을 만들지 않음
-        return None
-    return v
+    return OTHER_BY_KW.get((name or "").strip().lower())
 
 
 STEAM_URL = "https://gameschart.com/data/steam-ai-disclosure-count/"
@@ -145,10 +142,8 @@ def _due(name):
         if kst.weekday() != 6 or kst.hour < 21:
             return False
         return not last or time.time() - last[0]["updated_at"] > 6 * 86400
-    if name.startswith("ttshop_"):   # 돈이 드는 호출 → 지난 기록에서 이레가 지났을 때만
+    if name.startswith("ttshop_"):   # 돈이 드는 호출 → 지난 기록 다음의 월요일에만
         return ttshop.due(name[7:])
-    if name.startswith("echotik_"):   # 무료 호출 100번 → 새 주가 찼을 때만
-        return echotik.due(name[8:])
     if name == "rx_skin":   # 분기에 한 번 바뀌는 자료 → 주 1번이면 충분
         return not last or time.time() - last[0]["updated_at"] > 7 * 86400
     return not last or time.time() - last[0]["updated_at"] > EVERY - 60
@@ -156,15 +151,14 @@ def _due(name):
 
 def _loop():
     time.sleep(30)   # 서버가 다 뜬 뒤에
-    for b in echotik.SHOPS:   # 점검용: 받아 둔 주간 판매량을 로그에
-        print("echotik 주간", b, json.dumps(echotik.weeks(b)), flush=True)
+    for b in ttshop.SHOPS:   # 점검용: 최근 주간 판매량을 로그에
+        print("ttshop 주간", b, json.dumps(dict(sorted(ttshop.data(b)["hist"].items())[-6:])), flush=True)
     while True:
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
                          ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube),
                          ("walmart_nissin", refresh_nissin), ("walmart_anker", refresh_anker),
                          ("web", refresh_web), ("rx_skin", rx.refresh),
-                         *((f"ttshop_{b}", lambda b=b: ttshop.refresh(b)) for b in ttshop.SHOPS),
-                         *((f"echotik_{b}", lambda b=b: echotik.refresh(b)) for b in echotik.SHOPS)):
+                         *((f"ttshop_{b}", lambda b=b: ttshop.refresh(b)) for b in ttshop.SHOPS)):
             if _due(name):
                 _meta(f"other:{name}:try", _now())
                 fn()
@@ -809,7 +803,7 @@ REFRESH["rx_skin"] = rx.refresh
 
 # ───────────── 틱톡샵 미국 공식 매장 판매량 — app/ttshop.py ─────────────
 DATA.update({f"ttshop_{b}": (lambda b=b: ttshop.data(b)) for b in ttshop.SHOPS})
-DATA.update({f"echotik_{k}": (lambda k=k: echotik.data(k)) for k in echotik.KW})   # 매장 전체 주간 판매량만(에코틱)
+DATA.update({f"ttshops_{k}": (lambda k=k: ttshop.shops(k)) for k in ttshop.KW})   # 매장 여러 곳의 주간 판매량만
 
 
 # ───────────── 사이트 접속 순위 (시스코 엄브렐라 상위 100만 주소) ─────────────

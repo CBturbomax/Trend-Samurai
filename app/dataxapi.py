@@ -162,6 +162,8 @@ def shop(method, path, params=None, reuse=True):
         r = requests.get(BASE + path, headers=h, params=params, timeout=120)
     else:
         r = requests.post(BASE + path, headers=h, json=params or {}, timeout=120)
+    if r.status_code == 402:   # 잔액 부족은 돈이 안 나감 → 횟수에서 뺌(날마다 다시 물어도 충전 뒤 한도가 남게)
+        x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k, str(used), time.time()))
     try:
         j = r.json()
     except Exception:

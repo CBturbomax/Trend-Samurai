@@ -1,6 +1,7 @@
 """틱톡샵 미국 공식 매장의 상품별 누적 판매 개수(DataXAPI, 쪽당 0.002달러).
 
-- 틱톡샵은 상품마다 '지금까지 몇 개 팔렸나'만 보여 줌(과거 이력 없음) → 7일마다 매장 전 상품을 적어 두고, 지난번과의 차이로 주간 판매량을 냄.
+- 틱톡샵은 상품마다 '지금까지 몇 개 팔렸나'만 보여 줌(과거 이력 없음) → 매주 월요일(세계시) 매장 전 상품을 적어 두고, 지난번과의 차이로 주간 판매량을 냄(이름표는 그 앞 일요일).
+- 2026-12-27 까지의 매장 전체 주간 판매량은 에코틱 추정치(app/echotik.py), 그 뒤는 여기서 낸 값을 이어 붙임.
 - 첫 기록은 시험 호출 때 받아 둔 응답(/data/dataxapi/shop_*.json)에서 읽음(추가 비용 없음).
 - 가격은 적지 않음: 상품 값이 9,878달러로 오는 등 믿을 수 없음(2026-12-29 확인). 그래서 매출도 계산하지 않음.
 - 비용: 메디큐브 한 번에 8쪽 = 0.016달러. 한 달 호출 수 상한은 dataxapi.SHOP_CALLS.
@@ -12,9 +13,11 @@ from . import dataxapi as dx
 from . import echotik
 from .db import q, x
 
-SHOPS = {"medicube": "7495514739648989419"}   # 이름: 매장 번호(medicube US Store)
+SHOPS = {"medicube": "7495514739648989419",   # 이름: 매장 번호
+         "shark_home": "7495445983518362288", "shark_beauty": "7494661364292028320", "ninja_kitchen": "7495373657684019285"}
+# 매장 전체 주간 판매량만 보여 주는 키워드: 키워드 → [(매장, 이름)]
+KW = {"sharkninja": [("shark_home", "샤크 홈"), ("ninja_kitchen", "닌자 키친"), ("shark_beauty", "샤크 뷰티")]}
 PATH = "/v1/tiktok/shop/sellers/products/list"
-EVERY_DAYS = 7
 
 
 def _meta(key, value):
@@ -72,19 +75,25 @@ def _import_saved():
                 x("INSERT OR IGNORE INTO touched VALUES(?)", (f"k:{k['id']}",))
 
 
+def _next(last):
+    """지난 기록 다음의 월요일."""
+    d = dt.date.fromisoformat(last)
+    return d + dt.timedelta(days=7 - d.weekday())
+
+
 def due(brand):
     last = q("SELECT MAX(day) AS d FROM ttshop WHERE brand=?", (brand,))[0]["d"]
-    if last and (dt.datetime.utcnow().date() - dt.date.fromisoformat(last)).days < EVERY_DAYS:
+    if last and dt.datetime.utcnow().date() < _next(last):
         return False
     t = q("SELECT updated_at FROM meta WHERE key=?", (f"other:ttshop_{brand}:try",))
-    return not t or time.time() - t[0]["updated_at"] > 12 * 3600   # 실패하면 12시간 뒤 다시
+    return not t or time.time() - t[0]["updated_at"] > 23 * 3600   # 실패하면 하루 뒤 다시
 
 
 def refresh(brand):
-    """매장 전 상품을 한 번 적음. 이레가 안 지났으면 돈을 쓰지 않고 그만둠."""
+    """매장 전 상품을 한 번 적음. 다음 월요일 전이면 돈을 쓰지 않고 그만둠."""
     last = q("SELECT MAX(day) AS d FROM ttshop WHERE brand=?", (brand,))[0]["d"]
     today = dt.datetime.utcnow().date()
-    if last and (today - dt.date.fromisoformat(last)).days < EVERY_DAYS:
+    if last and today < _next(last):
         return {"ok": True, "skip": last}
     try:
         items, cur, done = [], None, False
@@ -105,27 +114,51 @@ def refresh(brand):
             raise RuntimeError(f"상품이 덜 왔음({len(rows)}개, 지난번 {prev}개)")
         _save(brand, today.isoformat(), rows)
         _meta(f"other:ttshop_{brand}:err", "")
+        print("ttshop", brand, today, f"상품 {len(rows)}개, 누적 {sum(r[1] for r in rows.values())}개", flush=True)
         return {"ok": True, "n": len(rows)}
     except Exception as e:
         _meta(f"other:ttshop_{brand}:err", f"{time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())}|{type(e).__name__}: {e}"[:300])
+        print("ttshop 실패", brand, str(e)[:200], flush=True)
         return {"ok": False, "error": str(e)[:200]}
 
 
-def data(brand):
+def _err(brand):
+    return (q("SELECT value FROM meta WHERE key=?", (f"other:ttshop_{brand}:err",)) or [{"value": ""}])[0]["value"]
+
+
+def _weeks(days):
+    """{일요일: {상품: 7일 판매량}}. 두 기록에 다 있는 상품의 차이. 줄어든 값(틱톡이 고친 것)은 0. 7일이 아닌 구간은 7일 값으로 고침."""
+    ds, out = sorted(days), {}
+    for a, b in zip(ds, ds[1:]):
+        B = dt.date.fromisoformat(b)
+        k = 7 / (B - dt.date.fromisoformat(a)).days
+        out[(B - dt.timedelta(days=B.weekday() + 1)).isoformat()] = {p: round(max(0, v - days[a][p]) * k) for p, v in days[b].items() if p in days[a]}
+    return out
+
+
+def _days(brand):
     prod, days = {}, {}
     for r in q("SELECT day, pid, title, sold FROM ttshop WHERE brand=? ORDER BY day", (brand,)):
         prod[r["pid"]] = r["title"]
         days.setdefault(r["day"], {})[r["pid"]] = r["sold"]
-    ds = sorted(days)
-    err = (q("SELECT value FROM meta WHERE key=?", (f"other:ttshop_{brand}:err",)) or [{"value": ""}])[0]["value"]
-    # 주간 판매량 = 두 기록에 다 있는 상품의 차이. 줄어든 값(틱톡이 고친 것)은 0. 8일보다 벌어진 구간은 7일 값으로 고침
-    week = {}
-    for a, b in zip(ds, ds[1:]):
-        gap = (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days
-        k = 7 / gap if gap > 8 else 1
-        week[b] = {p: round(max(0, v - days[a][p]) * k) for p, v in days[b].items() if p in days[a]}
-    err = err or (q("SELECT value FROM meta WHERE key=?", (f"other:echotik_{brand}:err",)) or [{"value": ""}])[0]["value"]
-    hist = echotik.weeks(brand)   # 매장 전체 주간 판매량(에코틱 추정)
-    nxt = (dt.date.fromisoformat(ds[-1]) + dt.timedelta(days=EVERY_DAYS)).isoformat() if ds else ""
-    return {"titles": prod, "days": ds, "last": days[ds[-1]] if ds else {}, "week": week, "hist": hist, "next": nxt,
-            "updated": max([*ds[-1:], *hist], default=""), "error": err, "source": "https://www.tiktok.com/shop"}
+    return prod, days
+
+
+def hist(brand, week):
+    """매장 전체 주간 판매량: 에코틱 과거 + 그 뒤 우리가 적은 값."""
+    old = echotik.weeks(brand)
+    return {**old, **{d: sum(v.values()) for d, v in week.items() if d > echotik.LAST}}
+
+
+def data(brand):
+    prod, days = _days(brand)
+    ds, week = sorted(days), _weeks(days)
+    h = hist(brand, week)
+    return {"titles": prod, "days": ds, "last": days[ds[-1]] if ds else {}, "week": week, "hist": h, "next": _next(ds[-1]).isoformat() if ds else "",
+            "updated": ds[-1] if ds else "", "error": _err(brand), "source": "https://www.tiktok.com/shop"}
+
+
+def shops(kw):
+    S = [{"n": n, "week": hist(b, _weeks(_days(b)[1]))} for b, n in KW[kw]]
+    return {"shops": [z for z in S if z["week"]], "error": next((e for b, _ in KW[kw] if (e := _err(b))), ""),
+            "updated": max((d for z in S for d in z["week"]), default="")}
