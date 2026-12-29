@@ -34,12 +34,12 @@ def _meta(k, v):
     x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k, v, time.time()))
 
 
-def _get(params):
+def _get(params, url=URL):
     n = int(_val("echotik:calls", "0"))
     if n >= MAX_CALLS:
         raise RuntimeError(f"무료 호출 {n}번을 다 씀")
     _meta("echotik:calls", str(n + 1))
-    r = requests.get(URL, params=params, timeout=60,
+    r = requests.get(url, params=params, timeout=60,
                      auth=(os.environ["ECHOTIK_USER"].strip(), os.environ["ECHOTIK_PASS"].strip()))
     try:
         j = r.json()
@@ -97,3 +97,28 @@ def refresh(brand):
         _meta(f"other:echotik_{brand}:err", f"{time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())}|{type(e).__name__}: {e}"[:300])
         print("echotik 실패", brand, str(e)[:200], flush=True)
         return {"ok": False, "error": str(e)[:200]}
+
+
+FIND = ["Shark", "Ninja Kitchen", "POP MART", "POPMART", "roborock", "UGREEN", "Anker", "HEYDUDE", "Crocs", "Melaxin"]
+
+
+def find():
+    """매장 번호 찾기: 이름마다 1번 호출, 판매량 많은 순. 결과는 로그(echotik 찾기). 한 번 찾은 이름은 다시 안 부름."""
+    if not (os.environ.get("ECHOTIK_USER") and os.environ.get("ECHOTIK_PASS")):
+        return
+    for w in FIND:
+        if _val(f"echotik:find:{w}"):
+            continue
+        try:
+            rows = _get({"keyword": w, "region": "US", "seller_sort_field": 1, "sort_type": 1, "page_num": 1, "page_size": 10},
+                        URL.replace("/trend", "/list"))
+            _meta(f"echotik:find:{w}", "1")
+            for r in rows[:6]:
+                print("echotik 찾기", w, "|", r.get("seller_name"), "|", r.get("seller_id"), "| 30일", r.get("total_sale_30d_cnt"), "| 90일", r.get("total_sale_90d_cnt"),
+                      "| 누적", r.get("total_sale_cnt"), "| 30일 판매액", r.get("total_sale_gmv_30d_amt"), "| 상품", r.get("total_crawl_product_cnt"), flush=True)
+            if not rows:
+                print("echotik 찾기", w, "| 없음", flush=True)
+        except Exception as e:
+            print("echotik 찾기 실패", w, str(e)[:200], flush=True)
+            return
+        time.sleep(1)

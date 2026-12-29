@@ -152,6 +152,7 @@ def _due(name):
 
 def _loop():
     time.sleep(30)   # 서버가 다 뜬 뒤에
+    echotik.find()
     while True:
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
                          ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube),
