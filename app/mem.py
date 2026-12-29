@@ -32,13 +32,16 @@ def stat():
         return {}
 
 
-def _browser_on():
-    for p in Path("/proc").glob("[0-9]*/comm"):
+def _browser_on(proc="/proc"):
+    """크롬이 지금 떠 있는가. 끝났는데 이름만 남은 것(좀비, 상태 Z)은 세지 않는다 — 이 서버는 uvicorn 이 1번 프로세스라
+    크롬이 남긴 자식을 거두지 않아 좀비가 계속 남고, 그걸 '떠 있음'으로 세면 첫 크롬 뒤로 한 번도 안 비운다(12/29 실제로 그랬음)."""
+    for p in Path(proc).glob("[0-9]*/stat"):
         try:
-            if p.read_text().startswith("chrom"):
-                return True
-        except OSError:
-            pass
+            name, rest = p.read_text(errors="replace").split("(", 1)[1].rsplit(")", 1)
+        except (OSError, IndexError, ValueError):
+            continue
+        if name.startswith("chrom") and "crashpad" not in name and rest.split()[:1] not in (["Z"], ["X"]):
+            return True
     return False
 
 
