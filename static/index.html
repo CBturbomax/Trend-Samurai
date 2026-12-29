@@ -1004,6 +1004,7 @@ function otherParts(id){
   if(id==='roblox')return robloxBody(id,d);
   if(id==='rx_skin')return rxBody(id,d);
   if(id==='ttshop_medicube')return ttshopBody(id,d,'메디큐브',ttmc,TTG);
+  if(id.startsWith('echotik_'))return echotikBody(id,d);
   if(id.startsWith('web_'))return [{c:'접속 순위',b:webRankBody(id,d)}];
   if(id==='walmart_blokees')return wbrandBody(id,d,WB.blokees);
   if(id==='walmart_samyang')return wbrandBody(id,d,WB.samyang);
@@ -1319,6 +1320,14 @@ function ttshopBody(id,d,B,nm,GR){
       +oPanel(`틱톡샵 ${B} 제품별 주간 판매량`,'(단위: 개)',wlegend(T8.map(z=>z.n))+wlines('ttc',ws,T8,o))
       +oNote(['제품별은 최근 4주에 많이 팔린 8개예요. 세트는 한 세트를 1개로 세요. 틱톡샵 누적 판매량을 매주 적어 그 차이로 낸 자체 계산이에요.',`자료: <a href="${d.source}" target="_blank" rel="noopener">틱톡샵 미국 공식 매장</a>(DataXAPI 경유, 매주)${oUpd(d)}`]))}
   return out.length?[{c:'틱톡샵 판매',sub:`미국 ${B} 공식 매장`,fail:oFail(d),b:out.join('')}]:[]}
+/* 매장 전체 주간 판매량만 있는 키워드 (app/echotik.py KW) */
+const ETN={echotik_sharkninja:'샤크닌자',echotik_popmart:'팝마트'},ETC=['#5B9BD5','#ED7D31','#FF5DC0'];
+function echotikBody(id,d){
+  const B=ETN[id],Z=d.shops.filter(z=>Object.keys(z.week).length),ws=[...new Set(Z.flatMap(z=>Object.keys(z.week)))].sort();if(!ws.length)return [];
+  const big=Math.max(...Z.flatMap(z=>Object.values(z.week)))>=2e4,f=big?1e4:1,many=Z.length>1;
+  const ser=Z.map((z,i)=>{const c=many?ETC[i]:'#FFCB05';WCOL[z.n]=c;return {n:z.n,c,v:Object.fromEntries(Object.entries(z.week).map(([w,v])=>[w,v/f]))}});
+  return [{c:'틱톡샵 판매',sub:`미국 ${B} 공식 매장`,fail:oFail(d),b:oPanel(`틱톡샵 ${B} ${many?'매장별 ':''}주간 판매량`,`(단위: ${big?'만 개':'개'})`,(many?wlegend(ser.map(z=>z.n)):'')+wlines('et_'+id,ws,ser,{lab:wkLab,tip:x=>`${wkLab(x)}까지 1주`}))
+    +oNote(['미국 공식 매장의 월~일 판매량이에요. 틱톡 공식 수치가 아니라 에코틱이 추정한 값이에요.',...(id==='echotik_popmart'?['팝마트는 매장이 두 곳인데, 지금 대부분이 팔리는 현지 매장(POP MART US LOCAL SHOP)만 셌어요.']:[]),`자료: <a href="https://echotik.live" target="_blank" rel="noopener">에코틱</a> (매주) · ${oDay(d.updated)}까지`])}]}
 /* ───── 아마존 블로키 (키파 판매 순위 이력 → 월 판매 추정, app/amazon.py) ───── */
 /* ───── 미국 해상 수입 (임포트예티, 사람이 조회한 값) ─────
    제목은 '누가 어디로 보낸(받은) 무엇'이 보이게: d.flow(app/other.py SHIP) + '월별 해상 화물 무게'.

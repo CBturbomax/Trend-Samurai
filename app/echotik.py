@@ -16,7 +16,12 @@ import requests
 from .db import q, x
 
 URL = "https://open.echotik.live/api/v3/echotik/seller/trend"
-SHOPS = {"medicube": "7495514739648989419"}
+SHOPS = {"medicube": "7495514739648989419",
+         "shark_home": "7495445983518362288", "shark_beauty": "7494661364292028320", "ninja_kitchen": "7495373657684019285",
+         "popmart": "7495338510115507009"}   # 팝마트는 POP MART US LOCAL SHOP(지금 대부분이 팔리는 곳). 다른 매장 POPMART US SHOP 은 30일 5,713개뿐이라 뺌(2026-12-29)
+# 키워드 화면에 그릴 매장: 키워드 → [(매장, 이름)]
+KW = {"sharkninja": [("shark_home", "샤크 홈"), ("ninja_kitchen", "닌자 키친"), ("shark_beauty", "샤크 뷰티")], "popmart": [("popmart", "팝마트")]}
+FIRST = "2026-09-28"   # 새 매장은 여기서부터(월요일). 180일을 다 받으면 매장마다 18번이라 무료 호출이 모자람
 MAX_CALLS = 95
 D1 = dt.timedelta(days=1)
 
@@ -78,7 +83,7 @@ def refresh(brand):
     try:
         end = dt.datetime.utcnow().date()
         w = weeks(brand)
-        start = dt.date.fromisoformat(max(w)) + D1 if w else end - D1 * 179
+        start = dt.date.fromisoformat(max(w)) + D1 if w else max(dt.date.fromisoformat(FIRST), end - D1 * 179)
         n = 0
         for page in range(1, 21):
             rows = _get({"seller_id": SHOPS[brand], "start_date": start.isoformat(), "end_date": end.isoformat(),
@@ -91,6 +96,10 @@ def refresh(brand):
                 break
             time.sleep(1)
         _meta(f"other:echotik_{brand}:err", "")
+        for kw, L in KW.items():   # 저장해 둔 화면 자료를 다시 계산(새 구역이 바로 보이게)
+            if brand in [b for b, _ in L]:
+                for k in q("SELECT id FROM keywords WHERE lower(name)=?", (kw,)):
+                    x("INSERT OR IGNORE INTO touched VALUES(?)", (f"k:{k['id']}",))
         print("echotik", brand, f"{n}일 받음, 호출 {_val('echotik:calls')}번째", flush=True)
         return {"ok": True, "n": n}
     except Exception as e:
@@ -99,26 +108,8 @@ def refresh(brand):
         return {"ok": False, "error": str(e)[:200]}
 
 
-FIND = ["Shark", "Ninja Kitchen", "POP MART", "POPMART", "roborock", "UGREEN", "Anker", "HEYDUDE", "Crocs", "Melaxin"]
 
-
-def find():
-    """매장 번호 찾기: 이름마다 1번 호출, 판매량 많은 순. 결과는 로그(echotik 찾기). 한 번 찾은 이름은 다시 안 부름."""
-    if not (os.environ.get("ECHOTIK_USER") and os.environ.get("ECHOTIK_PASS")):
-        return
-    for w in FIND:
-        if _val(f"echotik:find:{w}"):
-            continue
-        try:
-            rows = _get({"keyword": w, "region": "US", "seller_sort_field": 1, "sort_type": 1, "page_num": 1, "page_size": 10},
-                        URL.replace("/trend", "/list"))
-            _meta(f"echotik:find:{w}", "1")
-            for r in rows[:6]:
-                print("echotik 찾기", w, "|", r.get("seller_name"), "|", r.get("seller_id"), "| 30일", r.get("total_sale_30d_cnt"), "| 90일", r.get("total_sale_90d_cnt"),
-                      "| 누적", r.get("total_sale_cnt"), "| 30일 판매액", r.get("total_sale_gmv_30d_amt"), "| 상품", r.get("total_crawl_product_cnt"), flush=True)
-            if not rows:
-                print("echotik 찾기", w, "| 없음", flush=True)
-        except Exception as e:
-            print("echotik 찾기 실패", w, str(e)[:200], flush=True)
-            return
-        time.sleep(1)
+def data(kw):
+    shops = [{"n": n, "week": weeks(b)} for b, n in KW[kw]]
+    err = next((e for b, _ in KW[kw] if (e := _val(f"other:echotik_{b}:err"))), "")
+    return {"shops": shops, "error": err, "updated": max((d for s in shops for d in s["week"]), default="")}

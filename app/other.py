@@ -34,7 +34,8 @@ OTHER_BY_KW = {"steam": "steam", "roblox": "roblox+web_roblox", "blokees": "walm
                "kbeauty": "ship_silicon2", "muse ai": "web_muse",
                "on running": "web_on", "mercari": "web_mercari", "oura ring": "web_oura", "hims": "web_hims",
                "nike": "web_nike", "ulta": "web_ulta", "uniqlo": "web_uniqlo",
-               "zoryve": "rx_skin"}
+               "zoryve": "rx_skin",
+               "sharkninja": "echotik_sharkninja", "popmart": "echotik_popmart"}
 
 
 def for_keyword(name):
@@ -152,7 +153,6 @@ def _due(name):
 
 def _loop():
     time.sleep(30)   # 서버가 다 뜬 뒤에
-    echotik.find()
     while True:
         for name, fn in (("steam", refresh_steam), ("roblox", refresh_roblox), ("walmart_blokees", refresh_walmart),
                          ("walmart_samyang", refresh_samyang), ("walmart_medicube", refresh_medicube),
@@ -804,6 +804,7 @@ REFRESH["rx_skin"] = rx.refresh
 
 # ───────────── 틱톡샵 미국 공식 매장 판매량 — app/ttshop.py ─────────────
 DATA.update({f"ttshop_{b}": (lambda b=b: ttshop.data(b)) for b in ttshop.SHOPS})
+DATA.update({f"echotik_{k}": (lambda k=k: echotik.data(k)) for k in echotik.KW})   # 매장 전체 주간 판매량만(에코틱)
 
 
 # ───────────── 사이트 접속 순위 (시스코 엄브렐라 상위 100만 주소) ─────────────
