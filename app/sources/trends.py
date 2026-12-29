@@ -4,10 +4,9 @@ fetch(terms, gprop, geo, start, end) → {term: [(month 'YYYY-MM', value, partia
 - 한 번에 최대 5개 검색어. 같이 요청한 검색어끼리만 높이 비교 가능.
 - 5년 넘는 기간은 구글이 월 단위로 줌 → 그대로 사용.
 """
-import warnings
-
 import requests
 
+from . import gtrends
 from ..config import SERPAPI_KEY, TRENDS_PROVIDER
 
 SOURCE_NAME = "Google Trends"
@@ -22,24 +21,20 @@ _session = {"p": None, "uses": 0}
 
 def _pytrends(terms, gprop, geo, start, end, timeframe=None, fmt="%Y-%m"):
     """세션(쿠키)을 재사용해 요청 수를 줄임: 매번 새로 만들면 쿠키 받기 요청이 한 번 더 나감."""
-    warnings.simplefilter("ignore")
-    from pytrends.request import TrendReq
     try:
         if _session["p"] is None or _session["uses"] >= 40:
-            _session["p"], _session["uses"] = TrendReq(hl="en-US", tz=0, timeout=(10, 30)), 0
+            _session["p"], _session["uses"] = gtrends.TrendReq(hl="en-US", tz=0, timeout=(10, 30)), 0
         p = _session["p"]
         _session["uses"] += 1
         p.build_payload(terms, timeframe=timeframe or f"{start} {end}", geo=geo, gprop=gprop)
-        df = p.interest_over_time()
-    except Exception as e:  # pytrends는 429 등을 여러 예외로 던짐
+        rows = p.interest_over_time()
+    except Exception as e:  # 429 등이 여러 예외로 옴
         _session["p"] = None   # 막혔으면 다음엔 새 세션으로
         raise TrendsBlocked(f"{type(e).__name__}: {str(e)[:120]}")
     out = {t: [] for t in terms}
-    if df.empty:
-        return out
-    for ts, row in df.iterrows():
-        for t in terms:
-            out[t].append((ts.strftime(fmt), float(row[t]), bool(row.get("isPartial", False))))
+    for ts, vals, partial in rows:
+        for t, v in zip(terms, vals):
+            out[t].append((ts.strftime(fmt), float(v), partial))
     return out
 
 

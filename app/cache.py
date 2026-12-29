@@ -8,6 +8,7 @@
 - 저장: /data/built/<id>.json.gz(화면 전체) · .lite.gz(비교 차트용으로 줄인 것) · .info.json(목록·신고가 표에 쓰는 값).
   서버를 새로 올려도 그대로 씀. 계산 코드가 바뀌면(sig) 전체 화면 자료만 다시 계산.
 - 보여주기: 저장분이 있으면 오래됐어도 바로 주고, 다시 계산은 뒤에서.
+- 메모리에는 목록에 쓰는 값(info)만 듦. 화면 자료는 누가 볼 때 파일에서 바로 읽어 줌(12/29, 메모리 요금 — 265개를 다 들고 있었음).
 """
 import gzip
 import hashlib
@@ -25,8 +26,9 @@ from .db import conn, q, x
 DIR = Path(DB_PATH).parent / "built"
 MIN_AGE = 600        # 아무도 안 보는 키워드는 새 자료가 와도 10분에 한 번까지만 다시 계산
 MIN_AGE_SEEN = 45    # 보고 있는 키워드
-B = {}               # kid → {"gz","lite","etag","info"}
+B = {}               # kid → {"etag","info"}. 화면 자료(gz·lite)는 파일에만
 _LOCKS = {}
+_IO = threading.Lock()   # 파일과 꼬리표(etag)를 같이 바꾸고 같이 읽게
 _L = threading.Lock()
 _SEEN = {}           # kid → 마지막으로 화면에서 부른 시각
 _cfg = {}            # main 이 넘겨 주는 계산 함수들
@@ -71,8 +73,8 @@ def load():
     def one(kid):
         try:
             info = json.loads((DIR / f"{kid}.info.json").read_text(encoding="utf-8"))
-            B[kid] = {"gz": (DIR / f"{kid}.json.gz").read_bytes(), "lite": (DIR / f"{kid}.lite.gz").read_bytes(),
-                      "etag": info["etag"], "info": info}
+            if (DIR / f"{kid}.json.gz").stat().st_size and (DIR / f"{kid}.lite.gz").stat().st_size:
+                B[kid] = {"etag": info["etag"], "info": info}
         except FileNotFoundError:
             pass
         except Exception as e:   # 쓰다 만 파일 → 없는 셈 치고 다시 계산
@@ -109,10 +111,12 @@ def rebuild(kid, fresh=True):
         gz = gzip.compress(raw, 6)
         lite = gzip.compress(json.dumps(_cfg["lite"](d), ensure_ascii=False, separators=(",", ":")).encode(), 6)
         info.update(at=t0, sec=round(time.time() - t0, 2), day=d["today"], sig=_cfg["sig"], etag=hashlib.sha1(raw).hexdigest()[:16])
-        b = B[kid] = {"gz": gz, "lite": lite, "etag": info["etag"], "info": info}
-        _put(DIR / f"{kid}.json.gz", gz)
-        _put(DIR / f"{kid}.lite.gz", lite)
-        _put(DIR / f"{kid}.info.json", json.dumps(info, ensure_ascii=False).encode())
+        b = {"etag": info["etag"], "info": info}
+        with _IO:
+            _put(DIR / f"{kid}.json.gz", gz)
+            _put(DIR / f"{kid}.lite.gz", lite)
+            _put(DIR / f"{kid}.info.json", json.dumps(info, ensure_ascii=False).encode())
+            B[kid] = b
         return b
 
 
@@ -124,6 +128,20 @@ def get(kid, fresh=False, seen=True):
     if not b or b["info"].get("sig") != _cfg["sig"] or (fresh and is_dirty(kid)):
         b = rebuild(kid, fresh)
     return b
+
+
+def body(kid, fresh=False, lite=False, seen=True):
+    """→ (압축된 화면 자료, 꼬리표). 파일이 없어졌으면 다시 계산."""
+    b = get(kid, fresh, seen)
+    for last in (0, 1):
+        with _IO:
+            b = B.get(kid) or b
+            try:
+                return (DIR / f"{kid}.{'lite' if lite else 'json'}.gz").read_bytes(), b["etag"]
+            except FileNotFoundError:
+                if last:
+                    raise
+        b = rebuild(kid)
 
 
 def is_dirty(kid):

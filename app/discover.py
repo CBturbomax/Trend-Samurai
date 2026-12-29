@@ -101,7 +101,7 @@ def _spikes(recent, base, n_recent, n_base, min_n=8, k=3.0):
 # ── 출처별 ───────────────────────────────────────────
 def src_related(limit=40):
     """추적 키워드 중 인기 순 limit개 → 구글 트렌드 급상승 연관 검색어."""
-    from pytrends.request import TrendReq
+    from .sources.gtrends import TrendReq
     p = TrendReq(hl="en-US", tz=0, timeout=(10, 30))
     ks = [r["name"] for r in q("SELECT k.name FROM keywords k LEFT JOIN krank r ON r.keyword_id=k.id "
                                "ORDER BY IFNULL(r.rank, 9999) LIMIT ?", (limit,))]
@@ -109,17 +109,16 @@ def src_related(limit=40):
     for k in ks:
         try:
             p.build_payload([k], timeframe="today 3-m")
-            rq = (p.related_queries().get(k) or {}).get("rising")
+            rq = p.related_queries().get(k)
         except Exception as e:
             print("discover related:", k, type(e).__name__, flush=True)
             time.sleep(60)
             continue
         if rq is not None:
-            for _, row in rq.head(10).iterrows():
-                v = row["value"]
+            for word, v in rq[:10]:
                 if v < 250:   # 조금 오른 건 빼고(+250% 이상·급등만)
                     continue
-                out.append((row["query"], f"{k} 연관 +{v}%" if v < 5000 else f"{k} 연관 급등(Breakout)", {"from": k, "pct": int(v)}))
+                out.append((word, f"{k} 연관 +{v}%" if v < 5000 else f"{k} 연관 급등(Breakout)", {"from": k, "pct": int(v)}))
         time.sleep(20)
     return out
 

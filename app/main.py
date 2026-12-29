@@ -291,8 +291,10 @@ app.mount("/static", Static(directory=C.ROOT / "static"), name="static")
 
 
 # ── 미리 압축해 둔 답: 누가 열 때마다 다시 만들고 다시 압축하지 않음 ──
-def _pack(raw):
-    return gzip.compress(raw, 9), f'"{hashlib.sha1(raw).hexdigest()[:16]}"'
+def _pack(raw, old=None):
+    """old: 먼저 만들어 둔 것 — 내용이 같으면 다시 압축하지 않고 그대로 씀."""
+    tag = f'"{hashlib.sha1(raw).hexdigest()[:16]}"'
+    return old if old and old[1] == tag else (gzip.compress(raw, 9), tag)
 
 
 def _packed(request, gz, tag, media):
@@ -327,7 +329,7 @@ _HOT = {}   # 이름 → (압축본, 꼬리표). 화면을 열면 늘 부르는 
 def _hot_make(name):
     n = _HOT_N[0]
     v = {"keywords": keywords, "alerts": alerts, "high_log": high_rows}[name]()
-    p = _pack(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode())
+    p = _pack(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode(), _HOT.get(name))
     if n == _HOT_N[0]:
         _HOT[name] = p
     return p
@@ -2037,8 +2039,8 @@ def data(kid: int, request: Request, fresh: int = 0, lite: int = 0):
     """저장해 둔 화면 자료를 바로 줌(다시 계산은 cache.py 가 뒤에서). fresh=1: 방금 고친 것까지 계산해서. lite=1: 비교 차트용."""
     if not q("SELECT 1 FROM keywords WHERE id=?", (kid,)):
         raise HTTPException(404)
-    b = cache.get(kid, bool(fresh), seen=not lite)
-    return _packed(request, b["lite" if lite else "gz"], f'"{b["etag"]}{"-lite" if lite else ""}"', "application/json")
+    gz, tag = cache.body(kid, bool(fresh), bool(lite), seen=not lite)
+    return _packed(request, gz, f'"{tag}{"-lite" if lite else ""}"', "application/json")
 
 
 @app.get("/api/cache")

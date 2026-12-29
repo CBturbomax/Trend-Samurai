@@ -77,6 +77,7 @@ def conn() -> sqlite3.Connection:
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA journal_mode=WAL")
         c.execute("PRAGMA synchronous=NORMAL")   # 저장할 때마다 디스크를 기다리지 않음(WAL 에서는 이래도 파일이 깨지지 않음)
+        c.execute("PRAGMA cache_size=-256")   # 줄(스레드) 스무 개가 저마다 2MB 씩 DB 조각을 쥐던 것 → 0.25MB(12/29 메모리 요금). 자주 읽는 곳은 OS 가 파일째 기억함
         _local.c = c
     return c
 

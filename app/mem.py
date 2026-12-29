@@ -1,9 +1,9 @@
 """메모리 요금 줄이기(12/29): 디스크에서 읽은 파일이 메모리에 남는 것(페이지 캐시)도 Railway 는 쓴 메모리로 쳐서 돈을 받는다.
 
-서버가 실제로 쓰는 건 0.3GB 인데 DB(수백 MB)와 크롬 파일이 읽힌 채 남아 0.7~1.0GB 로 잡혔음 → 1분마다 보고 LIMIT 를 넘으면 비움.
+DB(수백 MB)와 크롬 파일이 읽힌 채 남아 있었음 → 1분마다 보고 LIMIT 를 넘으면 비움.
 파일 내용은 디스크에 그대로 있고, 다음에 읽을 때 디스크에서 다시 읽을 뿐.
 
-- 누가 화면을 보고 있으면(최근 2분) DB 는 그대로 둠 — 보는 동안 느려지지 않게.
+- 누가 화면을 보고 있으면(최근 2분) DB 와 화면 자료는 그대로 둠 — 보는 동안 느려지지 않게.
 - 크롬이 떠 있으면 이번엔 건너뜀.
 - **DB 파일은 한 번 열어 두고 절대 닫지 않는다.** 같은 프로세스에서 닫으면 SQLite 가 걸어 둔 잠금이 풀려(POSIX 잠금) DB 가 깨질 수 있음.
 """
@@ -16,9 +16,10 @@ from pathlib import Path
 from . import cache
 from .config import DB_PATH
 
-LIMIT = int(os.environ.get("KT_FILE_CACHE_MB", "100")) << 20   # 0 이면 끔
+LIMIT = int(os.environ.get("KT_FILE_CACHE_MB", "40")) << 20   # 0 이면 끔
 STAT = "/sys/fs/cgroup/memory.stat"
 _db_fd = [None]
+_bin = {"t": 0.0}   # 크롬 쪽 파일을 마지막으로 훑은 시각
 last = {}   # 점검용(/api/usage)
 
 
@@ -49,11 +50,16 @@ def drop_db():
     if _db_fd[0] is None:
         _db_fd[0] = os.open(DB_PATH, os.O_RDONLY)   # 닫지 않음(위 설명)
     os.posix_fadvise(_db_fd[0], 0, 0, os.POSIX_FADV_DONTNEED)
+    _drop([DB_PATH + "-wal"])   # 쓰기 기록(잠금은 -shm 과 DB 에만 걸리므로 이건 열고 닫아도 됨)
 
 
 def drop_built():
-    """저장해 둔 화면 자료(/data/built) — 켤 때 다 읽어 메모리에 들고 있으므로 파일 쪽 사본은 필요 없음."""
-    for f in cache.DIR.glob("*"):
+    """저장해 둔 화면 자료(/data/built)."""
+    _drop(cache.DIR.glob("*"))
+
+
+def _drop(files):
+    for f in files:
         try:
             fd = os.open(f, os.O_RDONLY)
             try:
@@ -76,21 +82,26 @@ def tick():
     st = stat()
     if not LIMIT or st.get("file", 0) <= LIMIT or _browser_on():
         return False
-    from .sources.tiktok import drop_cache
-    drop_cache()
-    drop_built()
+    if time.time() - _bin["t"] > 600:   # 크롬을 쓴 쪽이 끝낼 때 스스로 비우므로(drop_cache) 여기선 가끔만 — 파일 수천 개를 훑는 일이라
+        from .sources.tiktok import drop_cache
+        drop_cache()
+        _bin["t"] = time.time()
     if time.time() - max(list(cache._SEEN.values()), default=0) > 120:
         drop_db()
-    trim()
+        drop_built()
     last.update(at=int(time.time()), before_mb=st["file"] >> 20, after_mb=stat().get("file", 0) >> 20)
     return True
 
 
 def _loop():
+    n = 0
     while True:
         time.sleep(60)
+        n += 1
         try:
             tick()
+            if n % 5 == 0:
+                trim()
         except Exception as e:
             print("mem:", type(e).__name__, e, flush=True)
 
