@@ -63,6 +63,7 @@ def _boot_run(box):
     try:   # 더우인 지수: DataXAPI로 받아 둔 응답을 주간 값으로(추가 호출 없음)
         from . import dataxapi
         print("douyin import", dataxapi.import_saved(), flush=True)
+        threading.Thread(target=dataxapi.shop_test, daemon=True).start()   # 틱톡샵 시험 호출(한 번만)
     except Exception as e:
         print("douyin import 실패", e, flush=True)
     from . import douyin_tags; douyin_tags.start()   # 더우인 화제 누적 조회수, 하루 1번

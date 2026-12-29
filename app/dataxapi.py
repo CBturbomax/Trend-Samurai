@@ -132,3 +132,95 @@ def import_saved():
                   (kid, "douyin", "CN", w, float(round(sum(a) / len(a))), len(a) if len(a) < 7 else 0, name))   # 덜 찬 주는 받은 날 수
                 n += 1
     return n
+
+
+# ── 쇼핑몰(틱톡샵 등) 시험 호출 ── 한 번 상한 0.01달러 × 최대 100번 = 많아도 1달러
+SHOP_MAX = "0.01"
+SHOP_CALLS = 100
+
+
+def shop(method, path, params=None):
+    """같은 조건으로 받아 둔 게 있으면 다시 사지 않음. 횟수는 부르기 전에 셈(실패해도 셈)."""
+    from .db import q, x
+    import time
+    if not path.startswith("/v1/tiktok") or ".." in path:
+        raise ValueError("틱톡 경로만")
+    req = {"method": method, "path": path, "params": params or {}}
+    for n in saved():
+        if n.startswith("shop_"):
+            d = load(n)
+            if d.get("http") == 200 and d.get("req") == req:
+                return n, 200, d["resp"]
+    k = "dx:shop:calls"
+    used = int((q("SELECT value FROM meta WHERE key=?", (k,)) or [{"value": "0"}])[0]["value"] or 0)
+    if used >= SHOP_CALLS:
+        raise RuntimeError("시험 호출 한도(1달러) 끝")
+    x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k, str(used + 1), time.time()))
+    RAW.mkdir(parents=True, exist_ok=True)
+    h = _h({"X-Max-Price": SHOP_MAX})
+    if method == "GET":
+        r = requests.get(BASE + path, headers=h, params=params, timeout=120)
+    else:
+        r = requests.post(BASE + path, headers=h, json=params or {}, timeout=120)
+    try:
+        j = r.json()
+    except Exception:
+        j = {"text": r.text[:500]}
+    f = RAW / f"shop_{used + 1:03d}.json"
+    f.write_text(json.dumps({"req": req, "http": r.status_code, "resp": j}, ensure_ascii=False))
+    return f.name, r.status_code, j
+
+
+def shop_test(word="medicube"):
+    """틱톡샵 시험(한 번만): 검색 → 공식 매장 → 매장 상품 → 상세·리뷰. 결과는 로그(DXSHOP)와 /data/dataxapi/shop_*.json."""
+    from .db import q, x
+    import time
+    k = "dx:shop:test:" + word
+    if not key() or q("SELECT 1 FROM meta WHERE key=?", (k,)):
+        return
+    x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k, "1", time.time()))
+
+    def log(*a):
+        print("DXSHOP", *[v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in a], flush=True)
+
+    def items(path, **p):
+        name, code, j = shop("GET", "/v1/tiktok/shop/" + path, p)
+        d = j.get("data") or {}
+        its = d.get("items") or ([d["item"]] if d.get("item") else [])
+        log(path, code, name, {"n": len(its), "page": j.get("page"), "warn": j.get("warnings"), "bill": (j.get("meta") or {}).get("billing"),
+                               "err": None if code == 200 else str(j)[:300]})
+        return its, (j.get("page") or {})
+
+    def row(i):
+        return [i.get("id"), (i.get("title") or "")[:60], i.get("price"), i.get("rating"), i.get("metrics"), i.get("shop")]
+    try:
+        its, _ = items("products/search", query=word)
+        for i in its:
+            log("S", row(i))
+        shops = {}
+        for i in its:
+            s = i.get("shop") or {}
+            if s.get("id") and word in (s.get("name") or "").lower():
+                shops[s["id"]] = shops.get(s["id"], 0) + ((i.get("metrics") or {}).get("sold") or 0)
+        if not shops:
+            log("매장 못 찾음")
+            return
+        sid, cur, prods = max(shops, key=shops.get), None, []
+        for _ in range(10):
+            its, pg = items("sellers/products/list", id=sid, **({"cursor": cur} if cur else {}))
+            prods += its
+            cur = pg.get("next_cursor")
+            if not cur or not pg.get("has_more"):
+                break
+        for i in prods:
+            log("P", row(i))
+        if prods:
+            top = max(prods, key=lambda i: (i.get("metrics") or {}).get("sold") or 0)
+            its, _ = items("products/get", id=top["id"])
+            log("G", str(its)[:1500])
+            its, _ = items("products/reviews/list", id=top["id"])
+            for i in its:
+                log("R", {a: (b if not isinstance(b, str) else b[:40]) for a, b in i.items() if a not in ("images", "author")})
+        log("끝")
+    except Exception as e:
+        log("오류", repr(e)[:300])
