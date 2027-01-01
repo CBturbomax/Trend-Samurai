@@ -124,7 +124,7 @@ def run(ep, inp, wait=60):
 
 def probe():
     """처음 한 번: 무료 목록·입력 형식을 받아 적어 둠(실행은 안 함)."""
-    out = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "key": bool(key()), "spec": {}}
+    out = {"ts": time.time(), "key": bool(key()), "spec": {}}
     try:
         for ep in catalog():
             if any(s in ep.lower() for s in ("reddit", "tiktok", "youtube", "instagram", "linkedin", "twitter", "/x/")):
@@ -136,7 +136,8 @@ def probe():
                 time.sleep(.5)
     except Exception as e:
         out["err"] = f"{type(e).__name__}: {e}"[:300]
-    put("monid:probe", out)
+    if out["spec"] or not get("monid:probe"):
+        put("monid:probe", out)
 
 
 def loc(ep, args):
@@ -151,37 +152,116 @@ def loc(ep, args):
     return out
 
 
-def sample():
-    """응답 모양을 한 번만 받아 봄(3건)."""
-    if get("monid:sample"):
-        return
-    out = {}
-    for name, ep, args in (("reddit", "/free/reddit/search", {"query": "medicube", "sort": "top", "postedWithin": "this-month", "limit": 3}),
-                           ("tiktok", "/free/tiktok/search", {"query": "medicube", "sortBy": "most-liked", "postedWithin": "this-month", "limit": 3}),
-                           ("instagram", "/free/instagram/posts", {"handle": "medicube_global_official", "limit": 3})):
-        t = time.time()
+# ── 키워드마다: 최근 한 달 레딧 인기 글 + 댓글 많은 글의 댓글, 틱톡 인기 영상 ──
+STALE = 6 * 86400      # 이보다 오래된 키워드를 다시 받음
+AUTO_DAY = 130         # 저절로 도는 몫(나머지는 화면에서 연 키워드용)
+_want = []             # 화면에서 연 키워드(먼저 받음)
+
+
+def _terms(kid):
+    from . import worker
+    name = q("SELECT name FROM keywords WHERE id=?", (kid,))[0]["name"]
+    vs = [r["term"] for r in q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid", (kid,))]
+    return list(dict.fromkeys(t.lower() for t in (worker.reddit_terms(kid) or []) + [name] + vs if t and not t.startswith("/")))
+
+
+def _hit(terms, text):
+    """글에 키워드가 실제로 들었나(띄어쓰기·기호는 무시). 모니드 검색은 비슷한 글도 섞어 줌."""
+    import re
+    flat = lambda t: re.sub(r"[\W_]+", "", t.lower())
+    low = text.lower()
+    return any(re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", low) or (len(flat(t)) >= 6 and flat(t) in flat(text)) for t in terms)
+
+
+def _recent(s, days=35):
+    return (s or "")[:10] >= (dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=days)).isoformat()
+
+
+def collect(kid):
+    terms = _terms(kid)
+    old = get(f"social:{kid}") or {}
+    out = {"at": time.strftime("%Y-%m-%d", time.gmtime()), "reddit": old.get("reddit"), "tiktok": old.get("tiktok"), "talk": old.get("talk")}
+    err = []
+    try:
+        ep = "/free/reddit/search"
+        ps = (run(ep, loc(ep, {"query": terms[0], "sort": "top", "postedWithin": "this-month", "limit": 25})) or {}).get("posts") or []
+        ps = [p for p in ps if _recent(p.get("postedAt")) and _hit(terms, f"{p.get('title') or ''} {p.get('text') or ''} {p.get('subreddit') or ''}")]
+        out["reddit"] = [{"title": (p.get("title") or "")[:200], "url": p.get("url"), "sub": p.get("subreddit"), "day": p["postedAt"][:10],
+                          "likes": p.get("likes") or 0, "comments": p.get("comments") or 0} for p in sorted(ps, key=lambda p: -(p.get("likes") or 0))][:10]
+        out["talk"] = None
+        top = max(out["reddit"], key=lambda p: p["comments"], default=None)
+        if top and top["comments"] >= 5:
+            ep = "/free/reddit/comments"
+            cs = (run(ep, loc(ep, {"post": top["url"], "limit": 25})) or {}).get("comments") or []
+            cs = [{"text": c["text"].strip()[:400], "likes": c.get("likes") or 0} for c in cs
+                  if (c.get("text") or "").strip() not in ("", "[deleted]", "[removed]") and "i am a bot" not in c["text"].lower()]
+            out["talk"] = {"title": top["title"], "url": top["url"], "rows": sorted(cs, key=lambda c: -c["likes"])[:5]}
+    except Quota:
+        raise
+    except Exception as e:
+        err.append(f"레딧 {type(e).__name__}: {e}"[:200])
+    try:
+        ep = "/free/tiktok/search"
+        vs = (run(ep, loc(ep, {"query": terms[0], "sortBy": "most-liked", "postedWithin": "this-month", "limit": 20})) or {}).get("videos") or []
+        vs = [v for v in vs if _recent(v.get("postedAt")) and _hit(terms, f"{v.get('text') or ''} {(v.get('author') or {}).get('handle') or ''}")]   # 기간 밖 영상도 섞여 와서 다시 거름
+        out["tiktok"] = [{"title": (v.get("text") or "")[:160], "url": v.get("url"), "by": (v.get("author") or {}).get("handle"), "day": v["postedAt"][:10],
+                          "views": v.get("views") or 0, "likes": v.get("likes") or 0} for v in sorted(vs, key=lambda v: -(v.get("views") or 0))][:10]
+    except Quota:
+        raise
+    except Exception as e:
+        err.append(f"틱톡 {type(e).__name__}: {e}"[:200])
+    out["err"] = err
+    put(f"social:{kid}", out)
+
+
+def social(kid):
+    """화면용. 없거나 오래됐으면 먼저 받을 줄에 세움."""
+    r = q("SELECT value, updated_at FROM meta WHERE key=?", (f"social:{kid}",))
+    d = json.loads(r[0]["value"]) if r else {}
+    old = not r or time.time() - r[0]["updated_at"] > STALE
+    if old and key() and kid not in _want and len(_want) < 20 and q("SELECT 1 FROM keywords WHERE id=?", (kid,)):
+        _want.append(kid)
+    return {**d, "pending": kid in _want and not r}
+
+
+def _loop():
+    try:
+        probe()
+    except Exception as e:
+        print("monid probe 실패", e, flush=True)
+    nxt = time.time() + 30
+    while True:
+        kid = None
         try:
-            out[name] = {"inp": loc(ep, args), "sec": None, "out": run(ep, loc(ep, args))}
+            if _want:
+                kid = _want[0]
+            elif time.time() >= nxt:
+                nxt = time.time() + 86400 / (AUTO_DAY / 3)   # 키워드 하나에 3건 → 하루에 고르게
+                if time.time() - ((get("monid:probe") or {}).get("ts") or 0) > 86400:
+                    probe()   # 무료 목록이 바뀌었는지 하루 한 번 확인(유료로 바뀐 도구는 저절로 빠짐)
+                r = q("SELECT k.id, m.updated_at u FROM keywords k LEFT JOIN krank r ON r.keyword_id=k.id "
+                      "LEFT JOIN meta m ON m.key='social:'||k.id WHERE m.updated_at IS NULL OR m.updated_at<? "
+                      "ORDER BY m.updated_at IS NOT NULL, IFNULL(r.rank,9999), m.updated_at LIMIT 1", (time.time() - STALE,))
+                kid = r[0]["id"] if r else None
+            if kid:
+                collect(kid)
+        except Quota:
+            if kid in _want:
+                _want.remove(kid)
+            nxt = time.time() + 1800
+            kid = None
         except Exception as e:
-            out[name] = {"inp": loc(ep, args), "err": f"{type(e).__name__}: {e}"[:400]}
-        out[name]["sec"] = round(time.time() - t, 1)
-    put("monid:sample", out)
-
-
-def shape(v, d=0):
-    """응답의 칸 이름과 값 앞부분만(점검용)."""
-    if isinstance(v, dict):
-        return {k: shape(w, d + 1) for k, w in v.items()}
-    if isinstance(v, list):
-        return [shape(w, d + 1) for w in v[:2]] + ([f"…{len(v)}개"] if len(v) > 2 else [])
-    return v[:70] if isinstance(v, str) else v
+            print("monid", kid, type(e).__name__, str(e)[:200], flush=True)
+        if kid in _want:
+            _want.remove(kid)
+        time.sleep(3)
 
 
 def status():
     _, h, d = used()
-    return {"key": bool(key()), "hour": h, "day": d, "stop": get("monid:stop"), "free": get("monid:free", {}), "n_spec": len((get("monid:probe") or {}).get("spec") or {})}
+    return {"key": bool(key()), "hour": h, "day": d, "stop": get("monid:stop"), "free": get("monid:free", {}), "done": q("SELECT COUNT(*) n FROM meta WHERE key LIKE 'social:%'")[0]["n"], "n_spec": len((get("monid:probe") or {}).get("spec") or {})}
 
 
 def start():
     if key():
-        threading.Thread(target=lambda: (probe(), sample()), daemon=True, name="monid").start()
+        threading.Thread(target=_loop, daemon=True, name="monid").start()

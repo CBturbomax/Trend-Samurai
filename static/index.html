@@ -687,11 +687,27 @@ function ipCharts(d){
     const panel=(t,u,sub2,[body,lg])=>ccard(ICO.reddit+t,`${u} · ${sub2}<br>${note}`,body,'arctic-shift (레딧 아카이브)',lg);
     return panel(`r/${esc(sub)} · IP별 비중`,'(월별, 단위: %)',last?`${last}: ${top}`:'수집 중',ipStack('ipp-'+sub,ms,data,true,cur))
       +panel(`r/${esc(sub)} · IP별 글 수`,'(월별, 단위: 개)',last?`${last}: IP 집계 ${tagged.toLocaleString()}건 / 전체 글 ${(lt._total||0).toLocaleString()}개`:'수집 중',ipStack('ipn-'+sub,ms,data,false,cur))}).join('')}
+/* 최근 한 달 인기 글·영상(모니드 무료 API). 화면 자료와 따로 받아 끼워 넣음 */
+function socLoad(id){S.soc=S.soc||{};const c=S.soc[id];if(c&&(c.done||Date.now()-c.t<14000))return;S.soc[id]={...(c||{}),t:Date.now(),n:((c||{}).n||0)+1};
+  api('/api/social/'+id).then(r=>{const n=S.soc[id].n;S.soc[id]={...r,t:Date.now(),n,done:!r.pending||n>12};
+    if(r.pending&&n<=12)setTimeout(()=>{if(S.data&&S.data.id===id)socLoad(id)},15000);
+    if(S.data&&S.data.id===id&&S.sel.length<2&&['reddit','tiktok'].includes(S.tab))render()}).catch(()=>{})}
+const socA=(u,t)=>/^https:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
+function socTable(d,kind){
+  socLoad(d.id);const s=(S.soc||{})[d.id]||{},rows=s[kind],R=kind==='reddit',day=x=>x.slice(5).replace('-','/');
+  const head=`<div class="panel-head"><h2>${R?'레딧 · 최근 한 달 인기 글':'틱톡 · 최근 한 달 인기 영상'}</h2></div>`;
+  if(!rows)return s.pending||!s.done?`<section class="panel">${head}<div class="box dim">수집 중</div></section>`:'';
+  if(!rows.length)return `<section class="panel">${head}<div class="box dim">최근 한 달 ${R?'글':'영상'} 없음</div></section>`;
+  const cell='style="white-space:normal;overflow-wrap:anywhere"',n=v=>v>=1e4?fmt(Math.round(v/1e4))+'만':fmt(v);
+  const talk=R&&s.talk&&s.talk.rows.length?`<section class="panel"><div class="panel-head"><h2>레딧 · 댓글 반응</h2></div><p style="margin:0 0 12px;font-weight:700">${socA(s.talk.url,s.talk.title)}</p>
+     <div class="table-wrap"><table class="data-table"><thead><tr><th>댓글</th><th>추천</th></tr></thead><tbody>${s.talk.rows.map(c=>`<tr><td ${cell}>${esc(c.text)}</td><td>${n(c.likes)}</td></tr>`).join('')}</tbody></table></div></section>`:'';
+  return `<section class="panel">${head}<div class="table-wrap"><table class="data-table"><thead><tr>${(R?['글','커뮤니티','날짜','추천','댓글']:['영상','계정','날짜','조회수','좋아요']).map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td ${cell}>${socA(r.url,(r.title||'(제목 없음)').slice(0,110))}</td><td ${cell}>${esc(R?r.sub||'':r.by||'')}</td><td>${day(r.day)}</td><td>${n(R?r.likes:r.views)}</td><td>${n(R?r.comments:r.likes)}</td></tr>`).join('')}</tbody></table></div></section>`+talk;
+}
 function viewReddit(d){   // 전용 커뮤니티가 있으면 '합산' 하나로(범례에서 전용·언급을 골라 볼 수 있음), 없으면 언급 합계만
   const own=Object.keys(d.own).length,ment=Object.keys(d.mentions||{}).length;
-  return (d.global&&d.global.enabled?viewGlobal(d):'')+(own&&ment?redditTotal(d):own?viewOwn(d):mentionCharts(d))+ipCharts(d)+(grpOf(d.keyword)[0]?multiChart(d,grpOf(d.keyword)[0],'fam-rm',`레딧 · 관련 글 수 · ${d.keyword} ${grpOf(d.keyword)[1]}`,'rm'):'')}
+  return (d.global&&d.global.enabled?viewGlobal(d):'')+(own&&ment?redditTotal(d):own?viewOwn(d):mentionCharts(d))+ipCharts(d)+(grpOf(d.keyword)[0]?multiChart(d,grpOf(d.keyword)[0],'fam-rm',`레딧 · 관련 글 수 · ${d.keyword} ${grpOf(d.keyword)[1]}`,'rm'):'')+socTable(d,'reddit')}
 function viewYT(d){return (famChart(d,'gy','fam-gy-'+S.geo,`유튜브 · 검색 관심도 (${GEO[S.geo]}, 주간)`)||trendChart(d,'youtube'))+viewYoutube(d)}
-function viewTiktok(d){return famChart(d,'tt','fam-tt','틱톡 · 게시물 활동 지수 (주간)')+viewTiktok0(d)}
+function viewTiktok(d){return famChart(d,'tt','fam-tt','틱톡 · 게시물 활동 지수 (주간)')+viewTiktok0(d)+socTable(d,'tiktok')}
 function viewTiktok0(d){
   const hist=d.tiktok_history||[],src=d.tiktok_src||{},isV=src.unit==='views',co=(src.label||'').replace(/\s*\(.*$/,'');
   if(hist.length<2)return '<div class="box dim">틱톡 자료 없음</div>';

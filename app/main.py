@@ -726,7 +726,7 @@ def merge_into(kid: int, dst: int):
         raise HTTPException(400, "대상 키워드 없음")
     x("INSERT OR IGNORE INTO tt_history SELECT ?, week, value FROM tt_history WHERE keyword_id=?", (dst, kid))
     x("INSERT OR IGNORE INTO tt_snapshots SELECT ?, tag, day, videos, views FROM tt_snapshots WHERE keyword_id=?", (dst, kid))
-    for m in ("ttsrc", "ttvid"):
+    for m in ("ttsrc", "ttvid", "social"):
         x("INSERT OR IGNORE INTO meta SELECT ?, value, updated_at FROM meta WHERE key=?", (f"{m}:{dst}", f"{m}:{kid}"))
     for t in ("trends_w", "yt_daily", "yt_filmot", "high_log", "krank"):
         x(f"DELETE FROM {t} WHERE keyword_id=?", (kid,))
@@ -1305,10 +1305,11 @@ def monid_status():
     return monid.status()
 
 
-@app.get("/api/monid/sample")
-def monid_sample():
+@app.get("/api/social/{kid}")
+def social(kid: int):
+    """최근 한 달 레딧 인기 글·댓글, 틱톡 인기 영상."""
     from . import monid
-    return monid.shape(monid.get("monid:sample") or {})
+    return monid.social(kid)
 
 
 @app.get("/api/health")
