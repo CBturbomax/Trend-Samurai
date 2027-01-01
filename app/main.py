@@ -1305,6 +1305,12 @@ def monid_status():
     return monid.status()
 
 
+@app.get("/api/monid/sample")
+def monid_sample():
+    from . import monid
+    return monid.shape(monid.get("monid:sample") or {})
+
+
 @app.get("/api/health")
 def health():
     return {"sources": autotune.summary(), "log": list(autotune.LOG), "yt_errs": worker.state.get("yt_errs", {}),

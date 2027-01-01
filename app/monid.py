@@ -139,11 +139,49 @@ def probe():
     put("monid:probe", out)
 
 
+def loc(ep, args):
+    """입력을 도구가 바라는 자리(body·queryParams·pathParams)에 넣음. 모르는 칸은 뺌."""
+    spec = (((get("monid:probe") or {}).get("spec") or {}).get(ep) or {}).get("input") or {}
+    out = {}
+    for part in ("body", "queryParams", "pathParams"):
+        props = (spec.get(part) or {}).get("properties") or {}
+        got = {k: v for k, v in args.items() if k in props}
+        if got:
+            out[part] = got
+    return out
+
+
+def sample():
+    """응답 모양을 한 번만 받아 봄(3건)."""
+    if get("monid:sample"):
+        return
+    out = {}
+    for name, ep, args in (("reddit", "/free/reddit/search", {"query": "medicube", "sort": "top", "postedWithin": "this-month", "limit": 3}),
+                           ("tiktok", "/free/tiktok/search", {"query": "medicube", "sortBy": "most-liked", "postedWithin": "this-month", "limit": 3}),
+                           ("instagram", "/free/instagram/posts", {"handle": "medicube_global_official", "limit": 3})):
+        t = time.time()
+        try:
+            out[name] = {"inp": loc(ep, args), "sec": None, "out": run(ep, loc(ep, args))}
+        except Exception as e:
+            out[name] = {"inp": loc(ep, args), "err": f"{type(e).__name__}: {e}"[:400]}
+        out[name]["sec"] = round(time.time() - t, 1)
+    put("monid:sample", out)
+
+
+def shape(v, d=0):
+    """응답의 칸 이름과 값 앞부분만(점검용)."""
+    if isinstance(v, dict):
+        return {k: shape(w, d + 1) for k, w in v.items()}
+    if isinstance(v, list):
+        return [shape(w, d + 1) for w in v[:2]] + ([f"…{len(v)}개"] if len(v) > 2 else [])
+    return v[:70] if isinstance(v, str) else v
+
+
 def status():
     _, h, d = used()
-    return {"key": bool(key()), "hour": h, "day": d, "stop": get("monid:stop"), "free": get("monid:free", {}), "probe": get("monid:probe")}
+    return {"key": bool(key()), "hour": h, "day": d, "stop": get("monid:stop"), "free": get("monid:free", {}), "n_spec": len((get("monid:probe") or {}).get("spec") or {})}
 
 
 def start():
     if key():
-        threading.Thread(target=probe, daemon=True, name="monid").start()
+        threading.Thread(target=lambda: (probe(), sample()), daemon=True, name="monid").start()
