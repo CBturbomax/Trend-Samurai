@@ -168,14 +168,14 @@ def _terms(kid):
 
 # 흔한 낱말과 겹치는 키워드: (검색어, 글에 같이 있어야 하는 말)
 CTX = {
-    "on running": ("on cloud running shoes", r"shoe|sneaker|running|runner|cloud(monster|tilt|surfer|nova|stratus|boom|swift|runner|x|\\s?[56]\\b)|trainer|marathon"),
+    "on running": ("on cloud running shoes", r"shoe|sneaker|running|runner|cloud(monster|tilt|surfer|nova|stratus|boom|swift|runner|x|\s?[56]\b)|trainer|marathon"),
     "rhode": ("rhode skin", r"skin|hailey|bieber|lip|peptide|blush|glaz|sephora|makeup|beauty"),
-    "celsius": ("celsius energy drink", r"energy|drink|caffeine|flavou?r|alani|monster|can\\b"),
+    "celsius": ("celsius energy drink", r"energy|drink|caffeine|flavou?r|alani|monster|can\b"),
     "yeti": ("yeti cooler", r"cooler|tumbler|rambler|cup|mug|bottle|stanley|tundra|hopper"),
     "steam": ("steam games", r"game|valve|deck|machine|sale|wishlist"),
     "cava": ("cava restaurant", r"bowl|restaurant|chipotle|sweetgreen|mediterranean|pita|harissa|stock|fast.?casual"),
     "hims": ("hims hers", r"hers|hair|glp|semaglutide|wegovy|telehealth|finasteride|minoxidil|stock"),
-    "human made": ("human made nigo", r"nigo|streetwear|hoodie|jacket|tee\\b|shirt|heart|japan|w2c|fit"),
+    "human made": ("human made nigo", r"nigo|streetwear|hoodie|jacket|tee\b|shirt|heart|japan|w2c|fit"),
     "refa": ("refa hair", r"hair|brush|shower|iron|dryer|carat|roller|face|mtg|japan"),
 }
 
