@@ -87,3 +87,58 @@ def data():
         rows = q("SELECT substr(day,1,7) m, COUNT(*) n, SUM(views) v, SUM(views IS NULL) nul FROM ig_reels WHERE handle=? GROUP BY 1 ORDER BY 1", (s.get("handle"),)) if s.get("handle") else []
         out[n] = {**{k: s.get(k) for k in ("handle", "oldest", "done", "end", "pages", "err", "tried")}, "months": " ".join(f"{r['m']}:{r['n']}:{r['v'] or 0}:{r['nul']}" for r in rows)}
     return out
+
+
+NAMES = {"medicube": "메디큐브", "rhode": "로드", "casio": "지샥(카시오)", "blokees": "블로키"}
+
+
+def series():
+    """화면용: {이름: {달: [업로드 수, 조회수 합]}}. 아직 다 못 받은 가장 오래된 달은 뺌(덜 센 값이 낮게 보이지 않게)."""
+    out = {}
+    for n, name in NAMES.items():
+        s = M.get(f"ig2:{n}") or {}
+        if not s.get("handle") or not s.get("pages"):
+            continue
+        edge = "0000-00" if s.get("end") else s["oldest"][:7]
+        out[name] = {"id": s["handle"], "m": {r["m"]: [r["n"], r["v"] or 0] for r in q(
+            "SELECT substr(day,1,7) m, COUNT(*) n, SUM(views) v FROM ig_reels WHERE handle=? AND day>=? GROUP BY 1 ORDER BY 1", (s["handle"], max(edge, UNTIL[:7]))) if r["m"] > edge}}
+    return out
+
+
+def page(data=None):
+    """시안 화면: 본 화면의 차트 코드를 그대로 빌려 씀(data 를 주면 그 값이 박힌 파일)."""
+    import json
+    import re
+    from . import config as C
+    h = (C.ROOT / "static" / "index.html").read_text(encoding="utf-8")
+
+    def sub(a, b, flags=re.S):
+        nonlocal h
+        h, n = re.subn(a, lambda m: b, h, count=1, flags=flags)
+        assert n, a
+    sub(r'<link rel="preload" href="/api/keywords".*?\n', "")
+    sub(r'<section class="panel" id="add">', '<section class="panel" id="add" style="display:none">')
+    sub(r'  <a href="/cands".*?</a>\n', "")
+    sub(r"setInterval\(\(\)=>\{if\(!document\.hidden\)loadAlerts\(\)\},600000\);", "")
+    sub(r"const fmtS=.*?\n", "const fmtS=v=>v==null?'':num(v).toLocaleString();\n")   # '1.2k' 대신 숫자 그대로(만 단위)
+    sub(r"k>4\?680:k>1\?580:500", "k>4?680:k>1?470:420")
+    sub(r"all=tight\|\|per0>=wA\*\.72,side=k>2&&!all", "all=!mob||tight||per0>=wA*.72,side=false")   # 점마다 숫자, 선 끝에는 이름만
+    sub(r"/\* 화면 틀 저장.*?render\(\);loadSaved\(\);", """
+let IG=__DATA__;
+const IGC={'메디큐브':'#FFCB05','로드':'#5B9BD5','지샥(카시오)':'#70C1B3','블로키':'#ED7D31'};
+render=function(){zc=0;if(!IG)return;S.tab='ig';
+  const ms=[...new Set(Object.values(IG).flatMap(b=>Object.keys(b.m)))].sort(),a=[];
+  if(!ms.length){setH($('#result'),'<div class="box dim">수집 중</div>');return}
+  for(let y=+ms[0].slice(0,4),m=+ms[0].slice(5),e=ms[ms.length-1];;m++){if(m>12){m=1;y++}const k=y+'-'+String(m).padStart(2,'0');a.push(k);if(k>=e)break}
+  const now=new Date().toISOString().slice(0,7),s=f=>Object.entries(IG).map(([n,b])=>{const ks=Object.keys(b.m).sort();
+    return{name:n,color:IGC[n],pts:Object.fromEntries(a.filter(k=>k>=ks[0]).map(k=>[k,b.m[k]?f(b.m[k]):f([0,0])]).filter(e=>e[1]!=null&&(e[0]!==now)))}});
+  const mm=a.filter(k=>k!==now),o={daily:true,months:mm,cur:null,source:'인스타그램 공식 계정'};
+  const ic='<svg class="ico" viewBox="0 0 20 20"><rect width="20" height="20" rx="5" fill="#D62976"/><rect x="4.5" y="4.5" width="11" height="11" rx="3.4" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="10" cy="10" r="2.7" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="13.3" cy="6.7" r="1" fill="#fff"/></svg>';
+  const C=(id,t,u,f)=>chart(id,{...o,title:t,desc:u,series:s(f)}).replace('<h2>','<h2>'+ic);
+  setH($('#result'),C('ig-v','인스타그램 · 월별 릴스 조회수','(단위: 만 회)',x=>x[1]/1e4)
+   +C('ig-a','인스타그램 · 릴스 1개당 조회수','(단위: 만 회)',x=>x[0]?x[1]/x[0]/1e4:null)
+   +C('ig-n','인스타그램 · 월별 릴스 업로드 수','(단위: 개)',x=>x[0])
+   +`<div class="cnote">그 달에 올린 릴스가 지금까지 쌓은 조회수 · 계정: ${Object.values(IG).map(b=>'@'+esc(b.id)).join(', ')}</div>`)};
+if(IG)render();else api('/api/insta/series').then(r=>{IG=r;render()});
+addEventListener('resize',()=>render());""")
+    return h.replace("__DATA__", json.dumps(data, ensure_ascii=False) if data else "null")

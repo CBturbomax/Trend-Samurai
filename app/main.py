@@ -1311,6 +1311,19 @@ def insta_data():
     return insta.data()
 
 
+@app.get("/api/insta/series")
+def insta_series():
+    from . import insta
+    return insta.series()
+
+
+@app.get("/ig")
+def insta_page():
+    """인스타그램 시안(주소를 아는 사람만 보는 시험 화면)."""
+    from . import insta
+    return Response(insta.page(), media_type="text/html; charset=utf-8")
+
+
 @app.get("/api/monid/hist")
 def monid_hist():
     from . import monid
