@@ -10,7 +10,7 @@ from .db import q, x
 
 UNTIL = "2025-01-01"
 ACC = {"medicube": ["medicube_global_official"], "rhode": ["rhode"], "casio": ["gshock_casio_official"],
-       "blokees": ["blokees_official", "blokees", "blokeesofficial", "blokees_global", "blokees.official"]}   # 후보가 여럿이면 팔로워가 가장 많은 곳
+       "blokees": ["blokees", "blokees.official"]}   # 후보가 여럿이면 팔로워가 가장 많은 곳
 
 
 def _followers(p):
@@ -25,7 +25,7 @@ def _followers(p):
 
 
 def pick(name):
-    st = M.get(f"ig:{name}") or {}
+    st = M.get(f"ig2:{name}") or {}
     if st.get("handle"):
         return st
     tried = st.get("tried") or {}
@@ -34,15 +34,15 @@ def pick(name):
             continue
         try:
             p = M.run("/free/instagram/profile", M.loc("/free/instagram/profile", {"handle": h}))
-            tried[h] = {"f": _followers(p), "p": M.shape(p)}
+            tried[h] = {"f": _followers(p), "name": str(p)[:400]}
         except M.Quota:
             raise
         except Exception as e:
             tried[h] = {"err": str(e)[:80]}
-        M.put(f"ig:{name}", {"tried": tried})
+        M.put(f"ig2:{name}", {"tried": tried})
     ok = {h: t["f"] or 0 for h, t in tried.items() if "f" in t}
     st = {"tried": tried, "handle": max(ok, key=ok.get) if ok else None, "oldest": "9999", "done": not ok}
-    M.put(f"ig:{name}", st)
+    M.put(f"ig2:{name}", st)
     return st
 
 
@@ -64,7 +64,7 @@ def step():
         s["fail"] = s.get("fail", 0) + 1
         s["err"] = str(e)[:200]
         s["done"] = s["fail"] >= 4
-        M.put(f"ig:{n}", s)
+        M.put(f"ig2:{n}", s)
         return True
     rs = [r for r in o.get("reels") or [] if r.get("postedAt")]
     for r in rs:
@@ -76,14 +76,14 @@ def step():
         s["oldest"] = max(r["postedAt"][:10] for r in rs)
     s["done"] = not s["cursor"] or s["oldest"] < UNTIL
     s["end"] = not s["cursor"]
-    M.put(f"ig:{n}", s)
+    M.put(f"ig2:{n}", s)
     return True
 
 
 def data():
     out = {}
     for n in ACC:
-        s = M.get(f"ig:{n}") or {}
+        s = M.get(f"ig2:{n}") or {}
         rows = q("SELECT substr(day,1,7) m, COUNT(*) n, SUM(views) v, SUM(views IS NULL) nul FROM ig_reels WHERE handle=? GROUP BY 1 ORDER BY 1", (s.get("handle"),)) if s.get("handle") else []
         out[n] = {**{k: s.get(k) for k in ("handle", "oldest", "done", "end", "pages", "err", "tried")}, "months": " ".join(f"{r['m']}:{r['n']}:{r['v'] or 0}:{r['nul']}" for r in rows)}
     return out
