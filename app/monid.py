@@ -18,7 +18,7 @@ import requests
 from .db import q, x
 
 BASE = "https://api.monid.ai"
-HOUR_MAX, DAY_MAX = 40, 170
+HOUR_MAX, DAY_MAX = 47, 190
 _L = threading.Lock()
 
 
@@ -281,11 +281,18 @@ def _loop():
     except Exception as e:
         print("monid probe 실패", e, flush=True)
     nxt = time.time() + 30
+    ig = True
     while True:
         kid = None
         try:
             if _want:
                 kid = _want[0]
+            elif ig:   # 인스타그램 시안용 과거 자료를 먼저
+                from . import insta
+                try:
+                    ig = insta.step()
+                except Quota:
+                    time.sleep(120)
             elif time.time() >= nxt:
                 nxt = time.time() + 86400 / (AUTO_DAY / 3)   # 키워드 하나에 3건 → 하루에 고르게
                 if time.time() - ((get("monid:probe") or {}).get("ts") or 0) > 86400:

@@ -1305,6 +1305,12 @@ def monid_status():
     return monid.status()
 
 
+@app.get("/api/insta")
+def insta_data():
+    from . import insta
+    return insta.data()
+
+
 @app.get("/api/monid/hist")
 def monid_hist():
     from . import monid
