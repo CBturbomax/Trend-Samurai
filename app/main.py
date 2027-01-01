@@ -1305,6 +1305,12 @@ def monid_status():
     return monid.status()
 
 
+@app.get("/api/monid/hist")
+def monid_hist():
+    from . import monid
+    return monid.get("monid:hist") or {}
+
+
 @app.get("/api/social/{kid}")
 def social(kid: int):
     """최근 한 달 레딧 인기 글·댓글, 틱톡 인기 영상."""

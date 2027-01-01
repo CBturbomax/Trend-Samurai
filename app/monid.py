@@ -242,9 +242,42 @@ def social(kid):
     return {**d, "pending": kid in _want and not r}
 
 
+def hist_test():
+    """한 번만: 계정 게시물을 몇 장 넘기면 얼마나 과거까지 가는지(무료 몫), 유료 도구는 이름·가격만(부르지 않음)."""
+    if get("monid:hist"):
+        return
+    out = {"walk": {}, "paid": {}}
+    for ep, h, lim in (("/free/instagram/reels", "medicube_global_official", 12), ("/free/instagram/reels", "rhode", 12),
+                       ("/free/tiktok/videos", "medicube_global_official", 10), ("/free/tiktok/videos", "rhode", 10)):
+        cur, rows = None, []
+        for _ in range(4):
+            try:
+                o = run(ep, loc(ep, {"handle": h, "limit": lim, **({"cursor": cur} if cur else {})})) or {}
+            except Exception as e:
+                rows.append({"err": str(e)[:200]})
+                break
+            v = o.get("videos") or o.get("reels") or o.get("posts") or []
+            d = sorted((i.get("postedAt") or "")[:10] for i in v)
+            cur = o.get("cursor") or o.get("nextCursor")
+            rows.append({"n": len(v), "from": d[0] if d else None, "to": d[-1] if d else None, "views": sum(i.get("views") or 0 for i in v),
+                         "keys": list(o), "cursor": str(cur)[:60]})
+            if not cur:
+                break
+        out["walk"][f"{ep} {h}"] = rows
+    for w in ("historical search volume", "website traffic history", "google trends", "app downloads history", "amazon sales rank history", "keepa", "tiktok shop sales", "follower growth history", "job postings history"):
+        try:
+            r = requests.get(BASE + "/public/v1/endpoints", params={"q": w, "limit": 8}, timeout=40).json()
+            out["paid"][w] = [[e["provider"], e["endpoint"], e["displayName"][:60], (e["price"].get("amount") or {}).get("value"), e["price"].get("type"),
+                               (e["price"].get("flatFee") or {}).get("value")] for e in r.get("items", [])]
+        except Exception as e:
+            out["paid"][w] = str(e)[:150]
+    put("monid:hist", out)
+
+
 def _loop():
     try:
         probe()
+        hist_test()
     except Exception as e:
         print("monid probe 실패", e, flush=True)
     nxt = time.time() + 30
