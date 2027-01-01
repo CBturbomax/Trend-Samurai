@@ -139,6 +139,18 @@ render=function(){zc=0;if(!IG)return;S.tab='ig';
    +C('ig-a','인스타그램 · 릴스 1개당 조회수','(단위: 만 회)',x=>x[0]?x[1]/x[0]/1e4:null)
    +C('ig-n','인스타그램 · 월별 릴스 업로드 수','(단위: 개)',x=>x[0])
    +`<div class="cnote">그 달에 올린 릴스가 지금까지 쌓은 조회수 · 계정: ${Object.values(IG).map(b=>'@'+esc(b.id)).join(', ')}</div>`)};
+/* 숫자: 달마다 값이 큰 것부터 위에서 아래로 줄 세워 겹치지도 빠지지도 않게 */
+const draw0=render;render=function(){draw0();
+  ['ig-v','ig-a','ig-n'].forEach((id,k)=>{const g=(REG[id]||{}).g,svg=document.querySelectorAll('#result .ccard')[k]?.querySelector('.chart-box svg');if(!g||!svg)return;
+    const {months:ms,series:ss}=REG[id],cs=new Set(ss.map(s=>s.color)),mob=oMobile(),pw=g.W-g.L-g.R,ph=g.H-g.T-g.B,per=pw/Math.max(1,ms.length-1);
+    svg.querySelectorAll('text').forEach(t=>{if((cs.has(t.getAttribute('fill'))||t.dataset.v)&&!t.closest('.enm')&&!t.classList.contains('enm'))t.remove()});
+    const top=Math.max(...ss.flatMap(s=>ms.map(m=>s.pts[m]||0))),len=txW(fmtS(top),1),fs=Math.max(mob?8.5:12,Math.min(mob?13:18,(per-3)/len));let h='';
+    ms.forEach((m,i)=>{if(mob&&(per-1)/len<8.5&&(ms.length-1-i)%2)return;
+      const l=ss.filter(s=>s.pts[m]!=null).map(s=>({c:s.color,v:s.pts[m],y:g.T+ph-s.pts[m]/g.ym*ph})).sort((a,b)=>b.y-a.y||a.v-b.v);let lim=g.T+ph-3;
+      l.forEach(e=>{e.ly=Math.min(e.y-fs*.6,lim);lim=e.ly-fs*.98});
+      const x=Math.max(g.L+txW(fmtS(top),fs)*.3,g.L+i*per);
+      l.forEach(e=>h+=`<text data-v="1" x="${x}" y="${e.ly}" text-anchor="middle" fill="${e.c}" font-size="${fs}" font-weight="800" stroke="#161d25" stroke-width="${mob?2.5:4}" paint-order="stroke" stroke-linejoin="round">${fmtS(e.v)}</text>`)});
+    svg.insertAdjacentHTML('beforeend',h)})};
 if(IG)render();else api('/api/insta/series').then(r=>{IG=r;render()});
 addEventListener('resize',()=>render());""")
     return h.replace("__DATA__", json.dumps(data, ensure_ascii=False) if data else "null")
