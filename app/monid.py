@@ -9,6 +9,7 @@
 import datetime as dt
 import json
 import os
+import re
 import threading
 import time
 
@@ -165,12 +166,27 @@ def _terms(kid):
     return list(dict.fromkeys(t.lower() for t in (worker.reddit_terms(kid) or []) + [name] + vs if t and not t.startswith("/")))
 
 
-def _hit(terms, text):
-    """글에 키워드가 실제로 들었나(띄어쓰기·기호는 무시). 모니드 검색은 비슷한 글도 섞어 줌."""
-    import re
+# 흔한 낱말과 겹치는 키워드: (검색어, 글에 같이 있어야 하는 말)
+CTX = {
+    "on running": ("on cloud running shoes", r"shoe|sneaker|running|runner|cloud(monster|tilt|surfer|nova|stratus|boom|swift|runner|x|\\s?[56]\\b)|trainer|marathon"),
+    "rhode": ("rhode skin", r"skin|hailey|bieber|lip|peptide|blush|glaz|sephora|makeup|beauty"),
+    "celsius": ("celsius energy drink", r"energy|drink|caffeine|flavou?r|alani|monster|can\\b"),
+    "yeti": ("yeti cooler", r"cooler|tumbler|rambler|cup|mug|bottle|stanley|tundra|hopper"),
+    "steam": ("steam games", r"game|valve|deck|machine|sale|wishlist"),
+    "cava": ("cava restaurant", r"bowl|restaurant|chipotle|sweetgreen|mediterranean|pita|harissa|stock|fast.?casual"),
+    "hims": ("hims hers", r"hers|hair|glp|semaglutide|wegovy|telehealth|finasteride|minoxidil|stock"),
+    "human made": ("human made nigo", r"nigo|streetwear|hoodie|jacket|tee\\b|shirt|heart|japan|w2c|fit"),
+    "refa": ("refa hair", r"hair|brush|shower|iron|dryer|carat|roller|face|mtg|japan"),
+}
+
+
+def _hit(terms, text, name=""):
+    """글에 키워드가 실제로 들었나. 모니드 검색은 비슷한 글도 섞어 줌. 붙여 쓴 해시태그(#oncloud)는 낱말 하나 안에서만 봄."""
     flat = lambda t: re.sub(r"[\W_]+", "", t.lower())
     low = text.lower()
-    return any(re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", low) or (len(flat(t)) >= 6 and flat(t) in flat(text)) for t in terms)
+    words = [flat(w) for w in text.split()]
+    ok = any(re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", low) or (len(flat(t)) >= 6 and any(flat(t) in w for w in words)) for t in terms)
+    return ok and (name not in CTX or bool(re.search(CTX[name][1], low)))
 
 
 def _recent(s, days=35):
@@ -179,13 +195,15 @@ def _recent(s, days=35):
 
 def collect(kid):
     terms = _terms(kid)
-    old = get(f"social:{kid}") or {}
+    name = q("SELECT name FROM keywords WHERE id=?", (kid,))[0]["name"]
+    word = CTX[name][0] if name in CTX else terms[0]
+    old = get(f"soc:{kid}") or {}
     out = {"at": time.strftime("%Y-%m-%d", time.gmtime()), "reddit": old.get("reddit"), "tiktok": old.get("tiktok"), "talk": old.get("talk")}
     err = []
     try:
         ep = "/free/reddit/search"
-        ps = (run(ep, loc(ep, {"query": terms[0], "sort": "top", "postedWithin": "this-month", "limit": 25})) or {}).get("posts") or []
-        ps = [p for p in ps if _recent(p.get("postedAt")) and _hit(terms, f"{p.get('title') or ''} {p.get('text') or ''} {p.get('subreddit') or ''}")]
+        ps = (run(ep, loc(ep, {"query": word, "sort": "top", "postedWithin": "this-month", "limit": 25})) or {}).get("posts") or []
+        ps = [p for p in ps if _recent(p.get("postedAt")) and _hit(terms, f"{p.get('title') or ''} {p.get('text') or ''} {p.get('subreddit') or ''}", name)]
         out["reddit"] = [{"title": (p.get("title") or "")[:200], "url": p.get("url"), "sub": p.get("subreddit"), "day": p["postedAt"][:10],
                           "likes": p.get("likes") or 0, "comments": p.get("comments") or 0} for p in sorted(ps, key=lambda p: -(p.get("likes") or 0))][:10]
         out["talk"] = None
@@ -202,8 +220,8 @@ def collect(kid):
         err.append(f"레딧 {type(e).__name__}: {e}"[:200])
     try:
         ep = "/free/tiktok/search"
-        vs = (run(ep, loc(ep, {"query": terms[0], "sortBy": "most-liked", "postedWithin": "this-month", "limit": 20})) or {}).get("videos") or []
-        vs = [v for v in vs if _recent(v.get("postedAt")) and _hit(terms, f"{v.get('text') or ''} {(v.get('author') or {}).get('handle') or ''}")]   # 기간 밖 영상도 섞여 와서 다시 거름
+        vs = (run(ep, loc(ep, {"query": word, "sortBy": "most-liked", "postedWithin": "this-month", "limit": 20})) or {}).get("videos") or []
+        vs = [v for v in vs if _recent(v.get("postedAt")) and _hit(terms, f"{v.get('text') or ''} {(v.get('author') or {}).get('handle') or ''}", name)]   # 기간 밖 영상도 섞여 와서 다시 거름
         out["tiktok"] = [{"title": (v.get("text") or "")[:160], "url": v.get("url"), "by": (v.get("author") or {}).get("handle"), "day": v["postedAt"][:10],
                           "views": v.get("views") or 0, "likes": v.get("likes") or 0} for v in sorted(vs, key=lambda v: -(v.get("views") or 0))][:10]
     except Quota:
@@ -211,12 +229,12 @@ def collect(kid):
     except Exception as e:
         err.append(f"틱톡 {type(e).__name__}: {e}"[:200])
     out["err"] = err
-    put(f"social:{kid}", out)
+    put(f"soc:{kid}", out)
 
 
 def social(kid):
     """화면용. 없거나 오래됐으면 먼저 받을 줄에 세움."""
-    r = q("SELECT value, updated_at FROM meta WHERE key=?", (f"social:{kid}",))
+    r = q("SELECT value, updated_at FROM meta WHERE key=?", (f"soc:{kid}",))
     d = json.loads(r[0]["value"]) if r else {}
     old = not r or time.time() - r[0]["updated_at"] > STALE
     if old and key() and kid not in _want and len(_want) < 20 and q("SELECT 1 FROM keywords WHERE id=?", (kid,)):
@@ -240,7 +258,7 @@ def _loop():
                 if time.time() - ((get("monid:probe") or {}).get("ts") or 0) > 86400:
                     probe()   # 무료 목록이 바뀌었는지 하루 한 번 확인(유료로 바뀐 도구는 저절로 빠짐)
                 r = q("SELECT k.id, m.updated_at u FROM keywords k LEFT JOIN krank r ON r.keyword_id=k.id "
-                      "LEFT JOIN meta m ON m.key='social:'||k.id WHERE m.updated_at IS NULL OR m.updated_at<? "
+                      "LEFT JOIN meta m ON m.key='soc:'||k.id WHERE m.updated_at IS NULL OR m.updated_at<? "
                       "ORDER BY m.updated_at IS NOT NULL, IFNULL(r.rank,9999), m.updated_at LIMIT 1", (time.time() - STALE,))
                 kid = r[0]["id"] if r else None
             if kid:
@@ -259,7 +277,7 @@ def _loop():
 
 def status():
     _, h, d = used()
-    return {"key": bool(key()), "hour": h, "day": d, "stop": get("monid:stop"), "free": get("monid:free", {}), "done": q("SELECT COUNT(*) n FROM meta WHERE key LIKE 'social:%'")[0]["n"], "n_spec": len((get("monid:probe") or {}).get("spec") or {})}
+    return {"key": bool(key()), "hour": h, "day": d, "stop": get("monid:stop"), "free": get("monid:free", {}), "done": q("SELECT COUNT(*) n FROM meta WHERE key LIKE 'soc:%'")[0]["n"], "n_spec": len((get("monid:probe") or {}).get("spec") or {})}
 
 
 def start():
