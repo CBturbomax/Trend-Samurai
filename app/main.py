@@ -68,6 +68,7 @@ def _boot_run(box):
         print("douyin import 실패", e, flush=True)
     from . import douyin_tags; douyin_tags.start()   # 더우인 화제 누적 조회수, 하루 1번
     from . import douyin_index; douyin_index.start()   # 抖音指数 로그인 쿠키(DOUYIN_COOKIE) 확인, 6시간마다
+    from . import tg_douyin; tg_douyin.start()   # 더우인 차트 사진을 텔레그램으로(한 묶음에 한 번만)
     from . import monid; monid.start()   # 모니드 무료 소셜 API(레딧·틱톡·유튜브 글)
     from . import gmaps; gmaps.start()   # 구글 지도 매장 리뷰 시험(에이피파이 무료 크레딧)
     from . import monid_paid; monid_paid.start()   # 유료 시계열 시험(합계 0.70달러까지)
