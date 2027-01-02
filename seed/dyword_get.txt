@@ -1,4 +1,14 @@
 # Apify 무료 크레딧으로 받을 더우인 검색어, 위에서부터(app/dyget.py). 화면에 쓰려면 dyword_ko.tsv 나 dyword_merge.tsv 에도 적을 것
+cfm
+cf手游
+阿迪
+神奇宝贝
+小米su7
+小米yu7
+hirono
+方特欢乐世界
+潘多拉手链
+美的空调
 韩国火鸡面
 奶油火鸡面
 火鸡面酱
@@ -51,7 +61,6 @@ onitsuka tiger
 达美乐披萨
 三角洲
 dnf
-cf
 洛克王国世界
 黑神话
 switch
@@ -75,7 +84,6 @@ zanmang loopy
 古驰
 罗意威
 巴黎世家
-潘多拉
 施华洛世奇
 盟可睐
 彪马
@@ -92,8 +100,6 @@ zanmang loopy
 波司登羽绒服
 德佑
 东方甄选
-美的
-方特
 韩束
 贝肽斯
 小米

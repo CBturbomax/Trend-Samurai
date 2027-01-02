@@ -175,7 +175,7 @@ function open1(i){at=i;zz=null;pz=[];const b=lst[i][0];$('dt').innerHTML=esc(b)+
 // 제품 이름은 순위에 회사(브랜드) 이름으로 올라옴
 const SN={'삼양':'불닭볶음면'},UP={'불닭볶음면':'삼양','라부부':'팝마트','트윙클트윙클':'팝마트','스컬판다':'팝마트','크라이베이비':'팝마트','히로노':'팝마트'};
 function panels(){const[b0,c]=lst[at];let b=b0;PN=[];const s=got._s[b]||got._s[SN[b]];
- if(s){const d0=Date.parse(s[0]),D=[],V=[];s[1].forEach((v,i)=>{if(v!=null){D.push(d0+i*WEEK);V.push(v)}});PN.push({D,V,c:CU,n:'더우인 검색 지수 (주간)'})}
+ if(s){const d0=Date.parse(s[0]),D=[],V=[];s[1].forEach((v,i)=>{if(v!=null){D.push(d0+i*WEEK);V.push(v)}});PN.push({D,V,c:CU,cut:1,n:'더우인 검색 지수 (주간)'})}
  const Q=got._r;if(UP[b]&&!CATS.some(k=>Q[k]&&Q[k].N.includes(b)))b=UP[b];const cs=CATS.filter(k=>Q[k]&&Q[k].N.includes(b)),cn=k=>{const x=Q[k].N.indexOf(b);return Q[k].R.filter(r=>r.includes(x)).length},k=cs.includes(c)?c:cs.includes(cat)&&!tab?cat:cs.sort((x,y)=>cn(y)-cn(x))[0];
  if(k){const q=Q[k],x=q.N.indexOf(b);PN.push({D:q.W.map(w=>Date.parse(w)),V:q.R.map(r=>r.indexOf(x)+1||null),c:CR,r:1,cut:!['게임','건강','여행','외식'].includes(k),n:`${b===b0?'':b+' · '}더우인 ${k} 순위 (주간, 위)`})}}
 function week(){if(!PN.length){$('wk').textContent='주간 자료가 없어요';return}
@@ -187,13 +187,13 @@ function pane(P,t0,t1){const I=[];P.D.forEach((d,i)=>{if(d>=t0-WEEK/2&&d<=t1+WEE
  for(const v of tk)g+=`<line x1="${L}" x2="${RR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#26303a"/>`+T(L-7,Y(v)+5,f,!P.r&&v>=1e4?+(v/1e4).toFixed(2)+'만':v.toLocaleString(),'#fff','end');
  const wm=(RR-L)/(sp/2629746e3),sm=[1,2,3,6].find(k=>k*wm>=(ph?62:76))||(12*wm>=(ph?32:40)?12:24),d0=new Date(t0);
  for(let k=d0.getUTCFullYear()*12+d0.getUTCMonth();;k++){const x=xt(Date.UTC(Math.floor(k/12),k%12,1));if(x>RR)break;if(x<L-1||(sm>12?k%24:k%sm))continue;const yr=k%12===0;g+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T0}" y2="${BB}" stroke="${yr?'#3a4754':'#26303a'}"/>`;const dl=Math.floor(k/12)%100+'년'+(sm>=12?'':' '+(k%12+1)+'월'),hw=dl.length*f*.36;if(x<W-hw)g+=T(x,BB+(ph?20:23),f,dl,'#fff',x-hw<0?'start':'middle')}
- const cx0=xt(Date.parse('2022-06-05'));if(P.cut&&cx0>L&&cx0<RR-130)g+=`<line x1="${cx0.toFixed(1)}" x2="${cx0.toFixed(1)}" y1="${T0}" y2="${BB}" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ const cx0=xt(Date.parse(P.r?'2022-06-05':'2023-01-02')),cut=P.cut&&cx0>L&&cx0<RR-130;if(P.cut&&cx0>L&&cx0<RR-130)g+=`<line x1="${cx0.toFixed(1)}" x2="${cx0.toFixed(1)}" y1="${T0}" y2="${BB}" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`;
  // 순위 밖 주는 바닥(31)으로, 자료가 빠진 주는 잇되 6주 넘게 비면 끊음
  let ln='',ar='',s=-1;const yy=j=>Y(V[j]??31).toFixed(1),end=i=>{if(s<0)return;let d='';for(let j=s;j<=i;j++)d+=`${j>s?'L':'M'}${X(j).toFixed(1)} ${yy(j)}`;if(i===s)g+=`<circle cx="${X(s).toFixed(1)}" cy="${yy(s)}" r="2.2" fill="${P.c}"/>`;ln+=d;ar+=`${d}L${X(i).toFixed(1)} ${BB}L${X(s).toFixed(1)} ${BB}Z`;s=-1};
  for(let i=0;i<n;i++){if(s>=0&&D[i]-D[i-1]>WEEK*6.5)end(i-1);if(s<0)s=i}end(n-1);
  g+=`<path d="${ar}" fill="${P.c}" fill-opacity="${P.r?.22:.14}"/><path d="${ln}" fill="none" stroke="${P.c}" stroke-width="2.4" stroke-linejoin="round"/>`;
  // 숫자: 마지막 주, 그다음 반기(확대하면 석 달)마다 가장 높은 주를 큰 것부터 겹치지 않게
- const lab=[],tops={},hi=P.r?'#A9CDEE':'#FF7A93',tx=v=>P.r?v+'':man(v),up=(a,b)=>P.r?a<b:a>b,put=(i,z,c)=>{const t=tx(V[i]),w=z*(.62*t.length+(/만/.test(t)?.4:0))+6,cx=Math.max(L+w/2,Math.min(X(i),W-w/2-2)),cy=Y(V[i])-10;if(lab.some(l=>Math.abs(l[0]-cx)<(l[2]+w)/2&&Math.abs(l[1]-cy)<(l[3]+z)/2+2))return;lab.push([cx,cy,w,z]);g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(V[i]).toFixed(1)}" r="${c===hi?4:5.5}" fill="${c}" stroke="#0f1419" stroke-width="1.5"/>`+T(cx,cy,z,t,c,'middle',' stroke="#0f1419" stroke-width="4" paint-order="stroke"')};
+ const lab=[],tops={},hi=P.r?'#A9CDEE':'#FF7A93',tx=v=>P.r?v+'':man(v),up0=cut&&!P.r&&lab.push([cx0+6+f*3.6,T0+14,f*7.4,f])&&(g+=T(cx0+6,T0+14,f,'집계 방식 변경','#ED7D31','start',' stroke="#0f1419" stroke-width="4" paint-order="stroke"')),up=(a,b)=>P.r?a<b:a>b,put=(i,z,c)=>{const t=tx(V[i]),w=z*(.62*t.length+(/만/.test(t)?.4:0))+6,cx=Math.max(L+w/2,Math.min(X(i),W-w/2-2)),cy=Y(V[i])-10;if(lab.some(l=>Math.abs(l[0]-cx)<(l[2]+w)/2&&Math.abs(l[1]-cy)<(l[3]+z)/2+2))return;lab.push([cx,cy,w,z]);g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(V[i]).toFixed(1)}" r="${c===hi?4:5.5}" fill="${c}" stroke="#0f1419" stroke-width="1.5"/>`+T(cx,cy,z,t,c,'middle',' stroke="#0f1419" stroke-width="4" paint-order="stroke"')};
  if(n&&V[n-1]!=null)put(n-1,ph?17:21,'#FFCB05');
  V.forEach((v,i)=>{if(v==null||(!P.r&&v<mx*.03))return;const d=new Date(D[i]),k=d.getUTCFullYear()+'-'+Math.floor(d.getUTCMonth()/(sp>WEEK*110?6:3));if(tops[k]==null||up(v,V[tops[k]]))tops[k]=i});Object.values(tops).sort((a,b)=>up(V[a],V[b])?-1:1).forEach(i=>put(i,ph?14:16,hi));
  wg.push({W,X,Y,n,D,V,P,xt,t0,t1,L,RR,BB,T0});
