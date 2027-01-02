@@ -19,6 +19,14 @@ class SlowDown(Exception):
         self.wait = wait
 
 
+class ServerDown(SlowDown):
+    """5xx·연결 오류: 요청이 무거워서가 아니라 서버 쪽 고장일 수 있음. 모든 요청이 이러면 worker 가 장애로 봄."""
+
+
+class Outage(Exception):
+    """서버 장애 중이라 보내지 않음. SlowDown 이 아니어서 작업의 실패로 세지 않는다."""
+
+
 class BadRequest(Exception):
     """다시 시도해도 소용없는 오류(400, 없는 서브레딧 등)."""
 
@@ -31,9 +39,12 @@ def _get(path, params, timeout=60):
     try:
         r = _s.get(ARCTIC_BASE + path, params=params, timeout=(10, timeout))
     except requests.RequestException as e:
-        raise SlowDown(f"연결 오류: {type(e).__name__}")
+        raise ServerDown(f"연결 오류: {type(e).__name__}")
     if r.status_code == 200:
-        return r.json().get("data") or []
+        try:
+            return r.json().get("data") or []
+        except ValueError:   # 200 인데 점검 안내 화면 같은 것을 줌
+            raise ServerDown("응답이 자료가 아님")
     if r.status_code == 429:
         wait = r.headers.get("X-RateLimit-Reset")
         try:
@@ -45,7 +56,7 @@ def _get(path, params, timeout=60):
         raise SlowDown("429 요청 제한", min(max(w, 5), 300) if w else None)   # 아무리 길어도 5분(전엔 상한이 없어 멈출 수 있었음)
     if r.status_code == 400:
         raise BadRequest(r.text[:200])
-    raise SlowDown(f"HTTP {r.status_code}")
+    raise (ServerDown if r.status_code >= 500 else SlowDown)(f"HTTP {r.status_code}")
 
 
 def monthly_totals(sub, what):

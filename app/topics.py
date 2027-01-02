@@ -393,6 +393,7 @@ def _ask_ko(med):
 
 def _loop():
     last = 0.0
+    bad = {}   # 이름 → 구글이 이 낱말에만 오류를 준 횟수
     while True:
         try:
             if time.time() - last > 900:
@@ -422,12 +423,14 @@ def _loop():
                         time.sleep(GAP)
             _ask_ko(med)
             fail = skip = 0
+            miss = []
             for k in todo:
                 t = q("SELECT term FROM variants WHERE keyword_id=? ORDER BY rowid LIMIT 1", (k["id"],))
                 try:
                     c, fail = trends.suggest(t[0]["term"] if t else k["name"]), 0
                 except trends.TrendsBlocked as e:   # 한 단어만 구글이 오류를 줄 때(steam 등)는 건너뛰고, 셋이 이어지면 쉼
                     fail, skip = fail + 1, 1
+                    miss.append(k["name"])
                     print("topics:", k["name"], e, flush=True)
                     if fail >= 3:
                         raise
@@ -435,6 +438,11 @@ def _loop():
                     continue
                 x("INSERT OR REPLACE INTO topics VALUES(?,?,?)", (k["name"], json.dumps(c, ensure_ascii=False), time.time()))
                 time.sleep(GAP)
+            for n in miss:   # 여기까지 왔으면 구글 전체가 막힌 게 아님. 같은 낱말만 세 번 오류면 주제 없음(검색어 그대로)으로 두고 그만 물어봄
+                bad[n] = bad.get(n, 0) + 1
+                if bad[n] >= 3:
+                    x("INSERT OR REPLACE INTO topics VALUES(?,'[]',?)", (n, time.time()))
+                    print("topics:", n, "구글이 늘 오류 → 검색어 그대로 씀", flush=True)
             time.sleep(900 if skip else 60)
         except Exception as e:
             print("topics:", type(e).__name__, e, flush=True)

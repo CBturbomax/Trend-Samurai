@@ -117,4 +117,10 @@ def x(sql, args=()):
         sql = "BEGIN IMMEDIATE"
     elif c.in_transaction and time.time() - getattr(_local, "tx", time.time()) > 120:
         c.execute("ROLLBACK")   # 2분 넘게 열린 트랜잭션 = 실패하고 남은 것 → 쓰기 잠금을 풀어 다른 작업이 멈추지 않게
-    return c.execute(sql, args)
+    for i in range(4):   # 큰 저장이 30초 넘게 이어지면 'database is locked' → 작업을 버리지 않고 몇 번 더 기다림
+        try:
+            return c.execute(sql, args)
+        except sqlite3.OperationalError as e:
+            if i == 3 or c.in_transaction or "locked" not in str(e):
+                raise
+            time.sleep(1 + i)

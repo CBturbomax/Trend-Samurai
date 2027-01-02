@@ -360,6 +360,56 @@ _sstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}   # 통째 받기
 _tstate = {"cooldown_until": 0.0, "streak": 0, "next_ok": 0.0}   # 전용 커뮤니티 총계 줄
 
 
+# 서버 장애: 모든 줄에서 5xx·연결 오류만 이어지면 레딧 작업을 통째로 멈추고 5분마다 한 번만 물어봄.
+# (전에는 장애 동안 작업마다 실패 횟수가 쌓여 멀쩡한 커뮤니티 수백 건이 '보류'로 넘어갔음)
+DOWN_AFTER, DOWN_PROBE = 15, 300
+OUT_MSG = "레딧 기록 서버 장애 — 살아나면 자동으로 이어서"
+_out = {"n": 0, "down": 0.0, "next": 0.0}
+_olock = threading.Lock()
+
+
+def outage_left():
+    """장애 중이면 다음 확인까지 남은 초, 아니면 0."""
+    return max(0.0, _out["next"] - time.time()) if _out["down"] else 0.0
+
+
+def _out_gate():
+    with _olock:
+        if _out["down"]:
+            if time.time() < _out["next"]:
+                raise arctic.Outage(OUT_MSG)
+            _out["next"] = time.time() + DOWN_PROBE   # 이 요청 하나로 확인, 나머지 줄은 계속 쉼
+
+
+def _out_note(bad):
+    """bad: 5xx·연결 오류였나. 장애로 판단되면 Outage."""
+    with _olock:
+        if bad:
+            _out["n"] += 1
+            if not _out["down"] and _out["n"] < DOWN_AFTER:
+                return
+            if not _out["down"]:
+                _out["down"] = time.time()
+                autotune.note("레딧 기록 서버 장애 → 레딧만 멈추고 5분마다 확인")
+                print("arctic: 서버 장애, 5분마다 확인", flush=True)
+            _out["next"] = time.time() + DOWN_PROBE
+            raise arctic.Outage(OUT_MSG)
+        was, _out["down"], _out["n"] = _out["down"], 0.0, 0
+    if was:
+        n = revive()
+        autotune.note(f"레딧 기록 서버 복구({(time.time() - was) / 60:.0f}분 만) → 보류 {n}건 다시")
+        print(f"arctic: 복구, 보류 {n}건 다시", flush=True)
+
+
+def revive():
+    """보류된 레딧 작업과, 서버·DB 사정으로 멈춘 작업을 다시 대기로."""
+    n = x("UPDATE jobs SET status='queued', next_at=0, tries=0 WHERE status='hold' AND kind IN ('mention','totals')").rowcount
+    n += x("UPDATE jobs SET status='queued', next_at=0, tries=0 WHERE status='failed' AND "
+           "(msg LIKE '%database is locked%' OR msg LIKE 'HTTP 4__%' OR msg LIKE 'HTTP 5__%' OR msg LIKE '%연결 오류%')").rowcount
+    state["sub_streak"].clear()
+    return n
+
+
 def call(fn, *a):
     name = threading.current_thread().name
     st = _cstate if name == "worker-redditc" else _sstate if name == "worker-reddits" else _tstate if name == "worker-reddtot" else state   # 줄마다 따로 대기(한 줄이 느려도 나머지는 계속)
@@ -370,9 +420,11 @@ def _call(state, fn, *a):
     wait = max(state["cooldown_until"], state["next_ok"]) - time.time()
     if wait > 0:
         time.sleep(wait)
+    _out_gate()
     try:
         r = fn(*a)
         autotune.record("arctic", True)
+        _out_note(False)
         state["streak"] = 0
         state["next_ok"] = time.time() + C.ARCTIC_GAP
         return r
@@ -385,6 +437,10 @@ def _call(state, fn, *a):
         w = e.wait or (C.FAST_RETRY if n <= 0 else min(C.BACKOFF_START * 2 ** (n - 1), C.BACKOFF_MAX))
         state["cooldown_until"] = time.time() + w
         state["next_ok"] = 0
+        _out_note(isinstance(e, arctic.ServerDown))
+        raise
+    except arctic.BadRequest:   # 제대로 된 거절 = 서버는 살아 있음
+        _out_note(False)
         raise
 
 
@@ -565,6 +621,9 @@ def do_scan(job):
         except arctic.SlowDown as e:   # 받은 데까지 저장, 나머지는 나중에 이어서
             x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(p), time.time()))
             return _set(job, "queued", f"{e} · {p['n']}개 받음, 이어서", time.time() + 300, job["tries"] + 1)
+        except arctic.Outage:
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(p), time.time()))
+            raise
         seen = set(p["ids"])
         new = [d for d in page if d["id"] not in seen]
         for d in new:
@@ -620,6 +679,9 @@ def do_ipscan(job):
         except arctic.SlowDown as e:
             x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(p), time.time()))
             return _set(job, "queued", f"{e} · {p['n']}개 받음, 이어서", time.time() + 300, job["tries"] + 1)
+        except arctic.Outage:
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(p), time.time()))
+            raise
         seen = set(p["ids"])
         new = [d for d in page if d["id"] not in seen]
         for d in new:
@@ -822,6 +884,9 @@ def _totals_listing(job, budget=240):
             ts = call(arctic.list_times, sub, st["what"], after, before)
         except arctic.BadRequest as e:
             return _set(job, "failed", str(e)[:150])
+        except arctic.Outage:
+            x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (key, json.dumps(st), time.time()))
+            raise
         except arctic.SlowDown as e:   # 아카이브가 가끔 시간 초과(422) → 잠깐 쉬고 그 자리에서 다시(진행은 유지)
             st["fails"] = st.get("fails", 0) + 1
             if st["fails"] % 5 and time.time() - t0 < budget:
@@ -991,7 +1056,7 @@ def _trends_batch(job, qy):
                 x("ROLLBACK")
             except Exception:
                 pass
-            _set(j, "failed", f"{type(e).__name__}: {e}"[:200])
+            _again(j, e)
             print("trends store:", n, type(e).__name__, e, flush=True)
     if garbage:   # 구글이 막기 직전에 주는 엉터리 표본 → 트렌드 전체 쉼
         return _trends_pause(job, "엉터리 표본(대부분 0)을 줌 · 예전 값 유지")
@@ -1805,10 +1870,24 @@ def describe(j):
     return s + (f" (재시도 {j['tries']}회)" if j["tries"] else "")
 
 
+MAX_ODD = 8   # 예상 못 한 오류가 이만큼 이어지면 그때 실패로(진짜 고장은 숨기지 않음)
+
+
+def _again(job, e):
+    """예상 못 한 오류: 바로 버리지 않고 간격을 늘려 다시."""
+    t = job["tries"] + 1
+    _set(job, "failed" if t >= MAX_ODD else "queued", f"{type(e).__name__}: {e} · {t}회"[:200], time.time() + min(6 * 3600, 60 * 3 ** t), t)
+
+
 def loop(group="all", kinds=None):
     cur = state["running"]
     while True:
+        job = None
         try:
+            if group.startswith("redd") and outage_left():   # reddit·reddits·redditc·redditip·reddtot
+                cur.pop(group, None)
+                time.sleep(min(15, outage_left()))
+                continue
             job = _next(kinds, group)
             if not job:
                 cur.pop(group, None)
@@ -1816,17 +1895,26 @@ def loop(group="all", kinds=None):
                 continue
             job["status_before"] = job["status"]
             if not x("UPDATE jobs SET status='running' WHERE id=? AND status=?", (job["id"], job["status"])).rowcount:
+                job = None
                 continue   # 다른 줄이 먼저 가져감
             cur[group] = job
             HANDLERS[job["kind"]](job)
         except Exception as e:  # 예상 못 한 오류로 워커가 죽지 않게
-            if cur.get(group):
-                x("UPDATE jobs SET status='failed', msg=? WHERE id=?",
-                  (f"{type(e).__name__}: {e}"[:200], cur[group]["id"]))
-            try:
+            try:   # 열린 트랜잭션부터 되돌림(나중에 되돌리면 아래에서 적은 작업 상태까지 지워져 '받는 중'에 영영 머묾)
                 x("ROLLBACK")
             except Exception:
                 pass
+            if not isinstance(e, arctic.Outage):
+                print(f"worker {group}:", describe(job) if job else "", type(e).__name__, str(e)[:200], flush=True)
+            for i in range(5):   # 이 저장까지 실패해도 줄이 죽지 않게
+                try:
+                    if job and isinstance(e, arctic.Outage):   # 작업 탓이 아님 → 실패 횟수 그대로 대기로
+                        _set(job, "queued", OUT_MSG)
+                    elif job:
+                        _again(job, e)
+                    break
+                except Exception:
+                    time.sleep(5)
             time.sleep(2)
 
 

@@ -38,8 +38,14 @@ def init():
     x("CREATE TABLE IF NOT EXISTS dy_brand(cat TEXT, week TEXT, names TEXT, at TEXT, PRIMARY KEY(cat, week))")
 
 
+class NoRank(Exception):
+    """더우인이 그 업종 순위를 비워서 줌(고장이 아니라 이번 주 순위가 없음)."""
+
+
 def parse(j):
-    """응답 → (주 시작일, [이름…순위대로]). 모양이 다르면 ValueError."""
+    """응답 → (주 시작일, [이름…순위대로]). 모양이 다르면 ValueError, 비어 있으면 NoRank."""
+    if not j.get("status_code") and not (j.get("weekly_info") or {}).get("start_date") and not j.get("brand_list"):
+        raise NoRank
     week = str((j.get("weekly_info") or {}).get("start_date") or "")
     if not dt.date(2021, 1, 1) < dt.date.fromisoformat(week) <= dt.date.today():
         raise ValueError("주 날짜가 이상함 " + week)
@@ -50,9 +56,15 @@ def parse(j):
 
 
 def fetch(cid, week=None):
-    r = requests.get(BASE, params={**PARAMS, "category_id": cid, **({"start_date": week} if week else {})}, headers=HEAD, timeout=25)
-    r.raise_for_status()
-    return parse(r.json())
+    for i in range(3):   # 통신 오류·깨진 답은 잠깐 쉬고 다시
+        try:
+            r = requests.get(BASE, params={**PARAMS, "category_id": cid, **({"start_date": week} if week else {})}, headers=HEAD, timeout=25)
+            r.raise_for_status()
+            return parse(r.json())
+        except (requests.RequestException, ValueError):
+            if i == 2:
+                raise
+            time.sleep(GAP * 5 * (i + 1))
 
 
 def _save(cat, week, names):
@@ -73,11 +85,13 @@ def update():
         return {"busy": True}
     try:
         init()
-        new, errs, got = 0, [], {}
+        new, errs, got, empty = 0, [], {}, []
         for cat, (cid, _) in CATS.items():
             try:
                 got[cat], names = fetch(cid)
                 new += _save(cat, got[cat], names)
+            except NoRank:
+                empty.append(CATS[cat][1])
             except Exception as e:
                 errs.append(f"{cat}: {type(e).__name__} {str(e)[:80]}")
             time.sleep(GAP)
@@ -101,7 +115,7 @@ def update():
                         break
                 tried.add(w)
             _meta("dybrand:tried", sorted(tried)[-60:])
-        return _meta("dybrand:state", {"at": dt.datetime.utcnow().isoformat()[:16], "week": max(got.values(), default=None), "ok": len(got), "new": new, "errs": errs})
+        return _meta("dybrand:state", {"at": dt.datetime.utcnow().isoformat()[:16], "week": max(got.values(), default=None), "ok": len(got), "new": new, "empty": empty, "errs": errs})
     finally:
         LOCK.release()
         _OUT[0] = None
@@ -201,15 +215,20 @@ def _search():
         return {"K": [], "D": {}, "G": {}, "C": {}, "last": None}
     last = max(max(v) for v in W.values())
     K = _months("2020-01", last[:7])
-    wk = [(dt.date.fromisoformat(last) - dt.timedelta(days=7 * i)).isoformat() for i in range(65)]
     D, G, cats = {}, {}, {}
     for z, v in W.items():
-        name, cats_ = info.get(z, (ko.get(z, ""), ""))
+        name, cats_ = info.get(z) or (ko.get(z) or z, "")
+        if name in D:   # 같은 이름이 둘이면 덮어쓰지 않고 검색어를 붙여 둘 다 보임
+            name = f"{name} ({z})"
         m = collections.defaultdict(list)
         for w, n in v.items():
             m[w[:7]].append(n)
         D[name] = [round(sum(m[k]) / len(m[k])) if k in m else None for k in K]
         cats[name] = cats_
+        end = max(v)   # 검색어마다 받은 날이 달라 저마다 마지막 주부터 셈. 8주 넘게 묵은 것은 뺌
+        if (dt.date.fromisoformat(last) - dt.date.fromisoformat(end)).days > 56:
+            continue
+        wk = [(dt.date.fromisoformat(end) - dt.timedelta(days=7 * i)).isoformat() for i in range(65)]
         now, old = ([v[w] for w in s if w in v] for s in (wk[:13], wk[52:]))
         if len(now) >= 10 and len(old) >= 10 and statistics.median(old) >= 500:
             G[name] = round(statistics.median(now) / statistics.median(old) - 1, 3)
@@ -243,11 +262,14 @@ def packed(pack):
 def _loop():
     time.sleep(60)
     while True:
+        ok = False
         try:
-            print("dybrand", update(), flush=True)
+            s = update()
+            ok = not s.get("errs") and not s.get("busy")
+            print("dybrand", s, flush=True)
         except Exception:
             traceback.print_exc()
-        time.sleep(24 * 3600)
+        time.sleep(24 * 3600 if ok else 3600)   # 못 받은 업종이 있으면 한 시간 뒤 다시
 
 
 def start():

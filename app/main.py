@@ -184,6 +184,7 @@ def _boot_run(box):
         ck = list(C.COMMENT_KEYWORDS) or [""]
         x(f"DELETE FROM jobs WHERE kind='mention' AND term LIKE 'c:%' AND status!='done' "
           f"AND keyword_id NOT IN (SELECT id FROM keywords WHERE name IN ({','.join('?' * len(ck))}))", ck)
+    worker.revive()   # 상대 서버 장애·DB 잠김으로 멈췄던 작업을 다시 대기로(장애가 이어지면 worker 가 통째로 쉼)
     if not C.AUTO_DISCOVER:
         x("DELETE FROM jobs WHERE kind='discover' AND status IN ('queued','hold')")
     x("UPDATE jobs SET status='queued', next_at=0, tries=0 WHERE kind='yt' AND status='hold'")
