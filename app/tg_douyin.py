@@ -181,9 +181,11 @@ def start():
     import threading
 
     def go():
-        time.sleep(40)
-        try:
-            run()
-        except Exception as e:   # 토큰이 든 주소가 기록에 남지 않게 종류만
-            print("더우인 사진 오류:", type(e).__name__, flush=True)
+        time.sleep(15)
+        for n in range(8):   # 연결이 끊기면 20초 쉬고 이어서(보낸 것은 적어 둬서 다시 안 보냄)
+            try:
+                return run()
+            except Exception as e:   # 토큰이 든 주소가 기록에 남지 않게 종류만
+                print("더우인 사진 오류:", type(e).__name__, n + 1, flush=True)
+                time.sleep(20)
     threading.Thread(target=go, daemon=True, name="dytg").start()
