@@ -289,9 +289,9 @@ def _search():
             W[z] = {**W.get(z, {}), **(v.get("w") or {})}   # 비어 있으면 더우인에 없는 말(아주 적음)
     ends = {z: max(v) for z, v in W.items() if v}
     plus, minus, live = _merge(W)
-    W = {z: v for z, v in W.items() if v}
+    W = {z: v for z, v in W.items() if v and (z in info or z in ko)}   # 이름을 안 적은 낱말(빼 둔 별칭)은 브랜드로 안 보여 줌
     LASTW.clear()
-    LASTW.update({z: (e, mg.get(z, z)) for z, e in ends.items() if z in live})
+    LASTW.update({z: (e, mg.get(z, z)) for z, e in ends.items() if z in live and mg.get(z, z) in W})
     if not W:
         return {"K": [], "D": {}, "G": {}, "V": {}, "C": {}, "M": {}, "X": {}, "last": None}
     nm = lambda z: (info.get(z) or (ko.get(z) or z,))[0]
