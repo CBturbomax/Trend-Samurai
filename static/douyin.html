@@ -43,12 +43,13 @@ function chart(id,o){
  function draw(){
   if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.sub?(ph?0:78):0,x0=(ph?104:262)+cw,st=(W-x0-4)/n,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
   const yl=ks.map((k,i)=>i&&(mon?k.endsWith('-01'):k[0]==='1')?`<line x1="${(L+st*i).toFixed(1)}" x2="${(L+st*i).toFixed(1)}" y1="0" y2="99999" stroke="#35424e"/>`:'').join('');
-  // 2022년 6월: 더우인 순위의 집계가 바뀐 자리(5/15 주와 6/12 주 사이에 거의 모든 업종의 브랜드가 한꺼번에 바뀜)
+  // 2022년 6월: 집계 기준 변경 추정. 공식 공지는 못 찾음. 5/15 주와 6/12 주 사이 30위 안 브랜드가 업종 평균 46% 바뀌고(평소 4주 16%, 다른 때 최대 23%) 석 달 뒤에도 그대로임. 게임은 변화 없음, 건강·여행·외식은 그 전 자료 없음
   const ci=o.cut?ks.findIndex(k=>k===(mon?'2022-06':'3Q22')):-1,cut=ci>0?`<line x1="${(L+st*ci).toFixed(1)}" x2="${(L+st*ci).toFixed(1)}" y1="0" y2="99999" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`:'';
   let H,g='';
   if(mon){H=40;ks.forEach((k,i)=>{const mo=+k.slice(5);if(mo===1||(!i&&(13-mo)*st>46))if((n-i)*st>34)g+=T(X(i)-st/2+4,15,16,k.slice(0,4),'#fff','start');if(st>=17||mo%3===1)g+=T(X(i),34,14,mo+(st>=30?'월':''),'#dfe5ea')})}
   else if(st>=34){H=24;ks.forEach((k,i)=>g+=T(X(i),17,14,k))}
   else{H=44;ks.forEach((k,i)=>g+=`<text transform="translate(${X(i)+5} 40) rotate(-90)" font-size="14" fill="#fff">${k}</text>`)}
+  if(cut){const lx=L+st*ci,r=lx>W-160;H+=20;g=`<g transform="translate(0 20)">${g}</g>`+T(lx+(r?-6:6),14,14,'집계 기준 변경 추정','#ED7D31',r?'end':'start',' stroke="#161d25" stroke-width="5" paint-order="stroke"')}
   const dh=`<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="transparent"/><rect class="bx" y="0" height="${H}" width="0" fill="#FFCB05" opacity=".3"/>${yl}${cut}${g}</svg>`;
   let y=2,pv=null,sh=`<defs><linearGradient id="gr${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B9BD5"/><stop offset="1" stop-color="#5B9BD5" stop-opacity=".3"/></linearGradient></defs>`,lb='';const pos=[];
   R.forEach((r,ri)=>{
@@ -106,7 +107,7 @@ const ends=(ls)=>{let a=1e9,b=-1;ls.forEach(l=>l.forEach((v,i)=>{if(v){a=Math.mi
 const C0=chart('c0',{keys:J.K[1],rows:()=>[]}),C1=chart('c1',{keys:J.K[1],rows:()=>[]}),C2=chart('c2',{keys:J.K[1],rows:()=>[]});
 function view0(){const I=J.B[cat],[a,b]=ends(Object.values(J.D[cat]).map(v=>v[u]));
  $('n').innerHTML=CATS.map(k=>`<button data-c="${k}" class="${k===cat?'on':''}">${k}</button>`).join('');$('t0').textContent=cat+' 브랜드 순위 (위)';$('u').innerHTML=B('u',['분기','월'],u);$('o').innerHTML=B('o',['핵심','전체 브랜드'],all);
- C0.set({cut:1,keys:J.K[u],from:a,to:b,blank:I.blank[u],rows:rows0});
+ C0.set({cut:!['게임','건강','여행','외식'].includes(cat),keys:J.K[u],from:a,to:b,blank:I.blank[u],rows:rows0});
  $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · 한 번이라도 10위 안에 든 브랜드 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위${I.from<'2022-06'?' · 주황 점선: 2022년 6월, 더우인 집계가 바뀐 것으로 보이는 때(앞뒤를 바로 비교하기 어려움)':''} · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
 
 /* ── 2. 급등: 최근 석 달을 1년 전 같은 석 달과 견줌 ── */
