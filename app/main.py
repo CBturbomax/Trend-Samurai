@@ -20,7 +20,7 @@ from contextlib import asynccontextmanager
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -325,7 +325,7 @@ def _shell(name, on=""):
 
 
 _PAGE = _shell("index", "home")
-_DOUYIN, _CANDS = _shell("douyin"), _shell("cands", "cands")
+_DOUYIN = _shell("douyin")
 _SW = _pack((C.ROOT / "static" / "sw.js").read_bytes())
 
 
@@ -1985,8 +1985,9 @@ def douyin_brand_data(request: Request):
 
 # ── 추가 후보 ──────────────────────────────────────────
 @app.get("/cands")
-def cands_page(request: Request):
-    return _packed(request, *_CANDS, "text/html; charset=utf-8")
+def cands_page():
+    """화면은 없앰(후보는 대화로 정함). 모으는 일과 아래 API 는 그대로."""
+    return RedirectResponse("/")
 
 
 @app.get("/api/trend_cands")

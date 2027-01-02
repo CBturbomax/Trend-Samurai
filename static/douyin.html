@@ -22,7 +22,7 @@ dialog .h{flex-wrap:nowrap;align-items:flex-start}dialog h2 i{font-style:normal;
 <div id="v0"><div class="g" id="n"></div>
 <section><div class="h"><h2 id="t0"></h2><div class="c"><div class="g" id="u"></div><div class="g" id="o"></div></div></div><div id="c0">불러오는 중…</div></section><footer id="f0"></footer></div>
 <div id="v1" hidden><div class="g" id="n1"></div>
-<section><div class="h"><h2 id="t1"></h2><div class="c"><div class="g" id="q"></div><div class="g" id="w"></div></div></div><div id="c1"></div></section><footer id="f1"></footer>
+<section><div class="h"><h2 id="t1"></h2><div class="c"><div class="g" id="w"></div></div></div><div id="c1"></div></section><footer id="f1"></footer>
 <section><div class="h"><h2>순위 급등 (위)</h2></div><div id="c2"></div></section><footer id="f2"></footer></div>
 </main><dialog id="dl" tabindex="-1" autofocus><div class="h"><div><h2 id="dt"></h2><p id="dp"></p></div><div class="g"><button data-go="-1" aria-label="이전 브랜드">‹</button><button data-go="1" aria-label="다음 브랜드">›</button><button data-x aria-label="닫기">✕</button></div></div><div id="wk"></div></dialog><div id="tip"></div>
 <script>
@@ -48,7 +48,7 @@ function chart(id,o){
  const el=$(id);let z=null,past=[],geo=null;
  const full=()=>[o.from||0,o.to??o.keys.length-1];
  function draw(){
-  if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.sub?(ph?0:o.rt?110:78):0,rw=o.rt?(ph?50:128):0,x0=(ph?104:346)+cw,st=(W-x0-4-rw)/n,WR=W-rw,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
+  if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.rt&&!ph?30:0,rw=o.rt?(ph?50:128):0,x0=(ph?104:346)+cw,st=(W-x0-4-rw)/n,WR=W-rw,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
   const yl=ks.map((k,i)=>i&&(mon?k.endsWith('-01'):k[0]==='1')?`<line x1="${(L+st*i).toFixed(1)}" x2="${(L+st*i).toFixed(1)}" y1="0" y2="99999" stroke="#35424e"/>`:'').join('');
   // 2022년 6월: 집계 기준 변경 추정. 공식 공지는 못 찾음. 5/15 주와 6/12 주 사이 30위 안 브랜드가 업종 평균 46% 바뀌고(평소 4주 16%, 다른 때 최대 23%) 석 달 뒤에도 그대로임. 게임은 변화 없음, 건강·여행·외식은 그 전 자료 없음
   const ci=o.cut?ks.findIndex(k=>k===(mon?'2022-06':'3Q22')):-1,cut=ci>0?`<line x1="${(L+st*ci).toFixed(1)}" x2="${(L+st*ci).toFixed(1)}" y1="0" y2="99999" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`:'';
@@ -74,7 +74,6 @@ function chart(id,o){
    const y0=pos.length>1?pos[pos.length-2]:0;sh+=`${ri%2?'':`<rect y="${y0.toFixed(1)}" width="${W}" height="${(y-y0).toFixed(1)}" fill="#fff" opacity=".045"/>`}<line x1="0" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#4a5a69"/><path d="${d}" fill="url(#gr${id})"/>`;
    if(o.rt){lb+=T(ph?2:6,y-(ph?8+(ab?15:0)+(tk?14:0):12),ph?11:14,ri+1,'#93a3b1','start');
     lb+=ph?T(W-3,y-22,14,r.v,'#fff','end')+(r.g?T(W-3,y-7,12.5,r.g,r.gh?'#FFCB05':'#c5cdd6','end'):''):T(W-62,y-12,17,r.v,'#fff','end')+(r.g?T(W-4,y-12,15.5,r.g,r.gh?'#FFCB05':'#c5cdd6','end'):'')}
-   if(cw)lb+=T(o.rt?36:6,y-12,13,r.c,'#93a3b1','start');
    const wd2=t=>[...t].reduce((a,c)=>a+(c>'\u2e80'?.9:c===' '?.3:.62),0),ds=' style="font-weight:400"',w=ph?(o.rt?80:94):118;
    const fx=ph?x0-8:cw+134,fa=ph?'end':'start',fw=ph?94:120;
    lb+=T(ph?x0-8:cw+10,y-(ph?8+(ab?15:0)+(tk?14:0):12),Math.min(ph?15:18,w/wd2(r.b)).toFixed(1),esc(r.b),'#fff',fa,' data-n=""');
@@ -122,7 +121,7 @@ function view0(){const I=J.B[cat],[a,b]=ends(Object.values(J.D[cat]).map(v=>v[u]
  $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · 한 번이라도 10위 안에 든 브랜드 · 브랜드를 누르면 주간 차트 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위${I.from<'2022-06'?' · 주황 점선: 2022년 6월, 더우인 집계가 바뀐 것으로 보이는 때(앞뒤를 바로 비교하기 어려움)':''} · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
 
 /* ── 2. 급등: 최근 석 달을 1년 전 같은 석 달과 견줌 ── */
-let sc='전체',byG=0,wide=0;
+let sc='전체',wide=0;
 const man=v=>{const m=v/1e4;return m>=9.95?Math.round(m)+'만':m>=1?m.toFixed(1)+'만':Math.round(v).toLocaleString()};
 const avg=l=>l.reduce((a,b)=>a+b,0)/l.length;
 function view1(){
@@ -130,9 +129,9 @@ function view1(){
  const K=J.S.K,CS=['전체',...new Set(Object.values(J.S.C).filter(Boolean))].map(c=>[c,Object.keys(J.S.D).filter(b=>(c==='전체'||J.S.C[b]===c)&&(wide||J.S.G[b]>=.3)).length]).filter(x=>x[1]).sort((a,b)=>(b[0]==='전체')-(a[0]==='전체')||b[1]-a[1]).map(x=>x[0]);
  if(!CS.includes(sc))sc='전체';
  const S=Object.keys(J.S.D).map(b=>({b,a:J.S.D[b],g:J.S.G[b],v:J.S.V[b],c:J.S.C[b]})).filter(r=>(wide||r.g>=.3)&&(sc==='전체'||r.c===sc));
- S.sort((a,b)=>byG?(b.g??-9)-(a.g??-9):b.v-a.v);
+ S.sort((a,b)=>b.v-a.v);
  $('n1').innerHTML=CS.map(k=>`<button data-sc="${k}" class="${k===sc?'on':''}">${k}</button>`).join('');
- $('t1').textContent=`더우인 검색량 ${wide?'순위':'급등'} (일평균)`;$('q').innerHTML=B('q',['검색량순','YoY순'],byG);$('w').innerHTML=B('w',['급등','전체 검색어'],wide);
+ $('t1').textContent=`더우인 검색량 ${wide?'순위':'급등'} (일평균)`;$('w').innerHTML=B('w',['급등','전체 검색어'],wide);
  if(S.length)C1.set({few:1,sub:1,rt:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.map(r=>{const a=r.a.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0)),top={},fine=a.length<=24;
    a.forEach((v,i)=>{const k=K[s+i],q=fine?k.slice(0,4)+Math.ceil(k.slice(5)/3):k.slice(0,4);if(v&&v>=mx*.12&&(top[q]==null||v>a[top[q]]))top[q]=i});
    const on=new Set(Object.values(top)),g=r.g==null?null:Math.round(r.g*100);
@@ -149,7 +148,7 @@ function view1(){
 
 function go(){document.querySelectorAll('.ts-nav a').forEach(a=>{const on=a.dataset.p===(tab?'up':'rank');a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});document.title=(tab?'더우인 급등':'더우인 순위')+' · Trend Samurai';$('v0').hidden=tab!==0;$('v1').hidden=tab!==1;tab?view1():view0()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
- if(d.c)cat=d.c;else if(d.u)u=+d.u;else if(d.o)all=+d.o;else if(d.sc)sc=d.sc;else if(d.q)byG=+d.q;else if(d.w)wide=+d.w;else return;go()});
+ if(d.c)cat=d.c;else if(d.u)u=+d.u;else if(d.o)all=+d.o;else if(d.sc)sc=d.sc;else if(d.w)wide=+d.w;else return;go()});
 
 /* ── 3. 브랜드를 누르면 주간 차트 ── */
 const DL=$('dl'),CU='#FE2C55',CR='#5B9BD5',WEEK=6048e5;let lst=[],at=0,zz=null,pz=[],PN=[],wg=[];

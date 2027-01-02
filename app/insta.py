@@ -118,7 +118,6 @@ def page(data=None):
         assert n, a
     sub(r'<link rel="preload" href="/api/keywords".*?\n', "")
     sub(r'<section class="panel" id="add">', '<section class="panel" id="add" style="display:none">')
-    sub(r'  <a href="/cands".*?</a>\n', "")
     sub(r"setInterval\(\(\)=>\{if\(!document\.hidden\)loadAlerts\(\)\},600000\);", "")
     sub(r"const fmtS=.*?\n", "const fmtS=v=>v==null?'':num(v).toLocaleString();\n")   # '1.2k' 대신 숫자 그대로(만 단위)
     sub(r"k>4\?680:k>1\?580:500", "k>4?680:k>1?470:420")
