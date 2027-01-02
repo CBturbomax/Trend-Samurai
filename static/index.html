@@ -26,11 +26,6 @@ button,input{font-size:inherit;color:inherit;background:none;border:none}
 a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 .dash{max-width:1220px;margin:0 auto;padding:44px 32px 96px;display:flex;flex-direction:column;gap:44px}
 #result{display:flex;flex-direction:column;gap:44px} #result:empty,#progress:empty,#kpis:empty{display:none}
-.dash-head{display:flex;align-items:center;gap:22px;padding-bottom:28px;border-bottom:2px solid var(--line)}
-.brand-mark{width:68px;height:68px;flex:none;object-fit:contain}
-.dash-head h1{font-size:var(--fs-h1);font-weight:800;letter-spacing:0;line-height:1.1}
-.brand-accent{color:#ffa826}
-.brand-by{font-size:.42em;font-weight:500;color:#8b97a3;margin-left:.2em;white-space:nowrap}
 .kpi-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--line);padding:22px 24px 20px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .kpi-label{font-size:var(--fs-note);opacity:.66;letter-spacing:.04em}
@@ -83,8 +78,7 @@ td.up{color:var(--up)} td.down{color:var(--down)}
 .notes{border-top:2px solid var(--line);padding-top:26px;display:flex;flex-direction:column;gap:10px;font-size:var(--fs-note);opacity:.72;line-height:1.7}
 .notes strong{color:var(--yellow);font-weight:700}
 @media(max-width:1180px){.kpi-strip{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:860px){.dash{padding:30px 18px 72px;gap:34px} #result{gap:34px} .kpi-strip{grid-template-columns:repeat(2,1fr)}
-  .dash-head{align-items:flex-start} .dash-head h1{word-break:keep-all;overflow-wrap:anywhere} .brand-mark{width:54px;height:54px}}
+@media(max-width:860px){.dash{padding:30px 18px 72px;gap:34px} #result{gap:34px} .kpi-strip{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){
   :root{--fs-h1:34px;--fs-h2:24px;--fs-kpi:36px}
   .dash{padding:24px 12px 60px} .kpi{padding:16px 14px} .toggle,.btn{padding:10px 14px} .chart-box{padding:10px}
@@ -267,12 +261,7 @@ svg .enm{cursor:pointer}
 <script async src="https://shogun-cb.github.io/common/motion.js"></script></head>
 <body>
 <main class="dash">
-<header class="dash-head">
-  <img class="brand-mark" src="/static/mark-204.webp" width="68" height="68" alt="">
-  <div><h1>Trend <span class="brand-accent">Samurai</span> <span class="brand-by">by CB</span></h1></div>
-  <a href="/douyin" style="margin-left:auto;color:#9ecbff;font-size:14px;text-decoration:none;border:1px solid #30363d;border-radius:6px;padding:6px 12px;white-space:nowrap">더우인 순위</a>
-  <a href="/cands" style="white-space:nowrap;color:#9ecbff;font-size:14px;text-decoration:none;border:1px solid #30363d;border-radius:6px;padding:6px 12px">➕ 추가 후보</a>
-</header>
+<!--TOP-->
 
 <section class="panel" id="add">
   <div class="filters">

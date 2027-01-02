@@ -2,21 +2,20 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=42dot+Sans:wght@500;700;800&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}body{margin:0;background:#0f1419;color:#fff;font:500 16px/1.4 "42dot Sans","Noto Sans KR","Noto Sans CJK KR",sans-serif;color-scheme:dark}
-main{max-width:1092px;margin:auto;padding:22px 16px 40px}h1{font-size:32px;font-weight:800;margin:0}h2{font-size:27px;font-weight:800;margin:0}
-.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}.top a{margin-left:auto;color:#9ecbff;text-decoration:none;border:1px solid #30363d;border-radius:6px;padding:6px 12px;font-size:14px;white-space:nowrap}
+main{max-width:1220px;margin:auto;padding:44px 32px 60px}h2{font-size:27px;font-weight:800;margin:0}
 .g{display:flex;flex-wrap:wrap;gap:4px}.h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 14px;margin-bottom:8px}.c{display:flex;flex-wrap:wrap;gap:6px 14px}
 button{font:inherit;color:#c5cdd6;background:#0d1217;border:1px solid #2a3540;cursor:pointer;padding:8px 13px;font-weight:700;min-height:40px}button.on{background:#FFCB05;color:#111;border-color:#FFCB05}button:focus-visible{outline:2px solid #fff}
-#tab{margin-bottom:10px}#tab button{font-size:19px;padding:9px 24px}#tab button.on{background:#161d25;color:#FFCB05}
+#n{margin-top:18px}
 section{background:#161d25;border:1px solid #2a3540;padding:18px;margin-top:16px}
 svg{display:block;width:100%;height:auto}svg text{font-family:inherit;font-weight:800;pointer-events:none}
 .d{position:sticky;top:0;z-index:4;background:#161d25;padding:6px 0 4px;border-bottom:1px solid #2a3540}.d svg{touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 footer{margin-top:12px;color:#c4ced6;font-size:14px}
 #tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}#tip i{font-style:normal;font-weight:500;color:#b9c5d0}
 [hidden]{display:none!important}
-@media(max-width:600px){main{padding:14px 8px 30px}h1{font-size:23px}h2{font-size:20px}section{padding:12px 6px}button{padding:6px 10px;font-size:14px;min-height:36px}#tab button{font-size:16px;padding:7px 16px}footer{font-size:13px}}
+@media(max-width:860px){main{padding:30px 18px 50px}}
+@media(max-width:600px){main{padding:24px 12px 30px}h2{font-size:20px}section{padding:12px 6px}button{padding:6px 10px;font-size:14px;min-height:36px}footer{font-size:13px}}
 </style></head><body><main>
-<div class="top"><h1>더우인 브랜드 순위</h1><a href="/">← 대시보드</a></div>
-<div class="g" id="tab"></div>
+<!--TOP-->
 <div id="v0"><div class="g" id="n"></div>
 <section><div class="h"><h2 id="t0"></h2><div class="c"><div class="g" id="u"></div><div class="g" id="o"></div></div></div><div id="c0">불러오는 중…</div></section><footer id="f0"></footer></div>
 <div id="v1" hidden>
@@ -122,10 +121,13 @@ function view1(){
  C2.set({cut:1,sub:1,keys:J.K[1],to:e2,rows:(s,e)=>top.map(r=>rank(r.b,r.p.slice(s,e+1),r.c))});
  $('f2').textContent=`13개 업종을 모아, 최근 석 달 평균 순위가 1년 전보다 많이 오른 순(지금 15위 안, 8계단 이상) · 노란 점은 3위 안, 빈 곳은 30위 밖 · 자료: 더우인 브랜드 순위 (~${day(last,6)})`}
 
-function go(){$('tab').innerHTML=B('t',['전체 순위','급등 브랜드'],tab);$('v0').hidden=tab!==0;$('v1').hidden=tab!==1;tab?view1():view0()}
+function go(){document.querySelectorAll('.ts-nav a').forEach(a=>{const on=a.dataset.p===(tab?'up':'rank');a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});document.title=(tab?'더우인 급등':'더우인 순위')+' · Trend Samurai';$('v0').hidden=tab!==0;$('v1').hidden=tab!==1;tab?view1():view0()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
- if(d.t){tab=+d.t;try{history.replaceState(0,'',tab?'#up':location.pathname)}catch(x){}}else if(d.c)cat=d.c;else if(d.u)u=+d.u;else if(d.o)all=+d.o;go()});
-if(location.hash==='#up')tab=1;
+ if(d.c)cat=d.c;else if(d.u)u=+d.u;else if(d.o)all=+d.o;go()});
+const hash=()=>{tab=location.hash==='#up'?1:0};hash();
+/* 급등 ↔ 순위는 같은 화면 안이라 다시 받지 않고 바로 바꿈 */
+document.querySelector('.ts-nav').addEventListener('click',e=>{const a=e.target.closest('a[href^="/douyin"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();history.pushState(0,'',a.getAttribute('href'));hash();go();scrollTo(0,0)});
+addEventListener('popstate',()=>{hash();go()});
 let w=phone();addEventListener('resize',()=>{if(innerWidth>50&&phone()!==w){w=!w;go()}});go();
 }).catch(e=>{console.error(e);document.getElementById('c0').textContent='불러오지 못했어요. 잠시 뒤 새로 고침해 주세요.'});
 </script></body></html>

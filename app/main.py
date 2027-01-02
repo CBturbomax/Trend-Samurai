@@ -315,7 +315,17 @@ def _packed(request, gz, tag, media):
     return Response(gz, media_type=media, headers={**h, "Content-Encoding": "gzip"})
 
 
-_PAGE = _pack((C.ROOT / "static" / "index.html").read_bytes())
+def _shell(name, on=""):
+    """화면 파일의 <!--TOP--> 자리에 공통 머리글·탭(static/top.html)을 넣음. on: 지금 탭(없으면 화면이 스스로 표시)."""
+    d = C.ROOT / "static"
+    top = (d / "top.html").read_text("utf8").strip()
+    if on:
+        top = top.replace(f'data-p="{on}"', f'data-p="{on}" class="on" aria-current="page"')
+    return _pack((d / f"{name}.html").read_text("utf8").replace("<!--TOP-->", top).encode())
+
+
+_PAGE = _shell("index", "home")
+_DOUYIN, _CANDS = _shell("douyin"), _shell("cands", "cands")
 _SW = _pack((C.ROOT / "static" / "sw.js").read_bytes())
 
 
@@ -1956,8 +1966,8 @@ def joint_state(geo: str = "WW"):
 
 # ── 더우인 브랜드 순위(업종 전체·급등) ───────────────────
 @app.get("/douyin")
-def douyin_page():
-    return FileResponse(C.ROOT / "static" / "douyin.html", headers={"Cache-Control": "no-cache"})
+def douyin_page(request: Request):
+    return _packed(request, *_DOUYIN, "text/html; charset=utf-8")
 
 
 @app.get("/api/douyin_brand")
@@ -1968,8 +1978,8 @@ def douyin_brand_data(request: Request):
 
 # ── 추가 후보 ──────────────────────────────────────────
 @app.get("/cands")
-def cands_page():
-    return FileResponse(C.ROOT / "static" / "cands.html")
+def cands_page(request: Request):
+    return _packed(request, *_CANDS, "text/html; charset=utf-8")
 
 
 @app.get("/api/trend_cands")

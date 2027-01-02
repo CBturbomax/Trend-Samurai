@@ -1,27 +1,28 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>추가 후보</title><link rel="icon" href="/static/icon-64.png">
-<style>body{background:#0f1419;color:#e6edf3;font:15px/1.6 system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px}
-h1{font-size:22px;margin:0 0 4px}a{color:#58a6ff}.dim{color:#7d8996;font-size:13px}
-.c{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 14px;margin:10px 0;display:flex;gap:12px;align-items:flex-start}
-.c .m{flex:1;min-width:0}.t{font-size:17px;font-weight:700}.sc{font-size:12px;color:#0f1419;background:#f2c94c;border-radius:10px;padding:1px 8px;margin-left:6px;font-weight:700}
-.s{display:inline-block;background:#1f2a36;border:1px solid #30363d;border-radius:6px;padding:1px 8px;margin:4px 6px 0 0;font-size:13px}.s b{color:#9ecbff;font-weight:600}
-.co{font-size:13px;color:#a5d6a7;margin-top:4px}button{padding:7px 12px;border:0;border-radius:6px;font-size:13px;cursor:pointer;white-space:nowrap}
-.add{background:#3b82f6;color:#fff}.no{background:#30363d;color:#c9d1d9;margin-top:6px}.btns{display:flex;flex-direction:column}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.run{background:#30363d;color:#c9d1d9}
-.tabs button{background:#1f2a36;color:#c9d1d9;margin-right:6px}.tabs button.on{background:#f2c94c;color:#0f1419}</style></head><body>
-<div class="top"><div><h1>➕ 추가 후보</h1><div class="dim">아직 추적하지 않는데 뜨는 검색어 · 여러 출처에서 같이 잡힐수록 위 · <a href="/">← 대시보드</a></div></div>
+<title>추가 후보 · Trend Samurai</title><link rel="icon" href="/static/icon-64.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=42dot+Sans:wght@500;700;800&display=swap">
+<style>*{box-sizing:border-box}body{margin:0;background:#0f1419;color:#fff;font:500 17px/1.5 "42dot Sans","Noto Sans KR","Noto Sans CJK KR",sans-serif;color-scheme:dark}
+main{max-width:1220px;margin:auto;padding:44px 32px 60px}.dim{color:#a9b4bf;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0 6px}.tabs{display:flex;background:#1b232c;padding:5px}
+button{font:inherit;font-weight:700;color:#fff;background:#0d1217;border:1px solid #2a3540;padding:8px 16px;min-height:42px;cursor:pointer;white-space:nowrap}button:focus-visible{outline:2px solid #fff}button:disabled{opacity:.6}
+.tabs button{background:none;border:0;padding:8px 20px}.tabs button.on,.add{background:#FFCB05;color:#111;border-color:#FFCB05}.run{margin-left:auto}
+.c{background:#161d25;border:1px solid #2a3540;padding:16px 18px;margin-top:10px;display:flex;gap:16px;align-items:center}.m{flex:1;min-width:0}
+.t{font-size:22px;font-weight:800;line-height:1.3}.sc{font-size:17px;color:#FFCB05;margin-left:10px}.s{margin-top:4px}.s b{color:#9ecbff;font-weight:700;margin-right:6px}.co{margin-top:4px;color:#8fd6a0}
+.btns{display:flex;gap:6px;flex:none}
+@media(max-width:860px){main{padding:30px 18px 50px}}
+@media(max-width:600px){main{padding:24px 12px 30px}body{font-size:15px}.c{padding:12px;gap:10px;align-items:flex-start}.t{font-size:19px}.btns{flex-direction:column}button{padding:6px 12px;min-height:38px}.tabs button{padding:6px 12px}}</style></head><body><main>
+<!--TOP-->
+<div class="bar"><div class="tabs"><button class="on" onclick="tab('new',this)">후보</button><button onclick="tab('dismissed',this)">넘긴 것</button><button onclick="tab('added',this)">추가한 것</button></div>
 <button class="run" onclick="runNow(this)">지금 다시 찾기</button></div>
-<p class="dim" id="info"></p>
-<div class="tabs"><button class="on" onclick="tab('new',this)">후보</button><button onclick="tab('dismissed',this)">넘긴 것</button><button onclick="tab('added',this)">추가한 것</button></div>
-<div id="list">불러오는 중…</div>
+<div id="list">불러오는 중…</div><p class="dim" id="info"></p></main>
 <script>
 let ST='new';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function load(){const r=await (await fetch('/api/trend_cands?status='+ST)).json();
- document.getElementById('info').textContent=`서버 점검: 매주 월요일 새벽 · 마지막 ${r.last_run||'아직 없음'} · Claude 점검(TickerTrends·아마존·수출 등): 매주 월요일`;
+ document.getElementById('info').textContent=`아직 추적하지 않는데 뜨는 검색어 · 숫자는 여러 출처에서 같이 잡힐수록 큼 · 매주 월요일 점검${r.last_run?` · 마지막 ${r.last_run}`:''}`;
  const L=document.getElementById('list');if(!r.items.length){L.innerHTML='<p class="dim">없음</p>';return}
  L.innerHTML=r.items.map(c=>`<div class="c"><div class="m"><div class="t">${esc(c.term)}<span class="sc">${c.score}</span></div>
-  <div>${c.sources.map(s=>`<span class="s"><b>${esc(s.name)}</b> ${esc(s.desc)}</span>`).join('')}</div>
+  <div>${c.sources.map(s=>`<div class="s"><b>${esc(s.name)}</b>${esc(s.desc)}</div>`).join('')}</div>
   ${c.companies?`<div class="co">관련 상장사: ${esc(c.companies)}</div>`:''}
   <div class="dim">처음 ${esc((c.first_seen||'').slice(0,10))} · 최근 ${esc((c.last_seen||'').slice(0,10))}</div></div>
   ${ST==='new'?`<div class="btns"><button class="add" onclick="add('${esc(c.term)}',this)">추가</button><button class="no" onclick="setSt('${esc(c.term)}','dismissed',this)">넘기기</button></div>`
