@@ -3,7 +3,7 @@
 - 순위 2021-01 ~ 2026-11 첫 주: seed/douyin_brand.json.gz (공개 기록 SnailDev/douyin-hot-hub 를 주마다 하나로 정리)
 - 그 뒤: 서버가 하루 한 번 더우인 앱의 순위 주소를 받아 새 주만 dy_brand 에 적음(로그인·비용 없음). 사이에 빠진 주는 한 번만 다시 물어봄.
 - 화면에는 분기·월로 평균 내어 다시 매긴 순위만 보냄. 못 받은 기간은 비워 둠(blank).
-- 이름: seed/dybrand_ko.tsv(중국어→한글), 없으면 seed/zh_hangul.txt(한자 소리)로 적음.
+- 이름·짧은 설명: seed/dybrand_ko.tsv(중국어→친숙한 이름, 설명), 없으면 seed/zh_hangul.txt(한자 소리)로 적음.
 - 검색량: trends_w 의 더우인 지수(주간)를 월평균으로.
 """
 import collections
@@ -119,7 +119,7 @@ def _namer():
     ko, same, snd = {}, {}, {}
     for line in open(SEED / "dybrand_ko.tsv", encoding="utf-8"):
         p = line.rstrip("\n").split("\t")
-        if len(p) == 2 and not line.startswith("#"):
+        if len(p) >= 2 and not line.startswith("#"):
             (same if p[1].startswith("=") else ko)[p[0]] = p[1].lstrip("=")
     for line in open(SEED / "zh_hangul.txt", encoding="utf-8"):
         h, cs = line.rstrip("\n").split("\t")
@@ -180,7 +180,7 @@ def _search():
     ko = {}
     for line in open(SEED / "dyword_ko.tsv", encoding="utf-8"):
         p = line.rstrip("\n").split("\t")
-        if len(p) == 2 and not line.startswith("#"):
+        if len(p) >= 2 and not line.startswith("#"):
             ko[p[0]] = p[1]
     by = collections.defaultdict(lambda: collections.defaultdict(list))
     for r in q("SELECT keyword_id k, week, value FROM trends_w WHERE gprop='douyin' AND geo='CN' AND partial=0 AND week>='2020' AND value IS NOT NULL"):
@@ -198,8 +198,21 @@ def _search():
     return {"K": K, "D": D, "last": q("SELECT MAX(week) w FROM trends_w WHERE gprop='douyin' AND geo='CN' AND partial=0")[0]["w"]}
 
 
+def _about():
+    """이름 → 짧은 설명. 두 파일에 다 있으면 dybrand_ko 것."""
+    d = {}
+    for f in ("dyword_ko.tsv", "dybrand_ko.tsv"):
+        for line in open(SEED / f, encoding="utf-8"):
+            p = line.rstrip("\n").split("\t")
+            if len(p) == 3 and not line.startswith("#"):
+                d[p[1]] = p[2]
+    return d
+
+
 def build():
-    return {**_ranks(), "S": _search(), "state": _meta("dybrand:state")}
+    o, s = _ranks(), _search()
+    show = set(s["D"]).union(*o["D"].values())
+    return {**o, "S": s, "N": {b: t for b, t in _about().items() if b in show}, "state": _meta("dybrand:state")}
 
 
 def packed(pack):

@@ -204,7 +204,7 @@ GitHub만으로는 서버를 돌릴 수 없다(GitHub Pages는 고정 페이지�
 - 맨 위 **더우인 순위** 단추. **전체 순위**(업종 13개, 업종 하나의 모든 브랜드를 월·분기로)와 **급등 브랜드**(검색량 YoY, 순위 상승) 두 화면. 날짜 줄은 내려도 따라오고, 끌면 그 기간만 확대.
 - 순위 과거치: `seed/douyin_brand.json.gz`(2021-01~2026-11 첫 주, 공개 기록 SnailDev/douyin-hot-hub). 그 뒤는 서버가 하루 한 번 새 주를 받아 `dy_brand` 에 적음(`app/douyin_brand.py`). 마지막 결과는 `/api/douyin_brand` 의 `state`.
 - 순위는 업종마다 30위까지만 있음. 분기·월 값은 주간 순위의 평균(30위 밖은 31)으로 다시 매긴 순위.
-- 이름: `seed/dybrand_ko.tsv`(순위), `seed/dyword_ko.tsv`(검색량). 없는 이름은 `seed/zh_hangul.txt` 로 소리 나는 대로 적음.
+- 이름과 이름 아래 짧은 설명: `seed/dybrand_ko.tsv`(순위), `seed/dyword_ko.tsv`(검색량). 칸은 중국어·한글(또는 영어) 이름·설명. 확인 안 된 브랜드는 업종만 적음. 없는 이름은 `seed/zh_hangul.txt` 로 소리 나는 대로 적음.
 
 ## 더우인 지수 (중국 검색)
 

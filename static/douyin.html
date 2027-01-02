@@ -11,7 +11,7 @@ section{background:#161d25;border:1px solid #2a3540;padding:18px;margin-top:16px
 svg{display:block;width:100%;height:auto}svg text{font-family:inherit;font-weight:800;pointer-events:none}
 .d{position:sticky;top:0;z-index:4;background:#161d25;padding:6px 0 4px;border-bottom:1px solid #2a3540}.d svg{touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 footer{margin-top:12px;color:#c4ced6;font-size:14px}
-#tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}
+#tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}#tip i{font-style:normal;font-weight:500;color:#b9c5d0}
 [hidden]{display:none!important}
 @media(max-width:600px){main{padding:14px 8px 30px}h1{font-size:23px}h2{font-size:20px}section{padding:12px 6px}button{padding:6px 10px;font-size:14px;min-height:36px}#tab button{font-size:16px;padding:7px 16px}footer{font-size:13px}}
 </style></head><body><main>
@@ -39,13 +39,15 @@ function chart(id,o){
  const el=$(id);let z=null,past=[],geo=null;
  const full=()=>[o.from||0,o.to??o.keys.length-1];
  function draw(){
-  if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.sub?(ph?0:72):0,x0=(ph?92:122)+cw,st=(W-x0-4)/n,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
+  if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.sub?(ph?0:72):0,x0=(ph?104:146)+cw,st=(W-x0-4)/n,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
   const yl=ks.map((k,i)=>i&&(mon?k.endsWith('-01'):k[0]==='1')?`<line x1="${(L+st*i).toFixed(1)}" x2="${(L+st*i).toFixed(1)}" y1="0" y2="99999" stroke="#35424e"/>`:'').join('');
+  // 2022년 6월: 더우인 순위의 집계가 바뀐 자리(5/15 주와 6/12 주 사이에 거의 모든 업종의 브랜드가 한꺼번에 바뀜)
+  const ci=o.cut?ks.findIndex(k=>k===(mon?'2022-06':'3Q22')):-1,cut=ci>0?`<line x1="${(L+st*ci).toFixed(1)}" x2="${(L+st*ci).toFixed(1)}" y1="0" y2="99999" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`:'';
   let H,g='';
   if(mon){H=40;ks.forEach((k,i)=>{const mo=+k.slice(5);if(mo===1||(!i&&(13-mo)*st>46))if((n-i)*st>34)g+=T(X(i)-st/2+4,15,16,k.slice(0,4),'#fff','start');if(st>=17||mo%3===1)g+=T(X(i),34,14,mo+(st>=30?'월':''),'#dfe5ea')})}
   else if(st>=34){H=24;ks.forEach((k,i)=>g+=T(X(i),17,14,k))}
   else{H=44;ks.forEach((k,i)=>g+=`<text transform="translate(${X(i)+5} 40) rotate(-90)" font-size="14" fill="#fff">${k}</text>`)}
-  const dh=`<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="transparent"/><rect class="bx" y="0" height="${H}" width="0" fill="#FFCB05" opacity=".3"/>${yl}${g}</svg>`;
+  const dh=`<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="transparent"/><rect class="bx" y="0" height="${H}" width="0" fill="#FFCB05" opacity=".3"/>${yl}${cut}${g}</svg>`;
   let y=2,pv=null,sh=`<defs><linearGradient id="gr${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B9BD5"/><stop offset="1" stop-color="#5B9BD5" stop-opacity=".3"/></linearGradient></defs>`,lb='';const pos=[];
   R.forEach(r=>{
    // 숫자: 자리가 되면 전부, 촘촘하면 마지막 달과 중요한 것부터 겹치지 않게
@@ -54,17 +56,18 @@ function chart(id,o){
    for(const i of q)if([...on].every(j=>Math.abs(i-j)*st>=(wd(i)+wd(j))/2))on.add(i);
    // 줄 간격: 윗줄 산·숫자와 안 겹칠 만큼만
    const tp=i=>r.h[i]*M+(on.has(i)?(r.hot[i]?23:17):3);let gp=Math.max(17,M*Math.max(...r.h.map(v=>v||0))+12);
-   r.h.forEach((v,i)=>{if(v!=null)gp=Math.max(gp,pv?(pv.h[i]!=null?tp(i)-(pv.on.has(i)?pv.h[i]*M+4:0):0):tp(i))});
+   r.h.forEach((v,i)=>{if(v!=null)gp=Math.max(gp,pv?(pv.h[i]!=null?tp(i)-(pv.on.has(i)?pv.h[i]*M+4:0):0):tp(i))});const ab=J.N[r.b];if(ab)gp=Math.max(gp,ph?35:39);
    y+=gp;r.on=on;pv=r;pos.push(y);
    let d='',p=null;const S=(x,h,m)=>{const Y=(y-h).toFixed(1),x1=x.toFixed(1);if(m)d+=`M${x1} ${y.toFixed(1)}`;else{const k=((p[0]+x)/2).toFixed(1);d+=`C${k} ${(y-p[1]).toFixed(1)} ${k} ${Y} ${x1} ${Y}`}p=[x,h]};
    r.h.forEach((v,i)=>{if(v==null)return;if(!i||r.h[i-1]==null)S(X(i)-st/2,0,1);S(X(i),v*M+1.5);if(i===n-1||r.h[i+1]==null){S(X(i)+st/2,0);d+='Z'}});
    sh+=`<line x1="${x0}" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#fff" stroke-opacity=".07"/><path d="${d}" fill="url(#gr${id})"/>`;
-   if(cw)lb+=T(2,y-3,15,r.c,'#9ecbff','start');
-   const w=x0-10-cw,len=[...r.b].reduce((a,c)=>a+(c>'\u2e80'?.9:.62),0);lb+=T(x0-8,y-3,Math.min(ph?15:18,w/len).toFixed(1),esc(r.b),'#fff','end');
+   if(cw)lb+=T(2,y-(ab?19:3),15,r.c,'#9ecbff','start');
+   const w=x0-10-cw,len=[...r.b].reduce((a,c)=>a+(c>'\u2e80'?.9:.62),0);lb+=T(x0-8,y-(ab?ph?17:19:3),Math.min(ph?15:18,w/len).toFixed(1),esc(r.b),'#fff','end');
+   if(ab){const l2=[...ab].reduce((a,c)=>a+(c>'\u2e80'?.9:c===' '?.3:.62),0);lb+=T(x0-8,y-3,Math.min(ph?12:13.5,w/l2).toFixed(1),esc(ab),'#b9c5d0','end')}
    let tx='';r.h.forEach((v,i)=>{if(v==null)return;const Y=y-v*M-1.5,hot=r.hot[i];if(hot&&(st>=19||on.has(i)||!o.few))lb+=`<circle cx="${X(i).toFixed(1)}" cy="${Y.toFixed(1)}" r="${st<19?3.2:5}" fill="#FFCB05" stroke="#161d25" stroke-width="1.5"/>`;
     if(on.has(i))tx+=T(Math.max(L+wd(i)/2-5,Math.min(X(i),W-wd(i)/2+2)),Y-(hot?8:5),hot?17:14.5,r.t[i],hot?'#FFCB05':'#fff','middle',' stroke="#161d25" stroke-width="3" paint-order="stroke"')});lb+=tx});
   const bl=(o.blank||[]).filter(i=>i>=s&&i<=e).map(i=>`<rect x="${(X(i-s)-st/2).toFixed(1)}" y="0" width="${st.toFixed(1)}" height="${y}" fill="#fff" opacity=".07"/>`).join('');
-  el.innerHTML=`<div class="d">${dh}</div><div class="a"><svg viewBox="0 0 ${W} ${(y+6).toFixed(1)}"><rect width="${W}" height="${y+6}" fill="transparent"/>${bl}${yl}<rect class="hv" y="0" height="${y}" width="${st.toFixed(1)}" fill="#fff" opacity="0"/>${sh}${lb}<circle class="pt" r="6" fill="#FFCB05" stroke="#fff" stroke-width="2" opacity="0"/></svg></div>`;
+  el.innerHTML=`<div class="d">${dh}</div><div class="a"><svg viewBox="0 0 ${W} ${(y+6).toFixed(1)}"><rect width="${W}" height="${y+6}" fill="transparent"/>${bl}${yl}${cut}<rect class="hv" y="0" height="${y}" width="${st.toFixed(1)}" fill="#fff" opacity="0"/>${sh}${lb}<circle class="pt" r="6" fill="#FFCB05" stroke="#fff" stroke-width="2" opacity="0"/></svg></div>`;
   geo={W,L,st,n,s,R,pos,M,X}}
  const px=e=>{const b=el.querySelector('.d svg').getBoundingClientRect();return(e.clientX-b.left)/b.width*geo.W},ix=x=>Math.max(0,Math.min(geo.n-1,Math.floor((x-geo.L)/geo.st)));
  // 날짜 줄 끌기: 왼→오 확대, 오→왼 바로 전 기간, 두 번 누르기 전체(다른 차트와 같은 방식)
@@ -78,7 +81,7 @@ function chart(id,o){
   const hv=sv.querySelector('.hv'),pt=sv.querySelector('.pt'),bx=el.querySelector('.bx');
   hv.setAttribute('x',geo.L+geo.st*i);hv.setAttribute('opacity','.1');bx.setAttribute('x',geo.L+geo.st*i);bx.setAttribute('width',geo.st);
   if(r.h[i]!=null){pt.setAttribute('cx',geo.X(i));pt.setAttribute('cy',geo.pos[k]-r.h[i]*geo.M-1.5);pt.setAttribute('opacity','1')}else pt.setAttribute('opacity','0');
-  const t=$('tip');t.innerHTML=`${esc(r.b)} · ${kn(o.keys[geo.s+i])} <b>${r.tip(i)}</b>`;t.style.display='block';const w=t.offsetWidth;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>70?e.clientY-52:e.clientY+22)+'px'});
+  const t=$('tip');t.innerHTML=`${esc(r.b)}${J.N[r.b]?` <i>${esc(J.N[r.b])}</i>`:''} · ${kn(o.keys[geo.s+i])} <b>${r.tip(i)}</b>`;t.style.display='block';const w=t.offsetWidth;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>70?e.clientY-52:e.clientY+22)+'px'});
  const off=()=>{$('tip').style.display='none';const h=el.querySelector('.hv');if(h){h.setAttribute('opacity','0');el.querySelector('.pt').setAttribute('opacity','0');if(!dr)el.querySelector('.bx').setAttribute('width','0')}};
  el.addEventListener('pointerleave',off);
  el.addEventListener('pointerup',()=>{if(!dr)return;const[a,b]=dr;dr=null;
@@ -97,8 +100,8 @@ const ends=(ls)=>{let a=1e9,b=-1;ls.forEach(l=>l.forEach((v,i)=>{if(v){a=Math.mi
 const C0=chart('c0',{keys:J.K[1],rows:()=>[]}),C1=chart('c1',{keys:J.K[1],rows:()=>[]}),C2=chart('c2',{keys:J.K[1],rows:()=>[]});
 function view0(){const I=J.B[cat],[a,b]=ends(Object.values(J.D[cat]).map(v=>v[u]));
  $('n').innerHTML=CATS.map(k=>`<button data-c="${k}" class="${k===cat?'on':''}">${k}</button>`).join('');$('t0').textContent=cat+' 브랜드 순위 (위)';$('u').innerHTML=B('u',['분기','월'],u);$('o').innerHTML=B('o',['핵심','전체 브랜드'],all);
- C0.set({keys:J.K[u],from:a,to:b,blank:I.blank[u],rows:rows0});
- $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · 한 번이라도 10위 안에 든 브랜드 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위 · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
+ C0.set({cut:1,keys:J.K[u],from:a,to:b,blank:I.blank[u],rows:rows0});
+ $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · 한 번이라도 10위 안에 든 브랜드 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위${I.from<'2022-06'?' · 주황 점선: 2022년 6월, 더우인 집계가 바뀐 것으로 보이는 때(앞뒤를 바로 비교하기 어려움)':''} · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
 
 /* ── 2. 급등: 최근 석 달을 1년 전 같은 석 달과 견줌 ── */
 const avg=l=>l.reduce((a,b)=>a+b,0)/l.length;
@@ -116,7 +119,7 @@ function view1(){
   const ok=i=>!J.B[c].blank[1].includes(i),g=[];for(let i=e;i>=12&&g.length<3;i--)if(ok(i)&&ok(i-12))g.push(i);if(g.length<3)continue;
   for(const b in m){const p=m[b][1],now=avg(g.map(i=>p[i]||31)),old=avg(g.map(i=>p[i-12]||31));if(now<=15&&old-now>=8)R.push({b,c,p,now,old,s:hh(now)-hh(old)})}}
  R.sort((a,b)=>b.s-a.s);const top=R.slice(0,30),[,e2]=ends(top.map(r=>r.p));
- C2.set({sub:1,keys:J.K[1],to:e2,rows:(s,e)=>top.map(r=>rank(r.b,r.p.slice(s,e+1),r.c))});
+ C2.set({cut:1,sub:1,keys:J.K[1],to:e2,rows:(s,e)=>top.map(r=>rank(r.b,r.p.slice(s,e+1),r.c))});
  $('f2').textContent=`13개 업종을 모아, 최근 석 달 평균 순위가 1년 전보다 많이 오른 순(지금 15위 안, 8계단 이상) · 노란 점은 3위 안, 빈 곳은 30위 밖 · 자료: 더우인 브랜드 순위 (~${day(last,6)})`}
 
 function go(){$('tab').innerHTML=B('t',['전체 순위','급등 브랜드'],tab);$('v0').hidden=tab!==0;$('v1').hidden=tab!==1;tab?view1():view0()}
