@@ -85,7 +85,7 @@ def load():
                 x("INSERT OR IGNORE INTO meta VALUES(?,?,?)", (f"ja:{r[0]['id']}", json.dumps(
                     {"term": parts[1].strip(), "ko": parts[2].strip()}, ensure_ascii=False), time.time()))
 
-    z = SEED / "zh.tsv"   # 중국어 검색어(바이두 지수): 아직 없는 키워드에만
+    z = SEED / "zh.tsv"   # 중국어 검색어(더우인 지수): 아직 없는 키워드에만
     if z.exists():
         for line in z.read_text(encoding="utf-8").splitlines():
             parts = line.split("\t")
@@ -98,22 +98,27 @@ def load():
 
     for r in q("SELECT key FROM meta WHERE key LIKE 'zh:%' AND value LIKE '%石头扫地机%'"):   # 수록 안 된 검색어 → 회사 이름으로
         x("UPDATE meta SET value=? WHERE key=?", (json.dumps({"term": "石头科技", "ko": "스터우커지"}, ensure_ascii=False), r["key"]))
-        x("DELETE FROM meta WHERE key=?", ("baidu_none:" + r["key"][3:],))
 
-    b = SEED / "baidu"   # 바이두 지수 과거 값(주간): 서버 쿠키 수집 전에 받아 둔 것. 받아 두면 서버는 최근 1년 반만 다시 받음
-    if b.exists():
-        for f in sorted(b.glob("*.json")):
-            r = q("SELECT id FROM keywords WHERE name=?", (f.stem.replace("_", " ").lower(),))
-            if not r:
+    dy = SEED / "douyin.json"   # 더우인 지수 검색 지수(주간): 중국어 검색어로 키워드를 찾아 넣음. 이미 있는 다 찬 주는 안 건드림
+    if dy.exists():
+        words = json.loads(dy.read_text(encoding="utf-8"))["words"]
+        for r in q("SELECT key, value FROM meta WHERE key LIKE 'zh:%'"):
+            rows = words.get(json.loads(r["value"]).get("term"))
+            if not rows:
                 continue
-            kid = r[0]["id"]
+            kid = int(r["key"][3:])
+            full = {h["week"] for h in q("SELECT week FROM trends_w WHERE keyword_id=? AND gprop='douyin' AND geo='CN' AND partial=0", (kid,))}
+            rows = [(wk, v) for wk, v in rows if wk not in full]
+            if not rows:
+                continue
+            x("BEGIN")   # 수천 줄을 한 번에(서버 뜨는 시간을 늘리지 않게)
             try:
-                rows = json.loads(f.read_text(encoding="utf-8"))["rows"]
+                for wk, v in rows:
+                    x("INSERT OR REPLACE INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, "douyin", "CN", wk, float(v), 0, "seed"))
+                x("COMMIT")
             except Exception:
-                continue
-            for wk, v in rows:   # 서버가 더 새로 받은 값은 덮지 않음
-                x("INSERT OR IGNORE INTO trends_w VALUES(?,?,?,?,?,?,?)", (kid, "baidu", "CN", wk, float(v), 0, "seed"))
-            x("INSERT OR IGNORE INTO meta VALUES(?,?,?)", (f"baidu_full:{kid}", "seed", time.time()))
+                x("ROLLBACK")
+                raise
 
     d = SEED / "tiktok"
     if d.exists():

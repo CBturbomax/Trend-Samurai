@@ -176,3 +176,17 @@ zoryve                # 아큐티스 ARQT (건선·지루피부염·아토피 �
 vtama                 # 오가논 OGN (건선·아토피 크림)
 opzelura              # 인사이트 INCY (아토피·백반증 크림)
 eucrisa               # 화이자 PFE (아토피 연고)
+
+# 중국 소비재(더우인 검색 지수로 보려고 추가, 2027-01-02)
+mao geping
+proya
+giant biogene
+forest cabin skincare
+laopu gold
+anta shoes
+li-ning
+mixue
+luckin coffee
+dji
+insta360
+pop mart twinkle twinkle

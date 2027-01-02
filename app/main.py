@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config as C
-from . import autotune, baidu, cache, db, discover, joint, mem, other, seed, spike, tg, variants, worker
+from . import autotune, cache, db, discover, joint, mem, other, seed, spike, tg, variants, worker
 from .db import q, x
 from .sources import arctic, youtube
 
@@ -71,7 +71,6 @@ def _boot_run(box):
     from . import monid; monid.start()   # 모니드 무료 소셜 API(레딧·틱톡·유튜브 글)
     from . import gmaps; gmaps.start()   # 구글 지도 매장 리뷰 시험(에이피파이 무료 크레딧)
     from . import monid_paid; monid_paid.start()   # 유료 시계열 시험(합계 0.70달러까지)
-    baidu.start()   # 바이두 지수(중국 검색): 중국어 검색어가 있는 키워드만, 주 1번. 쿠키(BAIDU_COOKIE) 없으면 쉼
     if not C.PULLPUSH_ENABLED:
         x("DELETE FROM jobs WHERE kind='global' AND status!='done'")
     # 범위 축소: 유튜브는 YT_WEB_START부터, 레딧 댓글 언급은 최근 COMMENT_MONTHS개월만 — 범위 밖 대기 작업 정리
@@ -957,24 +956,10 @@ class ZhIn(BaseModel):
 
 @app.post("/api/keywords/{kid}/zh")
 def set_zh(kid: int, body: ZhIn):
-    """중국 검색(바이두 지수)용 중국어 검색어와 그 한글 읽기. 바꾸면 그 키워드 바이두 값을 지우고 다시 받음."""
+    """중국 검색(더우인 지수)용 중국어 검색어와 그 한글 읽기. 바꾸면 그 키워드의 더우인 값을 지움."""
     x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (f"zh:{kid}", json.dumps({"term": body.term, "ko": body.ko}, ensure_ascii=False), time.time()))
-    x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='baidu'", (kid,))
-    x("DELETE FROM meta WHERE key IN (?,?,?)", (f"baidu_try:{kid}", f"baidu_none:{kid}", f"baidu_full:{kid}"))
+    x("DELETE FROM trends_w WHERE keyword_id=? AND gprop='douyin'", (kid,))
     return {"ok": True}
-
-
-@app.get("/api/baidu")
-def baidu_status():
-    """바이두 지수 수집 상태: 쿠키 있음/로그인 상태/키워드별 받은 주 수."""
-    return baidu.summary()
-
-
-@app.get("/api/baidu/probe")
-def baidu_probe(word: str = "布鲁可", rewrite: int = 0):
-    """진단: 지수 페이지를 한 번 열어 바이두 응답을 봄(쿠키 값은 안 보여 줌). 화면은 /api/baidu/shot"""
-    from .sources import baidu as bsrc
-    return bsrc.probe(word, bool(rewrite))
 
 
 @app.get("/api/dy/probe")
@@ -1130,19 +1115,6 @@ def dx_saved(name: str = ""):
         return dx.saved()
     d = dx.load(name)
     return {"req": d.get("req"), "http": d.get("http"), "meta": (d.get("resp") or {}).get("meta"), "summary": dx.summary(d.get("resp"))}
-
-
-@app.get("/api/baidu/shot")
-def baidu_shot():
-    from .sources import baidu as bsrc
-    return FileResponse(bsrc.SHOT)
-
-
-@app.post("/api/baidu/run")
-def baidu_run():
-    """지금 바로 한 바퀴(이미 받은 지 6일 안 된 키워드도 다시)."""
-    threading.Thread(target=baidu.run_once, kwargs={"force": True}, daemon=True).start()
-    return {"ok": True}
 
 
 @app.post("/api/keywords/{kid}/ja")
@@ -1542,10 +1514,9 @@ def build(kid: int):
         "own": own, "mentions": mentions, "trends": trends,
         "ja": json.loads((q("SELECT value FROM meta WHERE key=?", (f"ja:{kid}",)) or [{"value": "null"}])[0]["value"]),
         "zh": json.loads((q("SELECT value FROM meta WHERE key=?", (f"zh:{kid}",)) or [{"value": "null"}])[0]["value"]),
-        "baidu_state": json.loads((q("SELECT value FROM meta WHERE key='baidu:state'") or [{"value": "null"}])[0]["value"]),
         "trends_w": [{"gprop": g, "geo": geo, "points": {r["week"]: [r["value"], r["partial"]] for r in q(
             "SELECT week,value,partial FROM trends_w WHERE keyword_id=? AND gprop=? AND geo=? ORDER BY week", (kid, g, geo))}}
-            for g, geo in (("web", "WW"), ("youtube", "WW"), ("web", "US"), ("youtube", "US"), ("web", "JA"), ("web", "JP"), ("youtube", "JP"), ("froogle", "WW"), ("amazon", "US"), ("baidu", "CN"), ("douyin", "CN"), *(("pinterest", c) for c in worker.PIN_GEOS))],
+            for g, geo in (("web", "WW"), ("youtube", "WW"), ("web", "US"), ("youtube", "US"), ("web", "JA"), ("web", "JP"), ("youtube", "JP"), ("froogle", "WW"), ("amazon", "US"), ("douyin", "CN"), *(("pinterest", c) for c in worker.PIN_GEOS))],
         "subs": [dict(s) for s in subs],
         "candidates": [dict(r) for r in q(
             "SELECT name,score,hits FROM candidates WHERE keyword_id=? ORDER BY IFNULL(hits,0) DESC, score DESC", (kid,))],

@@ -486,8 +486,6 @@ function mentionBySub(d,key){const l=mentionParts(d,key);return l.length>1?[sumS
 const GP={web:'구글',youtube:'유튜브'},GEO={US:'미국',WW:'전세계',JP:'일본',CN:'중국'};
 const jpW=(d,gp)=>{const f=g=>(d.trends_w||[]).find(t=>t.gprop===gp&&t.geo===g&&Object.keys(t.points).length);return f('JP')||(gp==='web'?f('JA'):null)};
 const jaName=d=>d&&d.ja?`${d.ja.term} (${d.ja.ko})`:'';
-const baiduW=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='baidu'&&t.geo==='CN');return w&&Object.keys(w.points).length?w:null};
-const rngWeeks=weeks=>weeks.slice(-(S.range==='1y'?53:S.range==='3y'?157:weeks.length));
 const dyW=d=>{const w=(d.trends_w||[]).find(t=>t.gprop==='douyin'&&t.geo==='CN');return w&&Object.keys(w.points).length?w:null};
 const dyOK=d=>!!(dyW(d)||(d.dytag&&(d.dysnap||[]).length));
 function dyTagChart(d){   // 더우인 화제(#해시태그) 누적 조회수를 매일 적은 것 → 하루 증가분(로그인 없는 공개값, 기록 시작일부터)
@@ -506,13 +504,6 @@ function douyinChart(d){   // 더우인 지수(구 쥐량쏸수) 검색 지수 �
   let upto='';if(cur){const n=w.points[cur][1],e=new Date(cur+'T00:00:00Z');if(n>1){e.setUTCDate(e.getUTCDate()+n-1);upto=`${e.getUTCMonth()+1}/${e.getUTCDate()}까지`}}
   return chart('douyin-cn',{daily:true,months:weeks,cur,upto,title:`더우인 · 검색 지수 (중국 · 「${nm}」, 주간)`,desc:'',
     series:[{name:'더우인 검색 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 더우인 지수(구 쥐량쏸수) 검색 지수'})+tag}
-function baiduChart(d){   // 바이두 지수(중국 PC+모바일 검색, 그 주 하루 평균) — 중국어 검색어가 있는 키워드만. 화면엔 한글 읽기만
-  if(!d.zh)return '<div class="box dim">중국어 검색어가 없는 키워드예요</div>';
-  const w=(d.trends_w||[]).find(t=>t.gprop==='baidu'&&t.geo==='CN'),nm=esc(d.zh.ko||'');
-  if(!w||!Object.keys(w.points).length){const st=d.baidu_state;return `<div class="box dim">중국 검색 「${nm}」 · ${st&&!st.ok?esc(st.msg):'수집 중'}</div>`}
-  let weeks=Object.keys(w.points).sort();const n=S.range==='1y'?53:S.range==='3y'?157:weeks.length;weeks=weeks.slice(-n);
-  return chart('baidu-cn',{daily:true,months:weeks,cur:null,title:`바이두 · 검색 지수 (중국 · 「${nm}」, 주간)`,desc:'',
-    series:[{name:'바이두 지수',color:PAL[0],pts:Object.fromEntries(weeks.map(k=>[k,w.points[k][0]]))}],source:'',foot:'자료: 바이두 지수'})}
 function trendSeries(d,gprop,geo){
   const l=d.trends.filter(s=>s.gprop===gprop&&s.geo===geo).map((s,i)=>({name:s.term,color:PAL[i%PAL.length],pts:Object.fromEntries(Object.entries(s.points).map(([m,v])=>[m,v[0]]))}));
   if(l.length>1){const t=sumSeries('합계',l,d.months);t.isSum=true;return[t,...l]}
@@ -924,9 +915,6 @@ function viewCompare(){
   if(S.tab==='douyin'){const ser=ds.filter(d=>dyW(d)).map(d=>({name:`${d.keyword}${d.zh?' · '+d.zh.ko:''}`,color:kcol(d.id),pts:Object.fromEntries(Object.entries(dyW(d).points).map(([k,v])=>[k,v[0]]))}));
     const weeks=[...new Set(ser.flatMap(x=>Object.keys(x.pts)))].sort();
     return ser.length?chart('cmp-douyin',{daily:true,months:weeks,cur:null,title:'더우인 · 검색 지수 (중국, 주간)',desc:'',source:'',foot:'자료: 더우인 지수(구 쥐량쏸수)',series:ser}):'<div class="box dim">더우인 자료 없음</div>';}
-  if(S.tab==='baidu'){const ser=ds.filter(d=>d.zh&&baiduW(d)).map(d=>({name:`${d.keyword} · ${d.zh.ko}`,color:kcol(d.id),pts:Object.fromEntries(Object.entries(baiduW(d).points).map(([k,v])=>[k,v[0]]))}));
-    const weeks=rngWeeks([...new Set(ser.flatMap(x=>Object.keys(x.pts)))].sort());
-    return ser.length?chart('cmp-baidu',{daily:true,months:weeks,cur:null,title:'바이두 · 검색 지수 (중국, 주간)',desc:'',source:'',foot:'자료: 바이두 지수',series:ser}):'<div class="box dim">바이두 자료 없음</div>';}
   if(S.tab==='amz'){const ser=ds.map(d=>({name:d.keyword,color:kcol(d.id),pts:amzPts(d)})).filter(x=>Object.keys(x.pts).length);
     return ser.length?chart('cmp-amz',{...o,cur:null,title:'아마존 · 검색량 (미국, 월별 추정)',desc:'회/월',source:'Momentum Commerce',series:ser}):'<div class="box dim">아마존 자료 없음</div>';}
   return '<div class="box dim">요약표는 키워드 하나씩</div>';
@@ -938,13 +926,12 @@ const ICO={
  yt:'<svg class="ico" viewBox="0 0 20 20"><rect x="0" y="3.5" width="20" height="13" rx="4" fill="#FF0000"/><path d="M8 7v6l5.2-3z" fill="#fff"/></svg>',
  google:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#fff"/><path d="M10 4.2a5.8 5.8 0 1 0 5.6 7.1H10V8.9h8" fill="none" stroke="#4285F4" stroke-width="2.6"/><path d="M4.6 7.6A5.8 5.8 0 0 1 14 5.6" fill="none" stroke="#EA4335" stroke-width="2.6"/><path d="M4.4 12.3a5.8 5.8 0 0 0 1.6 2.3" fill="none" stroke="#FBBC05" stroke-width="2.6"/><path d="M6 14.6a5.8 5.8 0 0 0 8 .6" fill="none" stroke="#34A853" stroke-width="2.6"/></svg>',
  pin:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#E60023"/><path d="M10.4 3.6c-3.7 0-5.6 2.6-5.6 4.8 0 1.3.5 2.5 1.6 2.9.2.1.3 0 .4-.2l.2-.7c0-.2 0-.3-.1-.4-.3-.4-.5-.9-.5-1.6 0-2.1 1.6-3.9 4.1-3.9 2.2 0 3.5 1.4 3.5 3.2 0 2.4-1.1 4.4-2.6 4.4-.9 0-1.5-.7-1.3-1.6.2-1 .7-2.2.7-2.9 0-.7-.4-1.2-1.1-1.2-.9 0-1.6.9-1.6 2.2 0 .8.3 1.3.3 1.3l-1.1 4.6c-.3 1.4 0 3 0 3.2 0 .1.1.1.2 0 .1-.1 1-1.3 1.4-2.6l.5-2.1c.3.5 1 .9 1.8.9 2.4 0 4-2.2 4-5.1 0-2.2-1.9-4.3-4.7-4.3z" fill="#fff"/></svg>',
- baidu:'<svg class="ico" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#2932E1"/><ellipse cx="6.2" cy="8" rx="1.3" ry="1.8" fill="#fff"/><ellipse cx="8.8" cy="5.6" rx="1.3" ry="1.8" fill="#fff"/><ellipse cx="11.4" cy="5.6" rx="1.3" ry="1.8" fill="#fff"/><ellipse cx="14" cy="8" rx="1.3" ry="1.8" fill="#fff"/><path d="M10 9.4c-2.3 0-4.4 2.6-4.4 4.3 0 1.4 1.2 1.9 2.2 1.9.9 0 1.4-.4 2.2-.4s1.3.4 2.2.4c1 0 2.2-.5 2.2-1.9 0-1.7-2.1-4.3-4.4-4.3z" fill="#fff"/></svg>',
  tiktok:'<svg class="ico" viewBox="0 0 20 20"><rect width="20" height="20" rx="5" fill="#000"/><text x="10.8" y="15.2" font-size="13" font-weight="900" text-anchor="middle" fill="#FE2C55">♪</text><text x="9.4" y="14.2" font-size="13" font-weight="900" text-anchor="middle" fill="#25F4EE">♪</text><text x="10" y="14.7" font-size="13" font-weight="900" text-anchor="middle" fill="#fff">♪</text></svg>'};
-const PLAT={other:{c:'#FFCB05',i:ICO.other},reddit:{c:'#FF4500',i:ICO.reddit},yt:{c:'#FF0000',i:ICO.yt},google:{c:'#4285F4',i:ICO.google},tiktok:{c:'#25F4EE',i:ICO.tiktok},pin:{c:'#E60023',i:ICO.pin},amz:{c:'#FF9900',i:ICO.amz},baidu:{c:'#4E6EF2',i:ICO.baidu},douyin:{c:'#FE2C55',i:ICO.tiktok}};
+const PLAT={other:{c:'#FFCB05',i:ICO.other},reddit:{c:'#FF4500',i:ICO.reddit},yt:{c:'#FF0000',i:ICO.yt},google:{c:'#4285F4',i:ICO.google},tiktok:{c:'#25F4EE',i:ICO.tiktok},pin:{c:'#E60023',i:ICO.pin},amz:{c:'#FF9900',i:ICO.amz},douyin:{c:'#FE2C55',i:ICO.tiktok}};
 const TABS=[['reddit',ICO.reddit+'레딧'],['yt',ICO.yt+'유튜브'],['tiktok',ICO.tiktok+'틱톡'],['google',ICO.google+'구글'],['pin',ICO.pin+'핀터레스트'],['amz',ICO.amz+'아마존']];
-const BAIDU_TAB=['baidu',ICO.baidu+'바이두'],DY_TAB=['douyin',ICO.tiktok+'더우인'];
-const tabsWith=(zh,dy)=>zh?[...TABS.slice(0,4),BAIDU_TAB,...(dy?[DY_TAB]:[]),...TABS.slice(4)]:TABS;   // 중국어 검색어가 있는 키워드만 바이두 칸, 더우인은 받은 키워드만
-const VIEW={other:d=>otherBody(d.other),reddit:viewReddit,yt:viewYT,tiktok:viewTiktok,google:viewGoogle,pin:viewPin,amz:viewAmz,baidu:baiduChart,douyin:douyinChart,year:yearTable};
+const DY_TAB=['douyin',ICO.tiktok+'더우인'];
+const tabsWith=(zh,dy)=>dy?[...TABS.slice(0,4),DY_TAB,...TABS.slice(4)]:TABS;   // 더우인은 받은 키워드만
+const VIEW={other:d=>otherBody(d.other),reddit:viewReddit,yt:viewYT,tiktok:viewTiktok,google:viewGoogle,pin:viewPin,amz:viewAmz,douyin:douyinChart,year:yearTable};
 function kpis(d){
   const lm=d.months[d.months.length-2],sum=l=>{const v=l.map(s=>s.pts[lm]).filter(v=>v!=null);return v.length?v.reduce((a,b)=>a+b,0):null};
   const k=(cls,label,v)=>`<div class="kpi ${cls}"><span class="kpi-label">${label}</span><strong class="kpi-num">${v}</strong></div>`;
@@ -958,9 +945,9 @@ function render(){
   if(d&&S.tab==='other'&&(!d.other||S.sel.length>1))S.tab='reddit';
   if(S.geo==='CN')S.geo='WW';
   if(d&&S.tab==='douyin'&&!(S.sel.length>1?S.sel.some(i=>dyW(S.cmpData[i]||{})):dyOK(d)))S.tab='google';
-  if(d&&S.tab==='baidu'&&!(S.sel.length>1?S.sel.some(i=>(S.cmpData[i]||{}).zh):d.zh))S.tab='google';   // 바이두 칸은 중국어 검색어가 있을 때만
+  if(S.tab==='baidu')S.tab='reddit';
   if(!d){   // 키워드를 고르기 전: 탭과 빈 차트 틀을 보여 줌
-    const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도',amz:'아마존 · 검색량 (미국)',baidu:'바이두 · 검색 지수 (중국)',douyin:'더우인 · 검색 지수 (중국)'};
+    const T={reddit:'레딧 · 키워드 관련 글 수',yt:'유튜브 · 월별 업로드 영상 수',tiktok:'틱톡 · 주간 조회수',google:'구글 · 검색 관심도',pin:'핀터레스트 · 검색 관심도',amz:'아마존 · 검색량 (미국)',douyin:'더우인 · 검색 지수 (중국)'};
     const pl=PLAT[S.tab]||PLAT.reddit,Z=SZ(),{W,H,L,R,T:Tp,B,f}=Z;
     let g='';for(let i=0;i<=4;i++){const y=Tp+(H-Tp-B)*i/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${i===4?.18:.06}"/>`}
     setH($('#result'),`<section class="panel"><div class="filters">${`<div class="toggle-group">${TABS.map(([k,n])=>`<button class="toggle tab ${S.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`}</div></section>

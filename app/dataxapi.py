@@ -126,8 +126,11 @@ def import_saved():
             ks = sorted(wk)
             while ks and not any(wk[ks[0]]):   # 값이 생기기 전 0만 있는 주는 뺌
                 ks.pop(0)
+            full = {h["week"] for h in q("SELECT week FROM trends_w WHERE keyword_id=? AND gprop='douyin' AND geo='CN' AND partial=0", (kid,))}
             for w in ks:
                 a = wk[w]
+                if w in full and len(a) < 7:   # 다 찬 주를 덜 찬 값으로 되돌리지 않음
+                    continue
                 x("INSERT OR REPLACE INTO trends_w VALUES(?,?,?,?,?,?,?)",
                   (kid, "douyin", "CN", w, float(round(sum(a) / len(a))), len(a) if len(a) < 7 else 0, name))   # 덜 찬 주는 받은 날 수
                 n += 1
