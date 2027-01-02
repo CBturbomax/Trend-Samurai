@@ -1970,6 +1970,12 @@ def douyin_page(request: Request):
     return _packed(request, *_DOUYIN, "text/html; charset=utf-8")
 
 
+@app.get("/api/douyin_week")
+def douyin_week_data(b: str):
+    from . import douyin_brand
+    return douyin_brand.weekly(b)
+
+
 @app.get("/api/douyin_brand")
 def douyin_brand_data(request: Request):
     from . import douyin_brand

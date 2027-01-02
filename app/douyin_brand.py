@@ -32,6 +32,7 @@ GAP = 2
 KEEP = 6 * 3600   # 만든 답을 다시 쓰는 시간
 LOCK = threading.Lock()
 _OUT = [None, 0]
+_WK = {}   # 이름 → {주: 검색 지수}, 눌러서 보는 주간 차트용(_search 가 채움)
 
 
 def init():
@@ -212,10 +213,10 @@ def _search():
             ko[t] = z.get("ko") or r["name"]
     W = {z: v for z, v in W.items() if v}
     if not W:
-        return {"K": [], "D": {}, "G": {}, "C": {}, "last": None}
+        return {"K": [], "D": {}, "G": {}, "V": {}, "C": {}, "last": None}
     last = max(max(v) for v in W.values())
     K = _months("2020-01", last[:7])
-    D, G, cats = {}, {}, {}
+    D, G, V, cats, wks = {}, {}, {}, {}, {}   # V = 최근 13주 중간값(검색량 순서)
     for z, v in W.items():
         name, cats_ = info.get(z) or (ko.get(z) or z, "")
         if name in D:   # 같은 이름이 둘이면 덮어쓰지 않고 검색어를 붙여 둘 다 보임
@@ -225,14 +226,17 @@ def _search():
             m[w[:7]].append(n)
         D[name] = [round(sum(m[k]) / len(m[k])) if k in m else None for k in K]
         cats[name] = cats_
+        wks[name] = v
         end = max(v)   # 검색어마다 받은 날이 달라 저마다 마지막 주부터 셈. 8주 넘게 묵은 것은 뺌
         if (dt.date.fromisoformat(last) - dt.date.fromisoformat(end)).days > 56:
             continue
         wk = [(dt.date.fromisoformat(end) - dt.timedelta(days=7 * i)).isoformat() for i in range(65)]
+        V[name] = round(statistics.median(v[w] for w in wk[:13] if w in v))
         now, old = ([v[w] for w in s if w in v] for s in (wk[:13], wk[52:]))
         if len(now) >= 10 and len(old) >= 10 and statistics.median(old) >= 500:
             G[name] = round(statistics.median(now) / statistics.median(old) - 1, 3)
-    return {"K": K, "D": D, "G": G, "C": cats, "last": last}
+    _WK.update(wks)
+    return {"K": K, "D": D, "G": G, "V": V, "C": cats, "last": last}
 
 
 def _about():
@@ -263,6 +267,14 @@ def packed(pack):
         init()
         _OUT[:] = [pack(json.dumps(build(), ensure_ascii=False, separators=(",", ":")).encode()), time.time()]
     return _OUT[0]
+
+
+def weekly(name):
+    """검색어 하나의 주간 검색 지수 [[주, 값]…]. 모르는 이름이면 빈 목록."""
+    if not _WK:
+        init()
+        _search()
+    return [[w, round(n)] for w, n in sorted(_WK.get(name, {}).items())]
 
 
 def _loop():
