@@ -138,6 +138,10 @@ def _namer():
         p = line.rstrip("\n").split("\t")
         if len(p) >= 2 and not line.startswith("#"):
             (same if p[1].startswith("=") else ko)[p[0]] = p[1].lstrip("=")
+    for line in open(SEED / "dyword_ko.tsv", encoding="utf-8"):   # 검색량 화면에만 있는 브랜드도 같은 이름으로 이어지게
+        p = line.rstrip("\n").split("\t")
+        if len(p) >= 2 and not line.startswith("#") and p[0] not in same:
+            ko.setdefault(p[0], p[1])
     for line in open(SEED / "zh_hangul.txt", encoding="utf-8"):
         h, cs = line.rstrip("\n").split("\t")
         snd.update(dict.fromkeys(cs, h))
@@ -273,14 +277,14 @@ def _wk_search():
     return out
 
 
-def _wk_rank(show):
-    """업종 → {W 주, N 이름, R 주마다 순위대로 이름 번호(-1은 화면에 없는 브랜드)}."""
+def _wk_rank(show, words=()):
+    """업종 → {W 주, N 이름, R 주마다 순위대로 이름 번호(-1은 화면에 없는 브랜드)}. words = 검색량 화면의 브랜드(10위 안에 든 적이 없어도 넣음)."""
     W, name, out = _weeks(), _namer(), {}
     for cat, (_, title) in CATS.items():
         ix, rows = {}, []
         for w in sorted(W.get(cat, {})):
             bs = [name(z) for z in W[cat][w]]
-            rows.append([ix.setdefault(b, len(ix)) if b in show.get(title, ()) else -1 for b in bs])
+            rows.append([ix.setdefault(b, len(ix)) if b in show.get(title, ()) or b in words else -1 for b in bs])
         if rows:
             out[title] = {"W": sorted(W[cat]), "N": list(ix), "R": rows}
     return out
@@ -293,7 +297,7 @@ def _make(pack):
         init()
         o = build()
         js = lambda v: pack(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode())
-        _OUT.update(b=js(o), s=js(_wk_search()), r=js(_wk_rank(o["D"])), at=time.time())
+        _OUT.update(b=js(o), s=js(_wk_search()), r=js(_wk_rank(o["D"], o["S"]["D"])), at=time.time())
 
 
 def packed(pack, k="b"):
