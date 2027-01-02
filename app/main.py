@@ -321,7 +321,10 @@ def _shell(name, on=""):
     top = (d / "top.html").read_text("utf8").strip()
     if on:
         top = top.replace(f'data-p="{on}"', f'data-p="{on}" class="on" aria-current="page"')
-    return _pack((d / f"{name}.html").read_text("utf8").replace("<!--TOP-->", top).encode())
+    html = (d / f"{name}.html").read_text("utf8").replace("<!--TOP-->", top)
+    if "common/motion.js" not in html:   # 쇼군 공통 움직임. 새 화면을 만들며 태그를 빠뜨려도 늘 붙게 함
+        html = html.replace("</head>", '<script async src="https://shogun-cb.github.io/common/motion.js"></script></head>', 1)
+    return _pack(html.encode())
 
 
 _PAGE = _shell("index", "home")
