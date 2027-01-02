@@ -8,12 +8,12 @@ button{font:inherit;color:#c5cdd6;background:#0d1217;border:1px solid #2a3540;cu
 #n{margin-top:18px}
 section{background:#161d25;border:1px solid #2a3540;padding:18px;margin-top:16px}
 svg{display:block;width:100%;height:auto}svg text{font-family:inherit;font-weight:800;pointer-events:none}
-.d{position:sticky;top:0;z-index:4;background:#161d25;padding:6px 0 4px;border-bottom:1px solid #2a3540}.d svg{touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.a svg{cursor:pointer;-webkit-tap-highlight-color:transparent}.d{position:sticky;top:0;z-index:4;background:#161d25;padding:6px 0 4px;border-bottom:1px solid #2a3540}.d svg{touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 footer{margin-top:12px;color:#c4ced6;font-size:14px}
 #tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}#tip u{display:block;text-decoration:none;color:#8fd19e;white-space:normal;margin-top:3px}#tip u.no{color:#b9c5d0;font-weight:500}#tip i{font-style:normal;font-weight:500;color:#b9c5d0}
 #m2{margin-bottom:0}#n1{margin-top:18px}
-dialog{background:#0f1419;color:#fff;border:1px solid #2a3540;padding:20px 22px 14px;width:min(1120px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px)}dialog::backdrop{background:#000b}
-dialog .h{flex-wrap:nowrap;align-items:flex-start}dialog h2 i{font-style:normal;font-weight:500;font-size:16px;color:#8fb8dc;margin-left:10px}dialog p{margin:2px 0 0;color:#8fd19e;font-weight:700;font-size:15px}dialog .g{flex:none;flex-wrap:nowrap}dialog button{padding:8px 15px}#wk{min-height:160px}#wk svg{user-select:none;-webkit-user-select:none}
+dialog:focus{outline:none}dialog{background:#0f1419;color:#fff;border:1px solid #2a3540;padding:20px 22px 14px;width:min(1120px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px)}dialog::backdrop{background:#000b}
+dialog .h{flex-wrap:nowrap;align-items:flex-start}dialog h2 i{font-style:normal;font-weight:500;font-size:16px;color:#8fb8dc;margin-left:10px}dialog p{margin:2px 0 0;color:#8fd19e;font-weight:700;font-size:15px}dialog .g{flex:none;flex-wrap:nowrap}dialog button{padding:8px 15px}#wk{min-height:160px}#wk svg+svg{margin-top:10px}#wk svg{user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
 @media(max-width:860px){main{padding:30px 18px 50px}}
 @media(max-width:600px){main{padding:24px 12px 30px}h2{font-size:20px}section{padding:12px 6px}button{padding:6px 10px;font-size:14px;min-height:36px}footer{font-size:13px}dialog{padding:12px 8px 8px}dialog h2 i{display:block;margin:0;font-size:14px}dialog button{padding:6px 11px}}
@@ -24,7 +24,7 @@ dialog .h{flex-wrap:nowrap;align-items:flex-start}dialog h2 i{font-style:normal;
 <div id="v1" hidden><div class="g" id="n1"></div>
 <section><div class="h"><h2 id="t1"></h2><div class="c"><div class="g" id="q"></div><div class="g" id="w"></div></div></div><div id="c1"></div></section><footer id="f1"></footer>
 <section><div class="h"><h2>순위 급등 (위)</h2></div><div id="c2"></div></section><footer id="f2"></footer></div>
-</main><dialog id="dl"><div class="h"><div><h2 id="dt"></h2><p id="dp"></p></div><div class="g"><button data-go="-1" aria-label="이전 브랜드">‹</button><button data-go="1" aria-label="다음 브랜드">›</button><button data-x aria-label="닫기">✕</button></div></div><div id="wk"></div></dialog><div id="tip"></div>
+</main><dialog id="dl" tabindex="-1" autofocus><div class="h"><div><h2 id="dt"></h2><p id="dp"></p></div><div class="g"><button data-go="-1" aria-label="이전 브랜드">‹</button><button data-go="1" aria-label="다음 브랜드">›</button><button data-x aria-label="닫기">✕</button></div></div><div id="wk"></div></dialog><div id="tip"></div>
 <script>
 fetch('/api/douyin_brand').then(r=>{if(!r.ok)throw 0;return r.json()}).then(J=>{
 const $=i=>document.getElementById(i),phone=()=>innerWidth<=600,NS='http://www.w3.org/2000/svg';
@@ -80,7 +80,7 @@ function chart(id,o){
    let tx='';r.h.forEach((v,i)=>{if(v==null)return;const Y=y-v*M-1.5,hot=r.hot[i];if(hot&&(st>=19||on.has(i)||!o.few))lb+=`<circle cx="${X(i).toFixed(1)}" cy="${Y.toFixed(1)}" r="${st<19?3.2:5}" fill="#FFCB05" stroke="#161d25" stroke-width="1.5"/>`;
     if(on.has(i))tx+=T(Math.max(L+wd(i)/2-5,Math.min(X(i),WR-wd(i)/2+2)),Y-(hot?8:5),hot?17:14.5,r.t[i],hot?'#FFCB05':'#fff','middle',' stroke="#161d25" stroke-width="3" paint-order="stroke"')});lb+=tx});
   const bl=(o.blank||[]).filter(i=>i>=s&&i<=e).map(i=>`<rect x="${(X(i-s)-st/2).toFixed(1)}" y="0" width="${st.toFixed(1)}" height="${y}" fill="#fff" opacity=".07"/>`).join('');
-  el.innerHTML=`<div class="d">${dh}</div><div class="a"><svg viewBox="0 0 ${W} ${(y+6).toFixed(1)}"><rect width="${W}" height="${y+6}" fill="transparent"/>${bl}${yl}${cut}<rect class="hv" y="0" height="${y}" width="${st.toFixed(1)}" fill="#fff" opacity="0"/>${sh}${lb}<circle class="pt" r="6" fill="#FFCB05" stroke="#fff" stroke-width="2" opacity="0"/></svg></div>`;
+  el.innerHTML=`<div class="d">${dh}</div><div class="a"><svg viewBox="0 0 ${W} ${(y+6).toFixed(1)}"><rect width="${W}" height="${y+6}" fill="transparent"/><rect class="rw" width="${W}" fill="#fff" opacity="0"/>${bl}${yl}${cut}<rect class="hv" y="0" height="${y}" width="${st.toFixed(1)}" fill="#fff" opacity="0"/>${sh}${lb}<circle class="pt" r="6" fill="#FFCB05" stroke="#fff" stroke-width="2" opacity="0"/></svg></div>`;
   geo={W,WR,L,st,n,s,R,pos,M,X}}
  const px=e=>{const b=el.querySelector('.d svg').getBoundingClientRect();return(e.clientX-b.left)/b.width*geo.W},ix=x=>Math.max(0,Math.min(geo.n-1,Math.floor((x-geo.L)/geo.st)));
  // 날짜 줄 끌기: 왼→오 확대, 오→왼 바로 전 기간, 두 번 누르기 전체(다른 차트와 같은 방식)
@@ -89,14 +89,15 @@ function chart(id,o){
  const hv=e=>{
   if(dr){dr[1]=px(e);const b=el.querySelector('.bx');b.setAttribute('x',Math.min(...dr));b.setAttribute('width',Math.abs(dr[1]-dr[0]));return}
   const sv=e.target.closest&&e.target.closest('.a svg');if(!sv||!geo)return off();
-  const b=sv.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*geo.W,y=(e.clientY-b.top)/b.width*geo.W;const nm=x<geo.L||x>geo.WR,i=ix(x);let k=geo.pos.findIndex(p=>p>=y);if(k<0)k=geo.pos.length-1;const r=geo.R[k];if(!r)return off();sv.style.cursor=o.k&&J.S.D[r.b]?'pointer':'';
+  const b=sv.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*geo.W,y=(e.clientY-b.top)/b.width*geo.W;const nm=x<geo.L||x>geo.WR,i=ix(x);let k=geo.pos.findIndex(p=>p>=y);if(k<0)k=geo.pos.length-1;const r=geo.R[k];if(!r)return off();
   const hv=sv.querySelector('.hv'),pt=sv.querySelector('.pt'),bx=el.querySelector('.bx');
   if(nm)off();else{hv.setAttribute('x',geo.L+geo.st*i);hv.setAttribute('opacity','.1');bx.setAttribute('x',geo.L+geo.st*i);bx.setAttribute('width',geo.st);
   if(r.h[i]!=null){pt.setAttribute('cx',geo.X(i));pt.setAttribute('cy',geo.pos[k]-r.h[i]*geo.M-1.5);pt.setAttribute('opacity','1')}else pt.setAttribute('opacity','0')}
+  const rw=sv.querySelector('.rw'),r0=k?geo.pos[k-1]:0;rw.setAttribute('y',r0);rw.setAttribute('height',geo.pos[k]-r0);rw.setAttribute('opacity','.09');
   const t=$('tip');t.innerHTML=`${esc(r.b)}${J.N[r.b]?` <i>${esc(J.N[r.b])}</i>`:''}${nm?'':` · ${kn(o.keys[geo.s+i])} <b>${r.tip(i)}</b>`}${J.T&&J.T[r.b]?`<u${/^(비상장|상장 준비)/.test(J.T[r.b])?' class="no"':''}>${esc(J.T[r.b])}</u>`:''}`;t.style.maxWidth=innerWidth-12+'px';t.style.left=0;t.style.display='block';const w=t.offsetWidth,q=t.offsetHeight;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>q+30?e.clientY-q-14:e.clientY+22)+'px'};
  el.addEventListener('pointermove',hv);el.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&!dr)hv(e)});
- const off=()=>{$('tip').style.display='none';const h=el.querySelector('.hv');if(h){h.setAttribute('opacity','0');el.querySelector('.pt').setAttribute('opacity','0');if(!dr)el.querySelector('.bx').setAttribute('width','0')}};
- el.addEventListener('click',e=>{const sv=e.target.closest('.a svg');if(!sv||!geo)return;const b=sv.getBoundingClientRect(),y=(e.clientY-b.top)/b.width*geo.W,k=geo.pos.findIndex(p=>p>=y);if(k>=0){off();show(geo.R[k].b,geo.R.map(r=>r.b))}});
+ const off=()=>{$('tip').style.display='none';const h=el.querySelector('.hv');if(h){h.setAttribute('opacity','0');el.querySelector('.rw').setAttribute('opacity','0');el.querySelector('.pt').setAttribute('opacity','0');if(!dr)el.querySelector('.bx').setAttribute('width','0')}};
+ el.addEventListener('click',e=>{const sv=e.target.closest('.a svg');if(!sv||!geo)return;const b=sv.getBoundingClientRect(),y=(e.clientY-b.top)/b.width*geo.W,k=geo.pos.findIndex(p=>p>=y);if(k>=0){off();show(k,geo.R.map(r=>[r.b,r.c]))}});
  el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')off()});addEventListener('scroll',off,{passive:true});
  el.addEventListener('pointerup',()=>{if(!dr)return;const[a,b]=dr;dr=null;
   if(Math.abs(b-a)<8){const t=Date.now();if(t-tap<400){tap=0;past=[];z=full();draw()}else tap=t;return}
@@ -114,8 +115,8 @@ const ends=(ls)=>{let a=1e9,b=-1;ls.forEach(l=>l.forEach((v,i)=>{if(v){a=Math.mi
 const C0=chart('c0',{keys:J.K[1],rows:()=>[]}),C1=chart('c1',{keys:J.K[1],rows:()=>[]}),C2=chart('c2',{keys:J.K[1],rows:()=>[]});
 function view0(){const I=J.B[cat],[a,b]=ends(Object.values(J.D[cat]).map(v=>v[u]));
  $('n').innerHTML=CATS.map(k=>`<button data-c="${k}" class="${k===cat?'on':''}">${k}</button>`).join('');$('t0').textContent=cat+' 브랜드 순위 (위)';$('u').innerHTML=B('u',['분기','월'],u);$('o').innerHTML=B('o',['핵심','전체 브랜드'],all);
- C0.set({k:1,cut:!['게임','건강','여행','외식'].includes(cat),keys:J.K[u],from:a,to:b,blank:I.blank[u],rows:rows0});
- $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · 한 번이라도 10위 안에 든 브랜드 · 검색량 자료가 있는 브랜드는 누르면 주간 차트 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위${I.from<'2022-06'?' · 주황 점선: 2022년 6월, 더우인 집계가 바뀐 것으로 보이는 때(앞뒤를 바로 비교하기 어려움)':''} · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
+ C0.set({cut:!['게임','건강','여행','외식'].includes(cat),keys:J.K[u],from:a,to:b,blank:I.blank[u],rows:rows0});
+ $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · 한 번이라도 10위 안에 든 브랜드 · 브랜드를 누르면 주간 차트 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위${I.from<'2022-06'?' · 주황 점선: 2022년 6월, 더우인 집계가 바뀐 것으로 보이는 때(앞뒤를 바로 비교하기 어려움)':''} · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
 
 /* ── 2. 급등: 최근 석 달을 1년 전 같은 석 달과 견줌 ── */
 let sc='전체',byG=0,wide=0;
@@ -129,7 +130,7 @@ function view1(){
  S.sort((a,b)=>byG?(b.g??-9)-(a.g??-9):b.v-a.v);
  $('n1').innerHTML=CS.map(k=>`<button data-sc="${k}" class="${k===sc?'on':''}">${k}</button>`).join('');
  $('t1').textContent=`더우인 검색량 ${wide?'순위':'급등'}`;$('q').innerHTML=B('q',['검색량순','YoY순'],byG);$('w').innerHTML=B('w',['급등','전체 검색어'],wide);
- if(S.length)C1.set({few:1,sub:1,rt:1,k:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.map(r=>{const a=r.a.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0)),top={},fine=a.length<=24;
+ if(S.length)C1.set({few:1,sub:1,rt:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.map(r=>{const a=r.a.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0)),top={},fine=a.length<=24;
    a.forEach((v,i)=>{const k=K[s+i],q=fine?k.slice(0,4)+Math.ceil(k.slice(5)/3):k.slice(0,4);if(v&&v>=mx*.12&&(top[q]==null||v>a[top[q]]))top[q]=i});
    const on=new Set(Object.values(top)),g=r.g==null?null:Math.round(r.g*100);
    return{b:r.b,c:r.c,v:man(r.v),g:g==null?'':g>=1000?Math.round(g/100+1)+'배':(g>0?'+':'')+g+'%',gh:g>=50,h:a.map(v=>v==null?null:v/mx),t:a.map((v,i)=>on.has(i)?man(v):null),hot:a.map(v=>v===mx),pr:a.map(v=>-(v||0)),tip:i=>a[i]==null?'자료 없음':man(a[i])}})});
@@ -140,7 +141,7 @@ function view1(){
   const ok=i=>!J.B[c].blank[1].includes(i),g=[];for(let i=e;i>=12&&g.length<3;i--)if(ok(i)&&ok(i-12))g.push(i);if(g.length<3)continue;
   for(const b in m){const p=m[b][1],now=avg(g.map(i=>p[i]||31)),old=avg(g.map(i=>p[i-12]||31));if(now<=15&&old-now>=8)R.push({b,c,p,now,old,s:hh(now)-hh(old)})}}
  R.sort((a,b)=>b.s-a.s);const top=R.slice(0,30),[,e2]=ends(top.map(r=>r.p));
- C2.set({k:1,cut:1,sub:1,keys:J.K[1],to:e2,rows:(s,e)=>top.map(r=>rank(r.b,r.p.slice(s,e+1),r.c))});
+ C2.set({cut:1,sub:1,keys:J.K[1],to:e2,rows:(s,e)=>top.map(r=>rank(r.b,r.p.slice(s,e+1),r.c))});
  $('f2').textContent=`13개 업종을 모아, 최근 석 달 평균 순위가 1년 전보다 많이 오른 순(지금 15위 안, 8계단 이상) · 노란 점은 3위 안, 빈 곳은 30위 밖 · 자료: 더우인 브랜드 순위 (~${day(last,6)})`}
 
 function go(){document.querySelectorAll('.ts-nav a').forEach(a=>{const on=a.dataset.p===(tab?'up':'rank');a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});document.title=(tab?'더우인 급등':'더우인 순위')+' · Trend Samurai';$('v0').hidden=tab!==0;$('v1').hidden=tab!==1;tab?view1():view0()}
@@ -148,41 +149,60 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(d.c)cat=d.c;else if(d.u)u=+d.u;else if(d.o)all=+d.o;else if(d.sc)sc=d.sc;else if(d.q)byG=+d.q;else if(d.w)wide=+d.w;else return;go()});
 
 /* ── 3. 브랜드를 누르면 주간 차트 ── */
-const DL=$('dl'),WK={};let lst=[],cur='',zz=null,pz=[],wg=null;
-function show(b,l){if(!J.S.D[b])return;lst=l.filter(x=>J.S.D[x]);open1(b);if(!DL.open){DL.showModal();history.pushState({dl:1},'')}}
-function open1(b){cur=b;zz=null;pz=[];$('dt').innerHTML=esc(b)+(J.N[b]?`<i>${esc(J.N[b])}</i>`:'');const t=J.T&&J.T[b];$('dp').textContent=t||'';$('dp').style.color=/^(비상장|상장 준비)/.test(t||'')?'#93a3b1':'';
+const DL=$('dl'),CU='#FE2C55',CR='#5B9BD5',WEEK=6048e5;let lst=[],at=0,zz=null,pz=[],PN=[],wg=[];
+/* 주간 자료는 화면이 뜨자마자 통째로 받아 둠 → 누르면 바로 그림 */
+const got={},load=k=>got[k]||(got[k]=fetch('/api/douyin_week?k='+k).then(r=>{if(!r.ok)throw 0;return r.json()}).then(v=>got['_'+k]=v).catch(e=>{delete got[k];throw e}));
+const pre=()=>{load(tab?'s':'r').catch(()=>{}).then(()=>load(tab?'r':'s')).catch(()=>{})};
+function show(i,l){lst=l;open1(i);if(!DL.open){DL.showModal();DL.focus();history.pushState({dl:1},'')}}
+function open1(i){at=i;zz=null;pz=[];const b=lst[i][0];$('dt').innerHTML=esc(b)+(J.N[b]?`<i>${esc(J.N[b])}</i>`:'');const t=J.T&&J.T[b];$('dp').textContent=t||'';$('dp').style.color=/^(비상장|상장 준비)/.test(t||'')?'#93a3b1':'';
  document.querySelectorAll('[data-go]').forEach(x=>x.disabled=lst.length<2);
- if(WK[b])return week();$('wk').textContent='불러오는 중…';
- fetch('/api/douyin_week?b='+encodeURIComponent(b)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(v=>{WK[b]=v;if(cur===b)week()}).catch(()=>{if(cur===b)$('wk').textContent='불러오지 못했어요. 다시 눌러 주세요.'})}
-function week(){const all=WK[cur];if(!all.length){$('wk').textContent='주간 자료가 없어요';return}
- if(!zz)zz=[0,all.length-1];const A=all.slice(zz[0],zz[1]+1),n=A.length,ph=phone(),W=ph?420:1020,H=ph?340:470,L=ph?47:58,RR=W-(ph?12:22),T0=ph?52:58,BB=H-(ph?10:12),f=ph?13:15,D=A.map(a=>Date.parse(a[0])),sp=Math.max(1,D[n-1]-D[0]);
- const raw=Math.max(1,...A.map(a=>a[1])),q=raw*1.1/4,p10=10**Math.floor(Math.log10(q)),sq=[1,2,2.5,5,10].map(k=>k*p10).find(k=>k>=q),mx=Math.ceil(raw*1.08/sq)*sq,X=i=>L+(RR-L)*(D[i]-D[0])/sp,Y=v=>BB-(BB-T0)*v/mx,C='#FE2C55';
- let g='';for(let v=0;v<=mx+1e-9;v+=sq)g+=`<line x1="${L}" x2="${RR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#26303a"/>`+T(L-7,Y(v)+5,f,v>=1e4?+(v/1e4).toFixed(2)+'만':v.toLocaleString(),'#fff','end');
- const wm=(RR-L)/(sp/2629746e3),sm=[1,2,3,6,12].find(k=>k*wm>=(ph?34:40)),y0=+A[0][0].slice(0,4),m0=+A[0][0].slice(5,7);
- for(let k=y0*12+m0-1;;k++){const t=Date.UTC(Math.floor(k/12),k%12,1),x=L+(RR-L)*(t-D[0])/sp;if(x>RR)break;if(x<L-1||(k%12)%sm)continue;const yr=k%12===0;g+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T0-8}" y2="${BB}" stroke="${yr?'#3a4754':'#26303a'}"/>`;if(x<RR-14)g+=T(x,T0-16,f,yr||sm===12?Math.floor(k/12)%100+'년':k%12+1+'월',yr?'#fff':'#b9c5d0',x<L+12?'start':'middle')}
- const pt=A.map((a,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(a[1]).toFixed(1)}`).join('');g+=`<path d="${pt}L${X(n-1).toFixed(1)} ${BB}L${L} ${BB}Z" fill="${C}" fill-opacity=".14"/><path d="${pt}" fill="none" stroke="${C}" stroke-width="2.4" stroke-linejoin="round"/>`;
+ if(got._s&&got._r){panels();return week()}$('wk').textContent='불러오는 중…';
+ Promise.all([load('s'),load('r')]).then(()=>{if(at===i){panels();week()}}).catch(()=>{$('wk').textContent='불러오지 못했어요. 다시 눌러 주세요.'})}
+function panels(){const[b,c]=lst[at];PN=[];const s=got._s[b];
+ if(s){const d0=Date.parse(s[0]),D=[],V=[];s[1].forEach((v,i)=>{if(v!=null){D.push(d0+i*WEEK);V.push(v)}});PN.push({D,V,c:CU,n:'더우인 검색 지수 (주간)'})}
+ const Q=got._r,cs=CATS.filter(k=>J.D[k][b]&&Q[k]),k=cs.includes(c)?c:cs.includes(cat)&&!tab?cat:cs.sort((x,y)=>J.D[y][b][1].filter(Boolean).length-J.D[x][b][1].filter(Boolean).length)[0];
+ if(k){const q=Q[k],x=q.N.indexOf(b);PN.push({D:q.W.map(w=>Date.parse(w)),V:q.R.map(r=>r.indexOf(x)+1||null),c:CR,r:1,cut:!['게임','건강','여행','외식'].includes(k),n:`더우인 ${k} 순위 (주간, 위)`})}}
+function week(){if(!PN.length){$('wk').textContent='주간 자료가 없어요';return}
+ const t0=zz?zz[0]:Math.min(...PN.map(p=>p.D[0])),t1=zz?zz[1]:Math.max(...PN.map(p=>p.D[p.D.length-1]));wg=[];$('wk').innerHTML=PN.map(p=>pane(p,t0,t1)).join('')}
+function pane(P,t0,t1){const I=[];P.D.forEach((d,i)=>{if(d>=t0-WEEK/2&&d<=t1+WEEK/2)I.push(i)});const D=I.map(i=>P.D[i]),V=I.map(i=>P.V[i]),n=D.length,two=PN.length>1,ph=phone(),W=ph?420:1020,H=ph?(two?262:340):(two?318:470),L=ph?47:58,RR=W-(ph?12:22),T0=ph?44:48,BB=H-(ph?30:34),f=ph?13:15,sp=Math.max(1,t1-t0),xt=t=>L+(RR-L)*(t-t0)/sp,X=i=>xt(D[i]);
+ let g='',Y,tk,mx=0;
+ if(P.r){Y=v=>T0+16+(BB-T0-16)*(v-1)/30;tk=[1,10,20,30]}
+ else{const raw=Math.max(1,...V),q=raw*1.1/4,p10=10**Math.floor(Math.log10(q)),sq=[1,2,2.5,5,10].map(k=>k*p10).find(k=>k>=q);mx=Math.ceil(raw*1.08/sq)*sq;Y=v=>BB-(BB-T0)*v/mx;tk=[];for(let v=0;v<=mx+1e-9;v+=sq)tk.push(v)}
+ for(const v of tk)g+=`<line x1="${L}" x2="${RR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#26303a"/>`+T(L-7,Y(v)+5,f,!P.r&&v>=1e4?+(v/1e4).toFixed(2)+'만':v.toLocaleString(),'#fff','end');
+ const wm=(RR-L)/(sp/2629746e3),sm=[1,2,3,6].find(k=>k*wm>=(ph?62:76))||(12*wm>=(ph?32:40)?12:24),d0=new Date(t0);
+ for(let k=d0.getUTCFullYear()*12+d0.getUTCMonth();;k++){const x=xt(Date.UTC(Math.floor(k/12),k%12,1));if(x>RR)break;if(x<L-1||(sm>12?k%24:k%sm))continue;const yr=k%12===0;g+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T0}" y2="${BB}" stroke="${yr?'#3a4754':'#26303a'}"/>`;const dl=Math.floor(k/12)%100+'년'+(sm>=12?'':' '+(k%12+1)+'월'),hw=dl.length*f*.36;if(x<W-hw)g+=T(x,BB+(ph?20:23),f,dl,'#fff',x-hw<0?'start':'middle')}
+ const cx0=xt(Date.parse('2022-06-05'));if(P.cut&&cx0>L&&cx0<RR-130)g+=`<line x1="${cx0.toFixed(1)}" x2="${cx0.toFixed(1)}" y1="${T0}" y2="${BB}" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ // 순위 밖 주는 바닥(31)으로, 자료가 빠진 주는 잇되 6주 넘게 비면 끊음
+ let ln='',ar='',s=-1;const yy=j=>Y(V[j]??31).toFixed(1),end=i=>{if(s<0)return;let d='';for(let j=s;j<=i;j++)d+=`${j>s?'L':'M'}${X(j).toFixed(1)} ${yy(j)}`;if(i===s)g+=`<circle cx="${X(s).toFixed(1)}" cy="${yy(s)}" r="2.2" fill="${P.c}"/>`;ln+=d;ar+=`${d}L${X(i).toFixed(1)} ${BB}L${X(s).toFixed(1)} ${BB}Z`;s=-1};
+ for(let i=0;i<n;i++){if(s>=0&&D[i]-D[i-1]>WEEK*6.5)end(i-1);if(s<0)s=i}end(n-1);
+ g+=`<path d="${ar}" fill="${P.c}" fill-opacity="${P.r?.22:.14}"/><path d="${ln}" fill="none" stroke="${P.c}" stroke-width="2.4" stroke-linejoin="round"/>`;
  // 숫자: 마지막 주, 그다음 반기(확대하면 석 달)마다 가장 높은 주를 큰 것부터 겹치지 않게
- const lab=[],tops={},put=(i,z,c)=>{const t=man(A[i][1]),w=z*(.62*t.length+(/만/.test(t)?.4:0))+6,cx=Math.max(L+w/2,Math.min(X(i),W-w/2-2)),cy=Y(A[i][1])-10;if(lab.some(l=>Math.abs(l[0]-cx)<(l[2]+w)/2&&Math.abs(l[1]-cy)<(l[3]+z)/2+2))return;lab.push([cx,cy,w,z]);g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(A[i][1]).toFixed(1)}" r="${c===C?4:5.5}" fill="${c===C?'#FF7A93':c}" stroke="#0f1419" stroke-width="1.5"/>`+T(cx,cy,z,t,c===C?'#FF7A93':c,'middle',' stroke="#0f1419" stroke-width="4" paint-order="stroke"')};
- put(n-1,ph?17:21,'#FFCB05');A.forEach((a,i)=>{const k=a[0].slice(0,4)+Math.floor((a[0].slice(5,7)-1)/(n>110?6:3));if(tops[k]==null||a[1]>A[tops[k]][1])tops[k]=i});Object.values(tops).filter(i=>A[i][1]>=mx*.03).sort((a,b)=>A[b][1]-A[a][1]).forEach(i=>put(i,ph?14:16,C));
- $('wk').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cur)} 더우인 주간 검색량"><rect width="${W}" height="${H}" fill="transparent"/><text x="${ph?2:4}" y="15" font-size="${ph?12.5:14}" fill="#93a3b1">더우인 검색 지수 (주간)</text>${g}<line class="ln" y1="${T0-8}" y2="${BB}" stroke="#fff" opacity="0"/><circle class="pp" r="6" fill="${C}" stroke="#fff" stroke-width="2" opacity="0"/><rect class="bb" y="${T0-34}" height="${BB-T0+34}" width="0" fill="#FFCB05" opacity=".2"/><rect class="dd" x="${L-20}" y="${T0-36}" width="${RR-L+30}" height="30" fill="transparent" style="touch-action:none;cursor:ew-resize"/></svg>`;wg={W,X,Y,n,A}}
-const wx=e=>{const b=$('wk').firstElementChild.getBoundingClientRect();return(e.clientX-b.left)/b.width*wg.W},wi=x=>{let k=0;for(let i=1;i<wg.n;i++)if(Math.abs(wg.X(i)-x)<Math.abs(wg.X(k)-x))k=i;return k};
+ const lab=[],tops={},hi=P.r?'#A9CDEE':'#FF7A93',tx=v=>P.r?v+'':man(v),up=(a,b)=>P.r?a<b:a>b,put=(i,z,c)=>{const t=tx(V[i]),w=z*(.62*t.length+(/만/.test(t)?.4:0))+6,cx=Math.max(L+w/2,Math.min(X(i),W-w/2-2)),cy=Y(V[i])-10;if(lab.some(l=>Math.abs(l[0]-cx)<(l[2]+w)/2&&Math.abs(l[1]-cy)<(l[3]+z)/2+2))return;lab.push([cx,cy,w,z]);g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(V[i]).toFixed(1)}" r="${c===hi?4:5.5}" fill="${c}" stroke="#0f1419" stroke-width="1.5"/>`+T(cx,cy,z,t,c,'middle',' stroke="#0f1419" stroke-width="4" paint-order="stroke"')};
+ if(n&&V[n-1]!=null)put(n-1,ph?17:21,'#FFCB05');
+ V.forEach((v,i)=>{if(v==null||(!P.r&&v<mx*.03))return;const d=new Date(D[i]),k=d.getUTCFullYear()+'-'+Math.floor(d.getUTCMonth()/(sp>WEEK*110?6:3));if(tops[k]==null||up(v,V[tops[k]]))tops[k]=i});Object.values(tops).sort((a,b)=>up(V[a],V[b])?-1:1).forEach(i=>put(i,ph?14:16,hi));
+ wg.push({W,X,Y,n,D,V,P,xt,t0,t1,L,RR,BB,T0});
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lst[at][0])} ${P.n}"><rect width="${W}" height="${H}" fill="transparent"/><text x="${ph?2:4}" y="15" font-size="${ph?13:15}" fill="#fff">${P.n}</text>${g}<line class="ln" y1="${T0}" y2="${BB}" stroke="#fff" opacity="0"/><circle class="pp" r="6" fill="${P.c}" stroke="#fff" stroke-width="2" opacity="0"/><rect class="bb" y="${T0}" height="${H-T0}" width="0" fill="#FFCB05" opacity=".2"/><rect class="dd" x="${L-20}" y="${BB+2}" width="${RR-L+30}" height="${H-BB-2}" fill="transparent" style="touch-action:none;cursor:ew-resize"/></svg>`}
+const SV=()=>[...$('wk').querySelectorAll('svg')],wx=(e,i)=>{const b=SV()[i].getBoundingClientRect();return(e.clientX-b.left)/b.width*wg[i].W},wi=(G,x)=>{let k=0;for(let i=1;i<G.n;i++)if(Math.abs(G.X(i)-x)<Math.abs(G.X(k)-x))k=i;return k};
 let wd0=null,wt=0;const woff=()=>{$('tip').style.display='none';document.querySelectorAll('#wk .ln,#wk .pp').forEach(x=>x.setAttribute('opacity','0'))};
-function whv(e){if(!wg||!$('wk').querySelector('svg'))return;const x=wx(e);if(wd0){wd0[1]=x;const b=$('wk').querySelector('.bb');b.setAttribute('x',Math.min(...wd0));b.setAttribute('width',Math.abs(wd0[1]-wd0[0]));return}
- const i=wi(x),a=wg.A[i],l=$('wk').querySelector('.ln'),c=$('wk').querySelector('.pp');l.setAttribute('x1',wg.X(i));l.setAttribute('x2',wg.X(i));l.setAttribute('opacity','.35');c.setAttribute('cx',wg.X(i));c.setAttribute('cy',wg.Y(a[1]));c.setAttribute('opacity','1');
- const all=WK[cur],o=new Map(all).get(new Date(Date.parse(a[0])-364*864e5).toISOString().slice(0,10)),y=o>=500?Math.round((a[1]/o-1)*100):null,t=$('tip');t.innerHTML=`${day(a[0])} 주 <b>${man(a[1])}</b>${y==null?'':` · YoY ${y>=1000?Math.round(y/100+1)+'배':(y>0?'+':'')+y+'%'}`}`;DL.append(t);t.style.left=0;t.style.display='block';const w=t.offsetWidth,q=t.offsetHeight;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>q+30?e.clientY-q-14:e.clientY+22)+'px'}
-$('wk').addEventListener('pointerdown',e=>{if(e.target.closest('.dd')){e.preventDefault();$('wk').setPointerCapture(e.pointerId);wd0=[wx(e),wx(e)];woff()}else whv(e)});
+function whv(e){if(wd0){wd0[1]=wx(e,wd0[2]);SV().forEach(v=>{const b=v.querySelector('.bb');b.setAttribute('x',Math.min(wd0[0],wd0[1]));b.setAttribute('width',Math.abs(wd0[1]-wd0[0]))});return}
+ const sv=e.target.closest&&e.target.closest('#wk svg');if(!sv)return woff();const vs=SV(),m=vs.indexOf(sv),G0=wg[m];if(!G0||!G0.n)return;const d=G0.D[wi(G0,wx(e,m))];let h='';
+ wg.forEach((G,j)=>{const l=vs[j].querySelector('.ln'),c=vs[j].querySelector('.pp'),x=G.xt(d);l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('opacity','.35');let i=-1;G.D.forEach((t,q)=>{if(Math.abs(t-d)<WEEK/2&&(i<0||Math.abs(t-d)<Math.abs(G.D[i]-d)))i=q});const v=i<0?null:G.V[i];
+  if(v!=null){c.setAttribute('cx',G.X(i));c.setAttribute('cy',G.Y(v));c.setAttribute('opacity','1')}else c.setAttribute('opacity','0');if(i<0)return;
+  if(G.P.r)h+=` · 순위 <b>${v==null?'30위 밖':v+'위'}</b>`;else{const o=G.P.V[G.P.D.indexOf(G.D[i]-52*WEEK)],y=o>=500?Math.round((v/o-1)*100):null;h+=` · 검색 <b>${man(v)}</b>${y==null?'':` (YoY ${y>=1000?Math.round(y/100+1)+'배':(y>0?'+':'')+y+'%'})`}`}});
+ const t=$('tip');t.innerHTML=day(new Date(d).toISOString().slice(0,10))+' 주'+h;DL.append(t);t.style.left=0;t.style.display='block';const w=t.offsetWidth,q=t.offsetHeight;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>q+30?e.clientY-q-14:e.clientY+22)+'px'}
+$('wk').addEventListener('pointerdown',e=>{const d=e.target.closest('.dd');if(d){e.preventDefault();$('wk').setPointerCapture(e.pointerId);const m=SV().indexOf(d.closest('svg'));woff();wd0=[wx(e,m),wx(e,m),m]}else whv(e)});
 $('wk').addEventListener('pointermove',whv);$('wk').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!wd0)woff()});
-$('wk').addEventListener('pointerup',()=>{if(!wd0)return;const[a,b]=wd0;wd0=null;if(Math.abs(b-a)<8){const t=Date.now();if(t-wt<400){wt=0;zz=null;pz=[];week()}else wt=t;return}
- if(b>a){const i=wi(a),j=wi(b);if(j-i>=3){pz.push(zz);zz=[zz[0]+i,zz[0]+j]}}else zz=pz.pop()||null;week()});
+$('wk').addEventListener('pointerup',()=>{if(!wd0)return;const[a,b,m]=wd0,G=wg[m],tm=x=>G.t0+(G.t1-G.t0)*Math.max(0,Math.min(1,(x-G.L)/(G.RR-G.L)));wd0=null;if(Math.abs(b-a)<8){const t=Date.now();if(t-wt<400){wt=0;zz=null;pz=[];week()}else wt=t;return}
+ if(b>a){if(tm(b)-tm(a)>=WEEK*3){pz.push(zz);zz=[tm(a),tm(b)]}}else zz=pz.pop()||null;week()});
 $('wk').addEventListener('pointercancel',()=>{wd0=null;week()});
 DL.addEventListener('click',e=>{const t=e.target.closest('button');if(e.target===DL){const b=DL.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)DL.close()}else if(t&&t.dataset.go)step(+t.dataset.go);else if(t)DL.close()});
-const step=d=>{if(lst.length>1){woff();open1(lst[(lst.indexOf(cur)+d+lst.length)%lst.length])}};
+const step=d=>{if(lst.length>1){woff();open1((at+d+lst.length)%lst.length)}};
 DL.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 DL.addEventListener('close',()=>{woff();document.body.append($('tip'));if(history.state&&history.state.dl)history.back()});
 const hash=()=>{tab=location.hash==='#up'?1:0};hash();
 /* 급등 ↔ 순위는 같은 화면 안이라 다시 받지 않고 바로 바꿈 */
 document.querySelector('.ts-nav').addEventListener('click',e=>{const a=e.target.closest('a[href^="/douyin"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();history.pushState(0,'',a.getAttribute('href'));hash();go();scrollTo(0,0)});
 addEventListener('popstate',()=>{if(DL.open){DL.close();return}const t=tab;hash();if(t!==tab)go()});
-let w=phone();addEventListener('resize',()=>{if(innerWidth>50&&phone()!==w){w=!w;go();if(DL.open&&WK[cur])week()}});go();
+let w=phone();addEventListener('resize',()=>{if(innerWidth>50&&phone()!==w){w=!w;go();if(DL.open&&got._s&&got._r)week()}});go();setTimeout(pre,50);
 }).catch(e=>{console.error(e);document.getElementById('c0').textContent='불러오지 못했어요. 잠시 뒤 새로 고침해 주세요.'});
 </script></body></html>

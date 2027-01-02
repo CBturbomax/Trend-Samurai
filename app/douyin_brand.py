@@ -31,7 +31,8 @@ SEED = C.ROOT / "seed"
 GAP = 2
 KEEP = 6 * 3600   # 만든 답을 다시 쓰는 시간
 LOCK = threading.Lock()
-_OUT = [None, 0]
+_OUT = {"at": 0}   # b 화면 자료, s 주간 검색 지수, r 주간 순위 — 셋 다 압축해 둔 것
+_BUILD = threading.Lock()
 _WK = {}   # 이름 → {주: 검색 지수}, 눌러서 보는 주간 차트용(_search 가 채움)
 
 
@@ -119,7 +120,7 @@ def update():
         return _meta("dybrand:state", {"at": dt.datetime.utcnow().isoformat()[:16], "week": max(got.values(), default=None), "ok": len(got), "new": new, "empty": empty, "errs": errs})
     finally:
         LOCK.release()
-        _OUT[0] = None
+        _OUT["at"] = min(_OUT["at"], 1)   # 다음 손님에게는 있던 것을 주고 뒤에서 새로 만듦
 
 
 def _weeks():
@@ -262,19 +263,46 @@ def build():
             "T": {b: t for b, t in _tick().items() if b in show}, "state": _meta("dybrand:state")}
 
 
-def packed(pack):
-    if not _OUT[0] or time.time() - _OUT[1] > KEEP:
-        init()
-        _OUT[:] = [pack(json.dumps(build(), ensure_ascii=False, separators=(",", ":")).encode()), time.time()]
-    return _OUT[0]
+def _wk_search():
+    """이름 → [첫 주, [주마다 값…]] (빈 주는 null)."""
+    out = {}
+    for name, v in _WK.items():
+        a, b = dt.date.fromisoformat(min(v)), dt.date.fromisoformat(max(v))
+        ws = [(a + dt.timedelta(days=7 * i)).isoformat() for i in range((b - a).days // 7 + 1)]
+        out[name] = [ws[0], [round(v[w]) if w in v else None for w in ws]]
+    return out
 
 
-def weekly(name):
-    """검색어 하나의 주간 검색 지수 [[주, 값]…]. 모르는 이름이면 빈 목록."""
-    if not _WK:
+def _wk_rank(show):
+    """업종 → {W 주, N 이름, R 주마다 순위대로 이름 번호(-1은 화면에 없는 브랜드)}."""
+    W, name, out = _weeks(), _namer(), {}
+    for cat, (_, title) in CATS.items():
+        ix, rows = {}, []
+        for w in sorted(W.get(cat, {})):
+            bs = [name(z) for z in W[cat][w]]
+            rows.append([ix.setdefault(b, len(ix)) if b in show.get(title, ()) else -1 for b in bs])
+        if rows:
+            out[title] = {"W": sorted(W[cat]), "N": list(ix), "R": rows}
+    return out
+
+
+def _make(pack):
+    with _BUILD:
+        if _OUT["at"] and time.time() - _OUT["at"] < KEEP:
+            return
         init()
-        _search()
-    return [[w, round(n)] for w, n in sorted(_WK.get(name, {}).items())]
+        o = build()
+        js = lambda v: pack(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode())
+        _OUT.update(b=js(o), s=js(_wk_search()), r=js(_wk_rank(o["D"])), at=time.time())
+
+
+def packed(pack, k="b"):
+    """오래된 것은 일단 그대로 주고 뒤에서 새로 만듦(첫 번만 기다림)."""
+    if not _OUT["at"]:
+        _make(pack)
+    elif time.time() - _OUT["at"] > KEEP and not _BUILD.locked():
+        threading.Thread(target=_make, args=(pack,), daemon=True).start()
+    return _OUT[k]
 
 
 def _loop():
@@ -290,5 +318,6 @@ def _loop():
         time.sleep(24 * 3600 if ok else 3600)   # 못 받은 업종이 있으면 한 시간 뒤 다시
 
 
-def start():
+def start(pack):
+    threading.Thread(target=packed, args=(pack,), daemon=True).start()   # 켜지자마자 만들어 두어 첫 손님도 안 기다리게
     threading.Thread(target=_loop, daemon=True, name="dybrand").start()
