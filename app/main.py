@@ -1325,6 +1325,14 @@ def insta_page():
     return Response(insta.page(), media_type="text/html; charset=utf-8")
 
 
+@app.get("/api/monid/series")
+def monid_series(k: str = ""):
+    """유료 시계열 시험에서 이미 받아 둔 값(여기서 새로 사지 않음)."""
+    from . import monid_paid
+    r = monid_paid.state()
+    return {"spent": r["spent"], "out": {n: v for n, v in r["out"].items() if k in n}}
+
+
 @app.get("/api/monid/find")
 def monid_find(q: str, skip: str = "", n: int = 60, desc: int = 0):
     """모니드 도구 이름·가격 찾기(받아 둔 목록에서만, q=낱말|낱말)."""
