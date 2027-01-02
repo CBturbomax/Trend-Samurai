@@ -10,7 +10,7 @@ section{background:#161d25;border:1px solid #2a3540;padding:18px;margin-top:16px
 svg{display:block;width:100%;height:auto}svg text{font-family:inherit;font-weight:800;pointer-events:none}
 .d{position:sticky;top:0;z-index:4;background:#161d25;padding:6px 0 4px;border-bottom:1px solid #2a3540}.d svg{touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 footer{margin-top:12px;color:#c4ced6;font-size:14px}
-#tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}#tip i{font-style:normal;font-weight:500;color:#b9c5d0}
+#tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}#tip u{display:block;text-decoration:none;color:#8fd19e;white-space:normal;margin-top:3px}#tip i{font-style:normal;font-weight:500;color:#b9c5d0}
 [hidden]{display:none!important}
 @media(max-width:860px){main{padding:30px 18px 50px}}
 @media(max-width:600px){main{padding:24px 12px 30px}h2{font-size:20px}section{padding:12px 6px}button{padding:6px 10px;font-size:14px;min-height:36px}footer{font-size:13px}}
@@ -72,17 +72,17 @@ function chart(id,o){
  // 날짜 줄 끌기: 왼→오 확대, 오→왼 바로 전 기간, 두 번 누르기 전체(다른 차트와 같은 방식)
  let dr=null,tap=0;
  el.addEventListener('pointerdown',e=>{if(!e.target.closest('.d'))return;e.preventDefault();el.setPointerCapture(e.pointerId);dr=[px(e),px(e)]});
- el.addEventListener('pointermove',e=>{
+ const hv=e=>{
   if(dr){dr[1]=px(e);const b=el.querySelector('.bx');b.setAttribute('x',Math.min(...dr));b.setAttribute('width',Math.abs(dr[1]-dr[0]));return}
   const sv=e.target.closest&&e.target.closest('.a svg');if(!sv||!geo)return off();
-  const b=sv.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*geo.W,y=(e.clientY-b.top)/b.width*geo.W;if(x<geo.L)return off();
-  const i=ix(x);let k=geo.pos.findIndex(p=>p>=y);if(k<0)k=geo.pos.length-1;const r=geo.R[k];if(!r)return off();
+  const b=sv.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*geo.W,y=(e.clientY-b.top)/b.width*geo.W;const nm=x<geo.L,i=ix(x);let k=geo.pos.findIndex(p=>p>=y);if(k<0)k=geo.pos.length-1;const r=geo.R[k];if(!r)return off();
   const hv=sv.querySelector('.hv'),pt=sv.querySelector('.pt'),bx=el.querySelector('.bx');
-  hv.setAttribute('x',geo.L+geo.st*i);hv.setAttribute('opacity','.1');bx.setAttribute('x',geo.L+geo.st*i);bx.setAttribute('width',geo.st);
-  if(r.h[i]!=null){pt.setAttribute('cx',geo.X(i));pt.setAttribute('cy',geo.pos[k]-r.h[i]*geo.M-1.5);pt.setAttribute('opacity','1')}else pt.setAttribute('opacity','0');
-  const t=$('tip');t.innerHTML=`${esc(r.b)}${J.N[r.b]?` <i>${esc(J.N[r.b])}</i>`:''} · ${kn(o.keys[geo.s+i])} <b>${r.tip(i)}</b>`;t.style.display='block';const w=t.offsetWidth;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>70?e.clientY-52:e.clientY+22)+'px'});
+  if(nm)off();else{hv.setAttribute('x',geo.L+geo.st*i);hv.setAttribute('opacity','.1');bx.setAttribute('x',geo.L+geo.st*i);bx.setAttribute('width',geo.st);
+  if(r.h[i]!=null){pt.setAttribute('cx',geo.X(i));pt.setAttribute('cy',geo.pos[k]-r.h[i]*geo.M-1.5);pt.setAttribute('opacity','1')}else pt.setAttribute('opacity','0')}
+  const t=$('tip');t.innerHTML=`${esc(r.b)}${J.N[r.b]?` <i>${esc(J.N[r.b])}</i>`:''}${nm?'':` · ${kn(o.keys[geo.s+i])} <b>${r.tip(i)}</b>`}${J.T&&J.T[r.b]?`<u>${esc(J.T[r.b])}</u>`:''}`;t.style.maxWidth=innerWidth-12+'px';t.style.left=0;t.style.display='block';const w=t.offsetWidth,q=t.offsetHeight;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>q+30?e.clientY-q-14:e.clientY+22)+'px'};
+ el.addEventListener('pointermove',hv);el.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&!dr)hv(e)});
  const off=()=>{$('tip').style.display='none';const h=el.querySelector('.hv');if(h){h.setAttribute('opacity','0');el.querySelector('.pt').setAttribute('opacity','0');if(!dr)el.querySelector('.bx').setAttribute('width','0')}};
- el.addEventListener('pointerleave',off);
+ el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')off()});addEventListener('scroll',off,{passive:true});
  el.addEventListener('pointerup',()=>{if(!dr)return;const[a,b]=dr;dr=null;
   if(Math.abs(b-a)<8){const t=Date.now();if(t-tap<400){tap=0;past=[];z=full();draw()}else tap=t;return}
   if(b>a){const i=ix(a),j=ix(b);if(j-i>=2){past.push(z);z=[geo.s+i,geo.s+j]}}else z=past.pop()||full();draw()});

@@ -246,10 +246,16 @@ def _about():
     return d
 
 
+def _tick():
+    """이름 → 상장사와 티커."""
+    return dict(l.rstrip("\n").split("\t") for l in open(SEED / "dytick.tsv", encoding="utf-8") if "\t" in l and l[0] != "#")
+
+
 def build():
     o, s = _ranks(), _search()
     show = set(s["D"]).union(*o["D"].values())
-    return {**o, "S": s, "N": {b: t for b, t in _about().items() if b in show}, "state": _meta("dybrand:state")}
+    return {**o, "S": s, "N": {b: t for b, t in _about().items() if b in show},
+            "T": {b: t for b, t in _tick().items() if b in show}, "state": _meta("dybrand:state")}
 
 
 def packed(pack):
