@@ -1324,10 +1324,11 @@ def insta_page():
     return Response(insta.page(), media_type="text/html; charset=utf-8")
 
 
-@app.get("/api/monid/hist")
-def monid_hist():
+@app.get("/api/monid/find")
+def monid_find(q: str, skip: str = "", n: int = 60, desc: int = 0):
+    """모니드 도구 이름·가격 찾기(받아 둔 목록에서만, q=낱말|낱말)."""
     from . import monid
-    return monid.get("monid:hist") or {}
+    return monid.find(q, skip, n, desc)
 
 
 @app.get("/api/social/{kid}")
