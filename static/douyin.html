@@ -53,7 +53,7 @@ function chart(id,o){
   else if(st>=34){H=24;ks.forEach((k,i)=>g+=T(X(i),17,14,k))}
   else{H=44;ks.forEach((k,i)=>g+=`<text transform="translate(${X(i)+5} 40) rotate(-90)" font-size="14" fill="#fff">${k}</text>`)}
   if(cut){const lx=L+st*ci,r=lx>W-160;H+=20;g=`<g transform="translate(0 20)">${g}</g>`+T(lx+(r?-6:6),14,14,'집계 기준 변경 추정','#ED7D31',r?'end':'start',' stroke="#161d25" stroke-width="5" paint-order="stroke"')}
-  if(o.rt)g+=ph?T(W-3,15,13,'검색량','#fff','end')+T(W-3,33,12,'YoY','#93a3b1','end'):T(W-62,34,14,'검색량','#fff','end')+T(W-4,34,14,'YoY','#fff','end');
+  if(o.rt)g+=ph?T(W-3,15,12,'3개월','#fff','end')+T(W-3,33,12,'YoY','#93a3b1','end'):T(W-62,34,14,'최근 3개월','#fff','end')+T(W-4,34,14,'YoY','#fff','end');
   const dh=`<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="transparent"/><rect class="bx" y="0" height="${H}" width="0" fill="#FFCB05" opacity=".3"/>${yl}${cut}${g}</svg>`;
   let y=2,pv=null,sh=`<defs><linearGradient id="gr${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B9BD5"/><stop offset="1" stop-color="#5B9BD5" stop-opacity=".3"/></linearGradient></defs>`,lb='';const pos=[];
   R.forEach((r,ri)=>{
@@ -129,13 +129,13 @@ function view1(){
  const S=Object.keys(J.S.D).map(b=>({b,a:J.S.D[b],g:J.S.G[b],v:J.S.V[b],c:J.S.C[b]})).filter(r=>(wide||r.g>=.3)&&(sc==='전체'||r.c===sc));
  S.sort((a,b)=>byG?(b.g??-9)-(a.g??-9):b.v-a.v);
  $('n1').innerHTML=CS.map(k=>`<button data-sc="${k}" class="${k===sc?'on':''}">${k}</button>`).join('');
- $('t1').textContent=`더우인 검색량 ${wide?'순위':'급등'}`;$('q').innerHTML=B('q',['검색량순','YoY순'],byG);$('w').innerHTML=B('w',['급등','전체 검색어'],wide);
+ $('t1').textContent=`더우인 검색량 ${wide?'순위':'급등'} (일평균)`;$('q').innerHTML=B('q',['검색량순','YoY순'],byG);$('w').innerHTML=B('w',['급등','전체 검색어'],wide);
  if(S.length)C1.set({few:1,sub:1,rt:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.map(r=>{const a=r.a.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0)),top={},fine=a.length<=24;
    a.forEach((v,i)=>{const k=K[s+i],q=fine?k.slice(0,4)+Math.ceil(k.slice(5)/3):k.slice(0,4);if(v&&v>=mx*.12&&(top[q]==null||v>a[top[q]]))top[q]=i});
    const on=new Set(Object.values(top)),g=r.g==null?null:Math.round(r.g*100);
    return{b:r.b,c:r.c,v:man(r.v),g:g==null?'':g>=1000?Math.round(g/100+1)+'배':(g>0?'+':'')+g+'%',gh:g>=50,h:a.map(v=>v==null?null:v/mx),t:a.map((v,i)=>on.has(i)?man(v):null),hot:a.map(v=>v===mx),pr:a.map(v=>-(v||0)),tip:i=>a[i]==null?'자료 없음':man(a[i])}})});
  else $('c1').textContent='자료 준비 중';
- $('f1').textContent=`누르면 주간 차트 · 검색량은 더우인 검색 지수(실제 검색 횟수 아님), 최근 13주 중간값 · YoY는 1년 전 같은 13주와 비교${wide?'':', 30% 이상 늘어난 것만'} · 산 높이는 브랜드마다 자기 최고치 기준, 숫자는 해마다 가장 높은 달${J.S.last?` · ~${day(J.S.last,6)}`:''}`;
+ $('f1').textContent=`누르면 주간 차트 · 검색량은 더우인 검색 지수(실제 검색 횟수 아님), 하루 평균, 오른쪽 칸은 최근 13주의 중간값 · YoY는 1년 전 같은 13주와 비교${wide?'':', 30% 이상 늘어난 것만'} · 산 높이는 브랜드마다 자기 최고치 기준, 숫자는 해마다 가장 높은 달${J.S.last?` · ~${day(J.S.last,6)}`:''}`;
  // 순위
  const R=[];let last='';for(const c of CATS){const m=J.D[c],[,e]=ends(Object.values(m).map(v=>v[1]));if(J.B[c].last>last)last=J.B[c].last;
   const ok=i=>!J.B[c].blank[1].includes(i),g=[];for(let i=e;i>=12&&g.length<3;i--)if(ok(i)&&ok(i-12))g.push(i);if(g.length<3)continue;
