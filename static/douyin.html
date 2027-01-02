@@ -37,7 +37,8 @@ const EX={HK:'HK',SS:'CH',SZ:'CH',T:'JP',KS:'KS',KQ:'KS',DE:'GR',PA:'FP',L:'LN',
 const bb=c=>{const i=c.lastIndexOf('.'),x=i>0&&EX[c.slice(i+1)];if(/^\d{6}$/.test(c))return c+' CH';return x?(x==='HK'?c.slice(0,i).replace(/^0+/,''):c.slice(0,i).replace('-',''))+' '+x:c+' US'};
 const prv=t=>/^(비상장|상장 준비)/.test(t),cut1=p=>{const k=p.indexOf('('),m=(k<0?p:p.slice(0,k)).trim(),i=m.lastIndexOf(' ');return[m.slice(0,i),m.slice(i+1).split('/'),k<0?'':' '+p.slice(k)]};
 const tkr=b=>{const t=J.T&&J.T[b];return t&&!prv(t)?bb(cut1(t.split(' · ')[0])[1][0]):''};
-const tkf=b=>{const t=J.T&&J.T[b]||'';return !t||prv(t)?t:t.split(' · ').map(p=>{const[n,c,x]=cut1(p);return n+' '+c.map(bb).join(' / ')+x}).join(' · ')};
+const part=b=>{const t=J.T&&J.T[b];if(!t||prv(t))return'';const x=cut1(t.split(' · ')[0])[2],m=/지분 (\d+)%/.exec(x);return(m?+m[1]<50:/일부 지분|소수|투자/.test(x))?'일부 투자':''};   // 자회사가 아니라 지분 일부만 가진 상장사
+const tkf=b=>{const t=J.T&&J.T[b]||'';return !t||prv(t)?t:t.split(' · ').map(p=>{const[n,c,x]=cut1(p);return !/^[A-Z0-9]/.test(c[0])?p:n+' '+c.map(bb).join(' / ')+x}).join(' · ')};
 const T=(x,y,s,t,f='#fff',a='middle',e='')=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${s}" fill="${f}" text-anchor="${a}"${e}>${t}</text>`;
 const B=(k,l,v)=>l.map((t,i)=>`<button data-${k}="${i}" class="${i===v?'on':''}">${t}</button>`).join('');
 
@@ -78,7 +79,7 @@ function chart(id,o){
    const fx=ph?x0-8:cw+134,fa=ph?'end':'start',fw=ph?94:120;
    lb+=T(ph?x0-8:cw+10,y-(ph?8+(ab?15:0)+(tk?14:0):12),Math.min(ph?15:18,w/wd2(r.b)).toFixed(1),esc(r.b),'#fff',fa,' data-n=""');
    if(ab)lb+=T(fx,y-(ph?tk?21:8:12),Math.min(ph?12:13.5,fw/wd2(ab)).toFixed(1),esc(ab),'#93a3b1',fa,ds);
-   if(tk)lb+=T(ph?fx:cw+264,y-(ph?7:12),Math.min(ph?12:14,(ph?94:76)/wd2(tk)).toFixed(1),esc(tk),'#dfe5ea',fa,' data-t=""');
+   const pa=tk&&part(r.b);if(tk)lb+=T(ph?fx-(pa?42:0):cw+264,y-(ph?7:pa?20:12),Math.min(ph?12:14,(ph?(pa?50:94):76)/wd2(tk)).toFixed(1),esc(tk),'#dfe5ea',fa,' data-t=""')+(pa?T(ph?fx:cw+264,y-(ph?7:6),ph?10:12,pa,'#93a3b1',fa,ds):'');
    let tx='';r.h.forEach((v,i)=>{if(v==null)return;const Y=y-v*M-1.5,hot=r.hot[i];if(hot&&(st>=19||on.has(i)||!o.few))lb+=`<circle cx="${X(i).toFixed(1)}" cy="${Y.toFixed(1)}" r="${st<19?3.2:5}" fill="#FFCB05" stroke="#161d25" stroke-width="1.5"/>`;
     if(on.has(i))tx+=T(Math.max(L+wd(i)/2-5,Math.min(X(i),WR-wd(i)/2+2)),Y-(hot?8:5),hot?17:14.5,r.t[i],hot?'#FFCB05':'#fff','middle',' stroke="#161d25" stroke-width="3" paint-order="stroke"')});lb+=tx});
   const bl=(o.blank||[]).filter(i=>i>=s&&i<=e).map(i=>`<rect x="${(X(i-s)-st/2).toFixed(1)}" y="0" width="${st.toFixed(1)}" height="${y}" fill="#fff" opacity=".07"/>`).join('');
