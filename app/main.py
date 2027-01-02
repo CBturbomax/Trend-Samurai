@@ -188,13 +188,16 @@ def _boot_run(box):
     if not C.AUTO_DISCOVER:
         x("DELETE FROM jobs WHERE kind='discover' AND status IN ('queued','hold')")
     x("UPDATE jobs SET status='queued', next_at=0, tries=0 WHERE kind='yt' AND status='hold'")
-    # 구글 트렌드: 새로 켜지면 밀어 둔 대기분을 한 건 보내 봄(막혀 있으면 첫 건에서 다시 전체가 쉼). 요청 간격은 재시작해도 지킴
+    # 구글 트렌드: 새로 켜지면 밀어 둔 대기분을 한 건 보내 봄(막혀서 쉬던 중이면 남은 시간을 마저 쉼). 요청 간격은 재시작해도 지킴
     tr_at = q("SELECT MAX(next_at) t FROM jobs WHERE kind='trends' AND status IN ('queued','hold')")[0]["t"] or 0
     x("UPDATE jobs SET next_at=0, tries=0 WHERE kind='trends' AND status IN ('queued','hold')")
     # 구글 대기분은 비우고 아래 enqueue_keyword 가 '지금 꼭 필요한 것'만 다시 넣음(주기 규칙을 바꿔도 묵은 대기분이 줄을 막지 않게).
     # 손으로 앞당긴 것(-20)은 남김. 'running' 은 재시작 때 없음.
     x("DELETE FROM jobs WHERE kind='trends' AND status IN ('queued','hold') AND priority>-20")
-    x("INSERT OR REPLACE INTO meta VALUES('trends_blocks','0',?)", (time.time(),))   # 유튜브 보류분은 재시작 때 다시
+    tb = q("SELECT value FROM meta WHERE key='trends_blocks'")
+    blocked = bool(tb) and tb[0]["value"] != "0" and tr_at > time.time()   # 구글이 막아 쉬던 중에 재시작 → 남은 시간을 마저 쉼(바로 두드리면 더 오래 막힘)
+    if not blocked:
+        x("INSERT OR REPLACE INTO meta VALUES('trends_blocks','0',?)", (time.time(),))
     # 레딧 글: 해마다 따로 묻던 대기 작업을 지우고 여러 해를 한 번에 묻는 작업으로 다시 넣음
     x("DELETE FROM jobs WHERE kind='mention' AND term NOT LIKE 'c:%' AND status='queued' AND tries=0 "
       "AND julianday(end)-julianday(start) BETWEEN 300 AND 400")   # 틱톡 해시태그 일일 기록은 그만둠(의미 없음)
@@ -236,7 +239,7 @@ def _boot_run(box):
     joint.fill_all()   # 줄을 기다리는 키워드는 크기 비교로 받아 둔 같은 구글 값으로 먼저 채움
     from . import topics
     topics.enqueue()   # 검색어 자료를 주제로 바꿀 줄을 먼저 세운 뒤 수집 시작(순서대로 나가게)
-    x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued'", (min(tr_at, time.time() + autotune.gap("trends")),))
+    x("UPDATE jobs SET next_at=? WHERE kind='trends' AND status='queued'", (tr_at if blocked else min(tr_at, time.time() + autotune.gap("trends")),))
     worker.start()
     topics.start()   # 새 키워드의 구글 '주제' 찾기
     sched = BackgroundScheduler()
