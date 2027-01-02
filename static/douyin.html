@@ -157,10 +157,12 @@ function open1(i){at=i;zz=null;pz=[];const b=lst[i][0];$('dt').innerHTML=esc(b)+
  document.querySelectorAll('[data-go]').forEach(x=>x.disabled=lst.length<2);
  if(got._s&&got._r){panels();return week()}$('wk').textContent='불러오는 중…';
  Promise.all([load('s'),load('r')]).then(()=>{if(at===i){panels();week()}}).catch(()=>{$('wk').textContent='불러오지 못했어요. 다시 눌러 주세요.'})}
-function panels(){const[b,c]=lst[at];PN=[];const s=got._s[b];
+// 제품 이름은 순위에 회사(브랜드) 이름으로 올라옴
+const UP={'불닭볶음면':'삼양','라부부':'팝마트','트윙클트윙클':'팝마트','스컬판다':'팝마트','크라이베이비':'팝마트','히로노':'팝마트'};
+function panels(){const[b0,c]=lst[at];let b=b0;PN=[];const s=got._s[b];
  if(s){const d0=Date.parse(s[0]),D=[],V=[];s[1].forEach((v,i)=>{if(v!=null){D.push(d0+i*WEEK);V.push(v)}});PN.push({D,V,c:CU,n:'더우인 검색 지수 (주간)'})}
- const Q=got._r,cs=CATS.filter(k=>Q[k]&&Q[k].N.includes(b)),cn=k=>{const x=Q[k].N.indexOf(b);return Q[k].R.filter(r=>r.includes(x)).length},k=cs.includes(c)?c:cs.includes(cat)&&!tab?cat:cs.sort((x,y)=>cn(y)-cn(x))[0];
- if(k){const q=Q[k],x=q.N.indexOf(b);PN.push({D:q.W.map(w=>Date.parse(w)),V:q.R.map(r=>r.indexOf(x)+1||null),c:CR,r:1,cut:!['게임','건강','여행','외식'].includes(k),n:`더우인 ${k} 순위 (주간, 위)`})}}
+ const Q=got._r;if(UP[b]&&!CATS.some(k=>Q[k]&&Q[k].N.includes(b)))b=UP[b];const cs=CATS.filter(k=>Q[k]&&Q[k].N.includes(b)),cn=k=>{const x=Q[k].N.indexOf(b);return Q[k].R.filter(r=>r.includes(x)).length},k=cs.includes(c)?c:cs.includes(cat)&&!tab?cat:cs.sort((x,y)=>cn(y)-cn(x))[0];
+ if(k){const q=Q[k],x=q.N.indexOf(b);PN.push({D:q.W.map(w=>Date.parse(w)),V:q.R.map(r=>r.indexOf(x)+1||null),c:CR,r:1,cut:!['게임','건강','여행','외식'].includes(k),n:`${b===b0?'':b+' · '}더우인 ${k} 순위 (주간, 위)`})}}
 function week(){if(!PN.length){$('wk').textContent='주간 자료가 없어요';return}
  const t0=zz?zz[0]:Math.min(...PN.map(p=>p.D[0])),t1=zz?zz[1]:Math.max(...PN.map(p=>p.D[p.D.length-1]));wg=[];$('wk').innerHTML=PN.map(p=>pane(p,t0,t1)).join('')+(PN.some(p=>p.r)?'':'<p class="no" style="padding:10px 0 4px">더우인 순위: 30위 안에 든 적 없음</p>')}
 function pane(P,t0,t1){const I=[];P.D.forEach((d,i)=>{if(d>=t0-WEEK/2&&d<=t1+WEEK/2)I.push(i)});const D=I.map(i=>P.D[i]),V=I.map(i=>P.V[i]),n=D.length,two=PN.length>1,ph=phone(),W=ph?420:1020,H=ph?(two?262:340):(two?318:470),L=ph?47:58,RR=W-(ph?12:22),T0=ph?44:48,BB=H-(ph?30:34),f=ph?13:15,sp=Math.max(1,t1-t0),xt=t=>L+(RR-L)*(t-t0)/sp,X=i=>xt(D[i]);
