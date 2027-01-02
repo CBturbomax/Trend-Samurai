@@ -2,7 +2,7 @@
 
 - 새 낱말: seed/dyword_get.txt 를 위에서부터 한 번씩. 2019년부터 전체 기간을 받음(낱말당 0.01384달러 + 실행당 0.009달러, 한 실행에 10개).
 - 그 뒤: 화면에 쓰는 낱말 가운데 마지막 주가 STALE 일 넘게 묵은 것부터 다시 받음(달이 바뀌어 크레딧이 차면 저절로 이어짐).
-- 이번 달 Apify 사용액이 amazon.BUDGET_USD 에 닿으면 멈춤. 받은 값은 /data/dyget.json: {낱말: {"at": 날, "w": {월요일: 하루 평균}}}
+- 이번 달 Apify 사용액이 CAP 에 닿으면 멈춤. 받은 값은 /data/dyget.json: {낱말: {"at": 날, "w": {월요일: 하루 평균}}}
 - 사이트에 수록되지 않은 낱말은 w 가 비고 다시 안 물음.
 """
 import collections
@@ -18,7 +18,7 @@ from . import config as C
 ACTOR = "blueskyscraper~douyin-index-scraper"
 F = pathlib.Path(C.DB_PATH).parent / "dyget.json"
 LIST = pathlib.Path(__file__).resolve().parent.parent / "seed" / "dyword_get.txt"
-N, COST, STALE = 10, .16, 35
+N, COST, STALE, CAP = 10, .16, 35, 4.9   # CAP: 무료 5달러를 넘지 않게 여기서 멈춤
 STATE = {}
 
 
@@ -67,7 +67,7 @@ def _round():
         return False
     used = A.usage_usd()
     STATE.update(used=used, next=ws)
-    if used is None or used + COST > A.BUDGET_USD:
+    if used is None or used + COST > CAP:
         STATE.update(stop="이번 달 무료 크레딧 끝")
         return False
     items, st, usd = A._run(ACTOR, {"mode": "trend", "keywords": ws, "fullHistory": True, "includeAudience": False,

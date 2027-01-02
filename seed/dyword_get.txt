@@ -34,8 +34,6 @@ dji
 dyson
 石头扫地机
 bambulab
-九号
-爱玛
 valorant
 瓦罗兰特
 anker
@@ -45,7 +43,6 @@ songmont
 北京环球
 普拉达
 缪缪
-coach
 jo malone
 lancome
 estee lauder
@@ -55,8 +52,6 @@ yonex
 onitsuka tiger
 达美乐披萨
 三角洲
-王者
-吃鸡
 dnf
 cf
 洛克王国世界
@@ -72,24 +67,34 @@ dior
 hermes
 cartier
 gucci
-tiffany
 loewe
 balenciaga
 pandora
 swarovski
 moncler
 puma
-converse
-skechers
-saucony
-decathlon
-starbucks
-lamer
-armani
-雅诗兰黛小棕瓶
-olay
+宝可梦
+zanmang loopy
+香奈儿
+迪奥
+爱马仕
+卡地亚
+古驰
+罗意威
+巴黎世家
+潘多拉
+施华洛世奇
+盟可睐
+彪马
+维密
+蛋仔
+燕云
+零跑
+小鹏
+锅圈
+勃肯鞋
+雅迪电动车
 byd
-tesla
 蔚来汽车
 极氪汽车
 波司登羽绒服
@@ -115,9 +120,7 @@ vivo
 伊利
 长隆
 Redmi
-谷雨
 一汽丰田
-清风
 天梭
 babycare
 德芙
@@ -137,9 +140,8 @@ OPPO
 立白
 维达
 心相印
-荣耀
+荣耀手机
 安踏儿童
 自由点
-红旗
-古驰
+红旗汽车
 一加
