@@ -406,6 +406,7 @@ def revive():
     n = x("UPDATE jobs SET status='queued', next_at=0, tries=0 WHERE status='hold' AND kind IN ('mention','totals')").rowcount
     n += x("UPDATE jobs SET status='queued', next_at=0, tries=0 WHERE status='failed' AND "
            "(msg LIKE '%database is locked%' OR msg LIKE 'HTTP 4__%' OR msg LIKE 'HTTP 5__%' OR msg LIKE '%연결 오류%')").rowcount
+    x("UPDATE jobs SET next_at=0, tries=0 WHERE status='queued' AND next_at>0 AND kind IN ('mention','totals','scan','ipscan') AND (msg LIKE 'HTTP 5__%' OR msg LIKE '연결 오류%')")   # 장애 중에 뒤로 미뤄진 것도 바로
     state["sub_streak"].clear()
     return n
 
@@ -445,6 +446,8 @@ def _call(state, fn, *a):
 
 
 def _set(job, status, msg="", next_at=0.0, tries=None):
+    if status == "hold" and job.get("kind") in ("mention", "totals") and (_out["n"] >= 3 or msg.startswith(("HTTP 5", "연결 오류"))):   # 서버 쪽 오류 → 커뮤니티 탓으로 보류하지 않고 시간만 미룸
+        status = "queued"
     x("UPDATE jobs SET status=?, msg=?, next_at=?, tries=? WHERE id=?",
       (status, msg, next_at, job["tries"] if tries is None else tries, job["id"]))
 
