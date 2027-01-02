@@ -1682,6 +1682,7 @@ def do_amz(job):
                     terms.setdefault(t, ms)
                     if c not in used:
                         used.append(c)
+            momentum.monthly.terms = {}   # 다 옮겼으면 놓아 줌(안 그러면 마지막 답이 다음 날까지 메모리에 남음)
     data = {}
     for ms in terms.values():
         for m, v in ms.items():
