@@ -1,4 +1,4 @@
-"""더우인(중국 틱톡) 검색 지수 차트를 키워드마다 사진 한 장씩 텔레그램 CB 2.0 채널로. 한 묶음(ROUND)에 키워드마다 한 번만 보냄."""
+"""더우인(중국 틱톡) 검색 지수 차트를 키워드마다 사진 한 장씩 텔레그램 Trend Samurai 채널로. 한 묶음(ROUND)에 키워드마다 한 번만 보냄."""
 import datetime as dt
 import html
 import json
@@ -9,7 +9,7 @@ import requests
 from . import tg, tgchart
 from .db import q, x
 
-CHAT = -1005677217050   # CB 2.0 채널
+CHAT = -1005943946685   # Trend Samurai 채널(신고가 알림이 가는 곳)
 ROUND = "2027-01-02"    # 사용자가 보내 달라고 한 날. 같은 묶음은 다시 안 보냄
 W, H = 820, 430
 NAMES = [l.split("=") for l in """popmart=팝마트
@@ -147,6 +147,11 @@ def run():
     if not ch.get("ok"):
         print("더우인 사진: 채널에 못 보냄", ch.get("description"), flush=True)
         return
+    n = tg._call("getChatMemberCount", chat_id=CHAT).get("result")
+    if not n or n > 4:   # 본인과 봇 말고 다른 사람이 보는 채널이면 멈추고 먼저 물어봄
+        print("더우인 사진: 채널 인원", n, "→ 멈춤", flush=True)
+        return
+    print("더우인 사진: 채널 인원", n, flush=True)
     print("더우인 사진:", ch["result"].get("title"), len(todo), "장 시작", flush=True)
     for j in range(0, len(todo), 15):
         part = todo[j:j + 15]
