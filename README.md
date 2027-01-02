@@ -207,7 +207,7 @@ GitHub만으로는 서버를 돌릴 수 없다(GitHub Pages는 고정 페이지�
 - 순위 과거치: `seed/douyin_brand.json.gz`(2021-01~2026-11 첫 주, 공개 기록 SnailDev/douyin-hot-hub). 그 뒤는 서버가 하루 한 번 새 주를 받아 `dy_brand` 에 적음(`app/douyin_brand.py`). 마지막 결과는 `/api/douyin_brand` 의 `state`.
 - 순위는 업종마다 30위까지만 있음. 분기·월 값은 주간 순위의 평균(30위 밖은 31)으로 다시 매긴 순위.
 - 검색량 브랜드: 등록 키워드 + `seed/douyin_words.json.gz`(이 화면에서만 씀, 다른 수집은 안 돎). 합치기는 `python3 seed/douyin_words_add.py 새값.json`. 이름·설명·업종은 `seed/dyword_ko.tsv`(아직 값이 없는 후보도 적혀 있음).
-- 같은 브랜드의 다른 검색어(불닭볶음면 + 삼양, 무인양품 + muji)는 `seed/dyword_merge.tsv` 에 적으면 주마다 더해 한 브랜드로 봄. 값은 `seed/douyin_words.json.gz` 에 같이 둠.
+- 같은 브랜드의 다른 검색어(불닭볶음면 + 삼양, 무인양품 + muji)는 `seed/dyword_merge.tsv` 에 적으면 한 브랜드로 봄. 더우인 지수는 2023-01-02 주부터 그 말이 들어간 검색을 모두 세므로(루이싱 안에 루이싱커피가 들어 있음), 그 뒤는 겹치는 몫을 빼고 더하고 그전은 그대로 더함(`app/douyin_brand.py` 의 `_union`). 값은 `seed/douyin_words.json.gz` 에 같이 둠.
 - 검색량 자동 받기: `app/dyget.py` 가 Apify 무료 크레딧(매달 5달러, 4.9달러에서 멈춤)으로 받음. 새 낱말은 `seed/dyword_get.txt` 에 적으면 2019년부터 한 번에 받고, 그 뒤로는 35일 넘게 묵은 낱말부터 저절로 다시 받음. 상태는 `/api/dyget`.
 - 마우스 상자의 상장사·티커: `seed/dytick.tsv`(화면 이름 기준, 확인된 것만. 상장·티커 변경은 손으로 고침).
 - 이름과 이름 아래 짧은 설명: `seed/dybrand_ko.tsv`(순위), `seed/dyword_ko.tsv`(검색량). 칸은 중국어·한글(또는 영어) 이름·설명. 확인 안 된 브랜드는 업종만 적음. 없는 이름은 `seed/zh_hangul.txt` 로 소리 나는 대로 적음.
