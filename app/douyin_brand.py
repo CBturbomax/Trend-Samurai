@@ -197,8 +197,19 @@ def _ranks():
     return {"D": D, "K": [Q, M], "B": B}
 
 
+SUB = "2023-01-02"   # 이 주부터 지수가 '그 낱말이 들어간 검색'을 모두 셈. 그전에는 낱말마다 따로
+
+
+def _union(ws):
+    """같은 브랜드 낱말들을 겹치지 않게 더하는 계수. 다른 낱말을 품은 긴 낱말은 이미 세어졌으니 0,
+    두 낱말을 함께 품었으면(삼양 + 불닭볶음면) 두 번 세어졌으니 한 번 뺌."""
+    n = {w: w.replace(" ", "").lower() for w in ws}
+    top = [w for w in ws if not any(v != w and n[v] in n[w] for v in ws)]
+    return {w: 1 if w in top else 1 - sum(n[t] in n[w] for t in top) for w in ws}
+
+
 def _merge(W):
-    """같은 브랜드의 다른 검색어(dyword_merge.tsv)를 주마다 더함. 마지막 주가 다르면 짧은 쪽에서 끊고, 8주 넘게 뒤처진 낱말은 아예 안 더함(끝에서 값이 꺾여 보이지 않게)."""
+    """같은 브랜드의 다른 검색어(dyword_merge.tsv)를 주마다 합침. 마지막 주가 다르면 짧은 쪽에서 끊고, 8주 넘게 뒤처진 낱말은 아예 안 더함(끝에서 값이 꺾여 보이지 않게)."""
     far = lambda a, b: (dt.date.fromisoformat(a) - dt.date.fromisoformat(b)).days
     add = collections.defaultdict(list)
     for line in open(SEED / "dyword_merge.tsv", encoding="utf-8"):
@@ -206,15 +217,23 @@ def _merge(W):
         if len(p) >= 3 and not line.startswith("#") and p[0] in W:
             v = W.pop(p[0])
             if p[1] in W:
-                add[p[1]].append((p[2], v))
+                add[p[1]].append((p[2], v, p[0]))
     out = {}
     for z, l in add.items():
         m = W[z]
-        l = [(n, v) for n, v in l if far(max(m), max(v)) <= 56]
+        l = [e for e in l if far(max(m), max(e[1])) <= 56]
         if l:
-            end = min([max(m), *(max(v) for _, v in l)])
-            W[z] = {w: x + sum(v.get(w, 0) for _, v in l) for w, x in m.items() if w <= end}
-            out[z] = [n for n, _ in l]
+            end = min([max(m), *(max(v) for _, v, _ in l)])
+            g = {z: m, **{w: v for _, v, w in l}}
+            memo = {}   # 그 주에 값이 있는 낱말끼리만 따짐(짧은 말이 아직 수록되기 전 주를 잃지 않게)
+            def tot(w):
+                has = tuple(a for a in g if g[a].get(w))
+                if w < SUB:
+                    return sum(g[a][w] for a in has)
+                k = memo.get(has) or memo.setdefault(has, _union(has))
+                return max(0, sum(g[a][w] * k[a] for a in has))
+            W[z] = {w: tot(w) for w in m if w <= end}
+            out[z] = [n for n, _, _ in l]
     return out
 
 

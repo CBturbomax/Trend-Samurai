@@ -1,5 +1,7 @@
-# 같은 브랜드의 다른 검색어. 주마다 더해 한 브랜드로 봄: 검색어<TAB>합칠 검색어(dyword_ko.tsv 의 중국어)<TAB>화면에 적을 이름
-# 더우인 지수는 낱말끼리 서로 포함하지 않음(2022년 4월 '삼양' 1,631 < '삼양 불닭볶음면' 15,989 로 확인). 뜻이 여럿인 낱말은 넣지 말 것
+# 같은 브랜드의 다른 검색어: 검색어<TAB>합칠 검색어(dyword_ko.tsv 의 중국어)<TAB>화면에 적을 이름
+# 2023-01-02 주부터 더우인 지수는 그 낱말이 '들어간' 검색을 모두 셈(루이싱 ⊃ 루이싱커피: 2023년 뒤 208주 내내 짧은 쪽이 큼). 그래서 그냥 더하면 두 번 셈 —
+# douyin_brand._merge 가 겹친 것을 빼고 합침. 그전 주는 낱말마다 따로 셌으므로 다 더함.
+# 짧은 영어·숫자는 엉뚱한 말에도 걸림(byd→daybyday, 九号→선저우 19호, kolon→michikolondon, 普拉达→영화 제목). 그런 것은 넣지 말 것
 三养	火鸡面	삼양
 三养火鸡面	火鸡面	삼양 불닭볶음면
 labubu	拉布布	labubu
@@ -30,7 +32,6 @@ descente	迪桑特	descente
 ralph lauren	拉夫劳伦	ralph lauren
 the north face	北面	the north face
 kailas	凯乐石	kailas
-kolon	可隆	kolon
 chagee	霸王茶姬	chagee
 奈雪	奈雪的茶	나이쉐 줄임말
 kfc	肯德基	KFC
@@ -48,7 +49,6 @@ anker	安克	anker
 亚朵酒店	亚朵	아투어 호텔
 songmont	山下有松	songmont
 北京环球	北京环球影城	베이징 유니버설
-普拉达	prada	프라다 중국어 이름
 缪缪	miumiu	미우미우 중국어 이름
 jo malone	祖玛珑	jo malone
 lancome	兰蔻	lancome
@@ -64,23 +64,17 @@ cf	穿越火线	CF
 洛克王国世界	洛克王国	로코왕국 월드
 黑神话	黑神话悟空	검은신화
 switch	任天堂	스위치
-lego	乐高	lego
-loopy	zanmang loopy	루피
 pokemon	宝可梦	pokemon
 上海迪士尼乐园	上海迪士尼	상하이 디즈니랜드
 老铺	老铺黄金	라오푸
-chanel	香奈儿	chanel
 dior	迪奥	dior
 hermes	爱马仕	hermes
 cartier	卡地亚	cartier
 gucci	古驰	gucci
 loewe	罗意威	loewe
-balenciaga	巴黎世家	balenciaga
-pandora	潘多拉	pandora
 swarovski	施华洛世奇	swarovski
 moncler	盟可睐	moncler
 puma	彪马	puma
-byd	比亚迪	BYD
 蔚来汽车	蔚来	니오 자동차
 极氪汽车	极氪	지커 자동차
 波司登羽绒服	波司登	보스덩 패딩
@@ -93,5 +87,4 @@ byd	比亚迪	BYD
 勃肯鞋	勃肯	버켄스탁 신발
 雅迪电动车	雅迪	야디 전기오토바이
 王者	王者荣耀	왕자영요 줄임말
-九号	九号电动车	나인봇 줄임말
 爱玛	爱玛电动车	아이마 줄임말

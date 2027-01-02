@@ -150,7 +150,7 @@ def related():
         d = _read(FR)
         ws = [w for w in (l.strip() for l in open(REL, encoding="utf-8")) if w and w[0] != "#" and w not in d][:N]
         used = A.usage_usd()
-        if not ws or used is None or used + .045 > CAP:
+        if not ws or used is None or used + .042 > 4.98:
             STATE.update(rel=len(d), rel_left=len(ws), used=used)
             return
         items, st, usd = A._run(ACTOR, {"mode": "related", "keywords": ws, "maxKeywords": N}, max_usd=.045, wait_s=600)

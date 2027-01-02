@@ -23,7 +23,6 @@ descente
 ralph lauren
 the north face
 kailas
-kolon
 chagee
 奈雪
 kfc
@@ -41,7 +40,6 @@ anker
 亚朵酒店
 songmont
 北京环球
-普拉达
 缪缪
 jo malone
 lancome
@@ -57,19 +55,14 @@ cf
 洛克王国世界
 黑神话
 switch
-lego
-loopy
 pokemon
 上海迪士尼乐园
 老铺
-chanel
 dior
 hermes
 cartier
 gucci
 loewe
-balenciaga
-pandora
 swarovski
 moncler
 puma
@@ -94,7 +87,6 @@ zanmang loopy
 锅圈
 勃肯鞋
 雅迪电动车
-byd
 蔚来汽车
 极氪汽车
 波司登羽绒服
