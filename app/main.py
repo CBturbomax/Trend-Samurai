@@ -68,6 +68,7 @@ def _boot_run(box):
         print("douyin import 실패", e, flush=True)
     from . import douyin_tags; douyin_tags.start()   # 더우인 화제 누적 조회수, 하루 1번
     from . import douyin_brand; douyin_brand.start(_pack)   # 더우인 업종별 브랜드 순위(주간), 하루 1번
+    from . import dyget; dyget.start()   # 더우인 검색 지수, Apify 무료 크레딧으로 저절로 받음
     from . import douyin_index; douyin_index.start()   # 抖音指数 로그인 쿠키(DOUYIN_COOKIE) 확인, 6시간마다
     from . import tg_douyin; tg_douyin.start()   # 더우인 차트 사진을 텔레그램으로(한 묶음에 한 번만)
     from . import monid; monid.start()   # 모니드 무료 소셜 API(레딧·틱톡·유튜브 글)
@@ -1978,6 +1979,14 @@ def douyin_week_data(request: Request, k: str = "s"):
     """눌러서 보는 주간 차트 자료를 한꺼번에: s 검색 지수, r 순위."""
     from . import douyin_brand
     return _packed(request, *douyin_brand.packed(_pack, "r" if k == "r" else "s"), "application/json")
+
+
+@app.get("/api/dyget")
+def dyget_state(full: int = 0):
+    """더우인 지수 자동 받기 상태(읽기만)."""
+    from . import dyget
+    d = dyget.load()
+    return {"state": dyget.STATE, "n": len(d), "words": d if full else {k: [v["at"], len(v["w"]), max(v["w"], default=None)] for k, v in d.items()}}
 
 
 @app.get("/api/douyin_brand")

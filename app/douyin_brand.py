@@ -33,6 +33,7 @@ KEEP = 6 * 3600   # 만든 답을 다시 쓰는 시간
 LOCK = threading.Lock()
 _OUT = {"at": 0}   # b 화면 자료, s 주간 검색 지수, r 주간 순위 — 셋 다 압축해 둔 것
 _BUILD = threading.Lock()
+LASTW = {}   # 검색어 → (마지막 주, 합쳐지는 검색어), dyget 이 묵은 것부터 다시 받는 데 씀
 _WK = {}   # 이름 → {주: 검색 지수}, 눌러서 보는 주간 차트용(_search 가 채움)
 
 
@@ -237,7 +238,14 @@ def _search():
             t = z.get("term") or r["name"]
             W[t] = {**W.get(t, {}), **by[r["id"]]}
             ko[t] = z.get("ko") or r["name"]
+    from . import dyget
+    mg = {p[0]: p[1] for p in (l.rstrip("\n").split("\t") for l in open(SEED / "dyword_merge.tsv", encoding="utf-8")) if len(p) >= 3 and p[0][0] != "#"}
+    for z, v in dyget.load().items():   # 무료 크레딧으로 저절로 받은 값(app/dyget.py)이 더 새것
+        if v.get("w") and (z in W or z in info or z in mg):
+            W[z] = {**W.get(z, {}), **v["w"]}
     W = {z: v for z, v in W.items() if v}
+    LASTW.clear()
+    LASTW.update({z: (max(v), mg.get(z, z)) for z, v in W.items()})
     if not W:
         return {"K": [], "D": {}, "G": {}, "V": {}, "C": {}, "M": {}, "last": None}
     M = {(info.get(z) or (ko.get(z) or z,))[0]: [(info.get(z) or (ko.get(z) or z,))[0], *l] for z, l in _merge(W).items()}
@@ -329,6 +337,12 @@ def packed(pack, k="b"):
     elif time.time() - _OUT["at"] > KEEP and not _BUILD.locked():
         threading.Thread(target=_make, args=(pack,), daemon=True).start()
     return _OUT[k]
+
+
+def dirty():
+    """값이 새로 들어왔으니 다음에 열 때 다시 만듦."""
+    if _OUT["at"]:
+        _OUT["at"] = 1
 
 
 def _loop():
