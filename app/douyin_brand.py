@@ -196,6 +196,27 @@ def _ranks():
     return {"D": D, "K": [Q, M], "B": B}
 
 
+def _merge(W):
+    """같은 브랜드의 다른 검색어(dyword_merge.tsv)를 주마다 더함. 마지막 주가 다르면 짧은 쪽에서 끊고, 8주 넘게 뒤처진 낱말은 아예 안 더함(끝에서 값이 꺾여 보이지 않게)."""
+    far = lambda a, b: (dt.date.fromisoformat(a) - dt.date.fromisoformat(b)).days
+    add = collections.defaultdict(list)
+    for line in open(SEED / "dyword_merge.tsv", encoding="utf-8"):
+        p = line.rstrip("\n").split("\t")
+        if len(p) >= 3 and not line.startswith("#") and p[0] in W:
+            v = W.pop(p[0])
+            if p[1] in W:
+                add[p[1]].append((p[2], v))
+    out = {}
+    for z, l in add.items():
+        m = W[z]
+        l = [(n, v) for n, v in l if far(max(m), max(v)) <= 56]
+        if l:
+            end = min([max(m), *(max(v) for _, v in l)])
+            W[z] = {w: x + sum(v.get(w, 0) for _, v in l) for w, x in m.items() if w <= end}
+            out[z] = [n for n, _ in l]
+    return out
+
+
 def _search():
     """급등 검색어의 하루 평균 검색량, 월별(2020-01부터 — 2021년 YoY 계산용).
     G = 최근 13주 중간값 / 1년 전 같은 13주 중간값 - 1. 중간값이라 한두 주 튄 것은 안 잡힘. 1년 전이 500 미만이면 없음."""
@@ -218,7 +239,8 @@ def _search():
             ko[t] = z.get("ko") or r["name"]
     W = {z: v for z, v in W.items() if v}
     if not W:
-        return {"K": [], "D": {}, "G": {}, "V": {}, "C": {}, "last": None}
+        return {"K": [], "D": {}, "G": {}, "V": {}, "C": {}, "M": {}, "last": None}
+    M = {(info.get(z) or (ko.get(z) or z,))[0]: [(info.get(z) or (ko.get(z) or z,))[0], *l] for z, l in _merge(W).items()}
     last = max(max(v) for v in W.values())
     K = _months("2020-01", last[:7])
     D, G, V, cats, wks = {}, {}, {}, {}, {}   # V = 최근 13주 중간값(검색량 순서)
@@ -241,7 +263,7 @@ def _search():
         if len(now) >= 10 and len(old) >= 10 and statistics.median(old) >= 500:
             G[name] = round(statistics.median(now) / statistics.median(old) - 1, 3)
     _WK.update(wks)
-    return {"K": K, "D": D, "G": G, "V": V, "C": cats, "last": last}
+    return {"K": K, "D": D, "G": G, "V": V, "C": cats, "M": M, "last": last}
 
 
 def _about():
