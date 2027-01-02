@@ -10,7 +10,7 @@ section{background:#161d25;border:1px solid #2a3540;padding:18px;margin-top:16px
 svg{display:block;width:100%;height:auto}svg text{font-family:inherit;font-weight:800;pointer-events:none}
 .d{position:sticky;top:0;z-index:4;background:#161d25;padding:6px 0 4px;border-bottom:1px solid #2a3540}.d svg{touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 footer{margin-top:12px;color:#c4ced6;font-size:14px}
-#tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}#tip u{display:block;text-decoration:none;color:#8fd19e;white-space:normal;margin-top:3px}#tip i{font-style:normal;font-weight:500;color:#b9c5d0}
+#tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}#tip u{display:block;text-decoration:none;color:#8fd19e;white-space:normal;margin-top:3px}#tip u.no{color:#b9c5d0;font-weight:500}#tip i{font-style:normal;font-weight:500;color:#b9c5d0}
 [hidden]{display:none!important}
 @media(max-width:860px){main{padding:30px 18px 50px}}
 @media(max-width:600px){main{padding:24px 12px 30px}h2{font-size:20px}section{padding:12px 6px}button{padding:6px 10px;font-size:14px;min-height:36px}footer{font-size:13px}}
@@ -48,21 +48,21 @@ function chart(id,o){
   else{H=44;ks.forEach((k,i)=>g+=`<text transform="translate(${X(i)+5} 40) rotate(-90)" font-size="14" fill="#fff">${k}</text>`)}
   const dh=`<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="transparent"/><rect class="bx" y="0" height="${H}" width="0" fill="#FFCB05" opacity=".3"/>${yl}${cut}${g}</svg>`;
   let y=2,pv=null,sh=`<defs><linearGradient id="gr${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B9BD5"/><stop offset="1" stop-color="#5B9BD5" stop-opacity=".3"/></linearGradient></defs>`,lb='';const pos=[];
-  R.forEach(r=>{
+  R.forEach((r,ri)=>{
    // 숫자: 자리가 되면 전부, 촘촘하면 마지막 달과 중요한 것부터 겹치지 않게
    const wd=i=>String(r.t[i]).length*(r.hot[i]?9.6:8.4)+5,on=new Set;
    const q=r.t.map((v,i)=>i).filter(i=>r.t[i]!=null).sort((a,b)=>(o.few?0:(b===n-1)-(a===n-1))||r.pr[a]-r.pr[b]||b-a);if(o.few&&q.length>1&&q.includes(n-1))q.splice(1,0,...q.splice(q.indexOf(n-1),1).filter(i=>i!==q[0]));if(o.few&&r.t[n-1]!=null&&!q.includes(n-1))q.unshift(n-1);
    for(const i of q)if([...on].every(j=>Math.abs(i-j)*st>=(wd(i)+wd(j))/2))on.add(i);
    // 줄 간격: 윗줄 산·숫자와 안 겹칠 만큼만
    const tp=i=>r.h[i]*M+(on.has(i)?(r.hot[i]?23:17):3);let gp=Math.max(17,M*Math.max(...r.h.map(v=>v||0))+12);
-   r.h.forEach((v,i)=>{if(v!=null)gp=Math.max(gp,pv?(pv.h[i]!=null?tp(i)-(pv.on.has(i)?pv.h[i]*M+4:0):0):tp(i))});const ab=J.N[r.b];if(ab)gp=Math.max(gp,ph?35:39);
+   r.h.forEach((v,i)=>{if(v!=null)gp=Math.max(gp,pv?(pv.h[i]!=null?tp(i)-(pv.on.has(i)?pv.h[i]*M+4:0):0):tp(i))});const ab=J.N[r.b];gp=Math.max(gp,ab?ph?42:47:ph?27:32);
    y+=gp;r.on=on;pv=r;pos.push(y);
    let d='',p=null;const S=(x,h,m)=>{const Y=(y-h).toFixed(1),x1=x.toFixed(1);if(m)d+=`M${x1} ${y.toFixed(1)}`;else{const k=((p[0]+x)/2).toFixed(1);d+=`C${k} ${(y-p[1]).toFixed(1)} ${k} ${Y} ${x1} ${Y}`}p=[x,h]};
    r.h.forEach((v,i)=>{if(v==null)return;if(!i||r.h[i-1]==null)S(X(i)-st/2,0,1);S(X(i),v*M+1.5);if(i===n-1||r.h[i+1]==null){S(X(i)+st/2,0);d+='Z'}});
-   sh+=`<line x1="${x0}" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#fff" stroke-opacity=".07"/><path d="${d}" fill="url(#gr${id})"/>`;
-   if(cw)lb+=T(2,y-(ab?19:3),15,r.c,'#9ecbff','start');
-   const w=x0-10-cw,len=[...r.b].reduce((a,c)=>a+(c>'\u2e80'?.9:.62),0);lb+=T(x0-8,y-(ab?ph?17:19:3),Math.min(ph?15:18,w/len).toFixed(1),esc(r.b),'#fff','end');
-   if(ab){const l2=[...ab].reduce((a,c)=>a+(c>'\u2e80'?.9:c===' '?.3:.62),0);lb+=T(x0-8,y-3,Math.min(ph?12:13.5,w/l2).toFixed(1),esc(ab),'#b9c5d0','end')}
+   const y0=pos.length>1?pos[pos.length-2]:0;sh+=`${ri%2?'':`<rect y="${y0.toFixed(1)}" width="${W}" height="${(y-y0).toFixed(1)}" fill="#fff" opacity=".045"/>`}<line x1="0" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#4a5a69"/><path d="${d}" fill="url(#gr${id})"/>`;
+   if(cw)lb+=T(6,y-(ab?25:10),15,r.c,'#9ecbff','start');
+   const w=x0-10-cw,len=[...r.b].reduce((a,c)=>a+(c>'\u2e80'?.9:.62),0);lb+=T(x0-8,y-(ab?ph?23:25:ph?8:10),Math.min(ph?15:18,w/len).toFixed(1),esc(r.b),'#fff','end');
+   if(ab){const l2=[...ab].reduce((a,c)=>a+(c>'\u2e80'?.9:c===' '?.3:.62),0);lb+=T(x0-8,y-8,Math.min(ph?12:13,w/l2).toFixed(1),esc(ab),'#93a3b1','end')}
    let tx='';r.h.forEach((v,i)=>{if(v==null)return;const Y=y-v*M-1.5,hot=r.hot[i];if(hot&&(st>=19||on.has(i)||!o.few))lb+=`<circle cx="${X(i).toFixed(1)}" cy="${Y.toFixed(1)}" r="${st<19?3.2:5}" fill="#FFCB05" stroke="#161d25" stroke-width="1.5"/>`;
     if(on.has(i))tx+=T(Math.max(L+wd(i)/2-5,Math.min(X(i),W-wd(i)/2+2)),Y-(hot?8:5),hot?17:14.5,r.t[i],hot?'#FFCB05':'#fff','middle',' stroke="#161d25" stroke-width="3" paint-order="stroke"')});lb+=tx});
   const bl=(o.blank||[]).filter(i=>i>=s&&i<=e).map(i=>`<rect x="${(X(i-s)-st/2).toFixed(1)}" y="0" width="${st.toFixed(1)}" height="${y}" fill="#fff" opacity=".07"/>`).join('');
@@ -79,7 +79,7 @@ function chart(id,o){
   const hv=sv.querySelector('.hv'),pt=sv.querySelector('.pt'),bx=el.querySelector('.bx');
   if(nm)off();else{hv.setAttribute('x',geo.L+geo.st*i);hv.setAttribute('opacity','.1');bx.setAttribute('x',geo.L+geo.st*i);bx.setAttribute('width',geo.st);
   if(r.h[i]!=null){pt.setAttribute('cx',geo.X(i));pt.setAttribute('cy',geo.pos[k]-r.h[i]*geo.M-1.5);pt.setAttribute('opacity','1')}else pt.setAttribute('opacity','0')}
-  const t=$('tip');t.innerHTML=`${esc(r.b)}${J.N[r.b]?` <i>${esc(J.N[r.b])}</i>`:''}${nm?'':` · ${kn(o.keys[geo.s+i])} <b>${r.tip(i)}</b>`}${J.T&&J.T[r.b]?`<u>${esc(J.T[r.b])}</u>`:''}`;t.style.maxWidth=innerWidth-12+'px';t.style.left=0;t.style.display='block';const w=t.offsetWidth,q=t.offsetHeight;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>q+30?e.clientY-q-14:e.clientY+22)+'px'};
+  const t=$('tip');t.innerHTML=`${esc(r.b)}${J.N[r.b]?` <i>${esc(J.N[r.b])}</i>`:''}${nm?'':` · ${kn(o.keys[geo.s+i])} <b>${r.tip(i)}</b>`}${J.T&&J.T[r.b]?`<u${/^(비상장|상장 준비)/.test(J.T[r.b])?' class="no"':''}>${esc(J.T[r.b])}</u>`:''}`;t.style.maxWidth=innerWidth-12+'px';t.style.left=0;t.style.display='block';const w=t.offsetWidth,q=t.offsetHeight;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>q+30?e.clientY-q-14:e.clientY+22)+'px'};
  el.addEventListener('pointermove',hv);el.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&!dr)hv(e)});
  const off=()=>{$('tip').style.display='none';const h=el.querySelector('.hv');if(h){h.setAttribute('opacity','0');el.querySelector('.pt').setAttribute('opacity','0');if(!dr)el.querySelector('.bx').setAttribute('width','0')}};
  el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')off()});addEventListener('scroll',off,{passive:true});
