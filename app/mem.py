@@ -1,6 +1,7 @@
 """메모리 요금 줄이기(12/29): 디스크에서 읽은 파일이 메모리에 남는 것(페이지 캐시)도 Railway 는 쓴 메모리로 쳐서 돈을 받는다.
 
-DB(수백 MB)와 크롬 파일이 읽힌 채 남아 있었음 → 1분마다 보고 LIMIT 를 넘으면 비움.
+DB(수백 MB)와 크롬 파일이 읽힌 채 남아 있었음 → 1분마다 보고 LIMIT 를 넘으면 비움(돌고 있는 프로그램이 쓰는 조각은 빼고 셈).
+한 시간마다 메모리 갈래를 로그에 한 줄 남김 — 레일웨이 로그만 보고도 무엇이 늘었는지 알게.
 파일 내용은 디스크에 그대로 있고, 다음에 읽을 때 디스크에서 다시 읽을 뿐.
 
 - 누가 화면을 보고 있으면(최근 2분) DB 와 화면 자료는 그대로 둠 — 보는 동안 느려지지 않게.
@@ -16,7 +17,7 @@ from pathlib import Path
 from . import cache
 from .config import DB_PATH
 
-LIMIT = int(os.environ.get("KT_FILE_CACHE_MB", "40")) << 20   # 0 이면 끔
+LIMIT = int(os.environ.get("KT_FILE_CACHE_MB", "12")) << 20   # 0 이면 끔
 STAT = "/sys/fs/cgroup/memory.stat"
 _db_fd = [None]
 _bin = {"t": 0.0}   # 크롬 쪽 파일을 마지막으로 훑은 시각
@@ -28,7 +29,7 @@ def stat():
     try:
         with open(STAT) as f:
             d = dict(ln.split()[:2] for ln in f if ln.strip())
-        return {k: int(d[k]) for k in ("anon", "file", "slab") if k in d}
+        return {k: int(d[k]) for k in ("anon", "file", "file_mapped", "slab") if k in d}
     except (OSError, ValueError):
         return {}
 
@@ -70,6 +71,12 @@ def _drop(files):
             pass
 
 
+def drop_code():
+    """켤 때 한 번 읽은 파이썬 모듈(작은 파일 수천 개)·화면 틀·씨앗 자료."""
+    here = Path(__file__).resolve().parent.parent
+    _drop(f for r in (Path(os.__file__).parent, here / "app", here / "static", here / "seed") for f in r.rglob("*") if f.is_file())
+
+
 def trim():
     """glibc 가 풀어 둔 메모리를 운영체제에 돌려줌."""
     try:
@@ -80,7 +87,7 @@ def trim():
 
 def tick():
     st = stat()
-    if not LIMIT or st.get("file", 0) <= LIMIT or _browser_on():
+    if not LIMIT or st.get("file", 0) - st.get("file_mapped", 0) <= LIMIT or _browser_on():
         return False
     if time.time() - _bin["t"] > 600:   # 크롬을 쓴 쪽이 끝낼 때 스스로 비우므로(drop_cache) 여기선 가끔만 — 파일 수천 개를 훑는 일이라
         from .sources.tiktok import drop_cache
@@ -99,9 +106,13 @@ def _loop():
         time.sleep(60)
         n += 1
         try:
+            if n == 3:
+                drop_code()
             tick()
             if n % 5 == 0:
                 trim()
+            if n % 60 == 5:
+                print("mem(MB):", " ".join(f"{k} {v >> 20}" for k, v in stat().items()), flush=True)
         except Exception as e:
             print("mem:", type(e).__name__, e, flush=True)
 
