@@ -1989,6 +1989,13 @@ def dyget_state(full: int = 0):
     return {"state": dyget.STATE, "n": len(d), "words": d if full else {k: [v["at"], len(v["w"]), max(v["w"], default=None)] for k, v in d.items()}}
 
 
+@app.get("/api/dyget/words")
+def dyget_words(k: str = "rel"):
+    """점검용: 연관 검색어(rel)·고점 날 실제 검색어(spike). 읽기만."""
+    from . import dyget
+    return dyget._read(dyget.FS if k == "spike" else dyget.FR)
+
+
 @app.get("/api/douyin_brand")
 def douyin_brand_data(request: Request):
     from . import douyin_brand

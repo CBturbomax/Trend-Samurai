@@ -103,6 +103,11 @@ def _loop():
         except Exception as e:
             STATE.update(stop="오류", err=str(e)[:300])
             print("더우인 지수 오류", str(e)[:300], flush=True)
+        for f in (spikes, related):
+            try:
+                f()
+            except Exception as e:
+                STATE[f.__name__ + "_err"] = str(e)[:300]
         STATE["at"] = dt.datetime.utcnow().isoformat()[:16]
         time.sleep(86400)
 
@@ -110,3 +115,46 @@ def _loop():
 def start():
     if A._tok():
         threading.Thread(target=_loop, daemon=True, name="dyget").start()
+
+
+# ───────── 점검용: 사람들이 실제로 친 말(고점 날)과 연관 검색어 ─────────
+REL = LIST.with_name("dyword_rel.txt")
+FR, FS = F.with_name("dyrel.json"), F.with_name("dyspike.json")
+
+
+def _read(f):
+    try:
+        return json.loads(f.read_text())
+    except Exception:
+        return {}
+
+
+def spikes():
+    """이미 산 결과를 다시 읽어 낱말마다 고점 날의 실제 검색어를 모음(추가 요금 없음)."""
+    import requests
+    out = _read(FS)
+    runs = requests.get(f"{A.API}/acts/{ACTOR}/runs", headers=A._h(), params={"desc": 1, "limit": 50}, timeout=60).json()["data"]["items"]
+    for r in runs:
+        its = requests.get(f"{A.API}/datasets/{r['defaultDatasetId']}/items", headers=A._h(), timeout=120,
+                           params={"format": "json", "clean": "true", "fields": "type,keyword,spikes"}).json()
+        for i in its:
+            if i.get("type") == "keyword_series":
+                out[i["keyword"]] = [[s.get("date"), s.get("topQueries"), [v.get("title", "")[:40] for v in (s.get("topVideos") or [])[:3]]] for s in i.get("spikes") or []]
+    FS.write_text(json.dumps(out, ensure_ascii=False))
+    return len(out)
+
+
+def related():
+    """seed/dyword_rel.txt 의 낱말마다 연관 검색어(낱말당 0.00313달러). 무료 몫 안에서, 낱말마다 한 번만."""
+    while True:
+        d = _read(FR)
+        ws = [w for w in (l.strip() for l in open(REL, encoding="utf-8")) if w and w[0] != "#" and w not in d][:N]
+        used = A.usage_usd()
+        if not ws or used is None or used + .045 > CAP:
+            STATE.update(rel=len(d), rel_left=len(ws), used=used)
+            return
+        items, st, usd = A._run(ACTOR, {"mode": "related", "keywords": ws, "maxKeywords": N}, max_usd=.045, wait_s=600)
+        for w in ws:
+            d[w] = [i for i in items if str(i.get("keyword", "")).lower() == w.lower()] or [{"none": [str(i)[:200] for i in items][:2]}]
+        FR.write_text(json.dumps(d, ensure_ascii=False))
+        print("더우인 연관어", ws, st, usd, flush=True)
