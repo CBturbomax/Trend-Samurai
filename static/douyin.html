@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>더우인 브랜드 순위 · Trend Samurai</title><link rel="icon" href="/static/icon-64.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=42dot+Sans:wght@500;700;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#0f1419;color:#fff;font:500 16px/1.4 "42dot Sans","Noto Sans KR","Noto Sans CJK KR",sans-serif;color-scheme:dark}
+main{max-width:1092px;margin:auto;padding:22px 16px 40px}h1{font-size:32px;font-weight:800;margin:0}h2{font-size:27px;font-weight:800;margin:0}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}.top a{margin-left:auto;color:#9ecbff;text-decoration:none;border:1px solid #30363d;border-radius:6px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.g{display:flex;flex-wrap:wrap;gap:4px}.h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 14px;margin-bottom:8px}.c{display:flex;flex-wrap:wrap;gap:6px 14px}
+button{font:inherit;color:#c5cdd6;background:#0d1217;border:1px solid #2a3540;cursor:pointer;padding:8px 13px;font-weight:700;min-height:40px}button.on{background:#FFCB05;color:#111;border-color:#FFCB05}button:focus-visible{outline:2px solid #fff}
+#tab{margin-bottom:10px}#tab button{font-size:19px;padding:9px 24px}#tab button.on{background:#161d25;color:#FFCB05}
+section{background:#161d25;border:1px solid #2a3540;padding:18px;margin-top:16px}
+svg{display:block;width:100%;height:auto}svg text{font-family:inherit;font-weight:800;pointer-events:none}
+.d{position:sticky;top:0;z-index:4;background:#161d25;padding:6px 0 4px;border-bottom:1px solid #2a3540}.d svg{touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+footer{margin-top:12px;color:#c4ced6;font-size:14px}
+#tip{position:fixed;z-index:9;display:none;pointer-events:none;background:#0b0f13;border:1px solid #FFCB05;padding:7px 12px;font-weight:700;white-space:nowrap}#tip b{color:#FFCB05}
+[hidden]{display:none!important}
+@media(max-width:600px){main{padding:14px 8px 30px}h1{font-size:23px}h2{font-size:20px}section{padding:12px 6px}button{padding:6px 10px;font-size:14px;min-height:36px}#tab button{font-size:16px;padding:7px 16px}footer{font-size:13px}}
+</style></head><body><main>
+<div class="top"><h1>더우인 브랜드 순위</h1><a href="/">← 대시보드</a></div>
+<div class="g" id="tab"></div>
+<div id="v0"><div class="g" id="n"></div>
+<section><div class="h"><h2 id="t0"></h2><div class="c"><div class="g" id="u"></div><div class="g" id="o"></div></div></div><div id="c0">불러오는 중…</div></section><footer id="f0"></footer></div>
+<div id="v1" hidden>
+<section><div class="h"><h2>검색량 급등 (YoY, %)</h2></div><div id="c1"></div></section><footer id="f1"></footer>
+<section><div class="h"><h2>순위 급등 (위)</h2></div><div id="c2"></div></section><footer id="f2"></footer></div>
+</main><div id="tip"></div>
+<script>
+fetch('/api/douyin_brand').then(r=>{if(!r.ok)throw 0;return r.json()}).then(J=>{
+const $=i=>document.getElementById(i),phone=()=>innerWidth<=600,NS='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hh=v=>v?Math.pow((31-v)/30,2.6):null;   // 순위 → 산 높이(상위권 차이를 키움)
+const day=(t,p=0)=>{const q=new Date(t+'T00:00:00Z');q.setUTCDate(q.getUTCDate()+p);return `${q.getUTCFullYear()}.${q.getUTCMonth()+1}.${q.getUTCDate()}`};
+const kn=k=>k[4]==='-'?`${k.slice(2,4)}년 ${+k.slice(5)}월`:k;
+const T=(x,y,s,t,f='#fff',a='middle',e='')=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${s}" fill="${f}" text-anchor="${a}"${e}>${t}</text>`;
+const B=(k,l,v)=>l.map((t,i)=>`<button data-${k}="${i}" class="${i===v?'on':''}">${t}</button>`).join('');
+
+/* 산 모양 차트. o: {keys, rows(s,e), blank, sub}
+   rows → [{b 이름, c 업종, h:[0~1|null] 높이, t:[글자|null], hot:[노랑], pr:[작을수록 먼저 숫자를 씀], tip:i=>글}]  (보는 기간만큼) */
+function chart(id,o){
+ const el=$(id);let z=null,past=[],geo=null;
+ const full=()=>[o.from||0,o.to??o.keys.length-1];
+ function draw(){
+  if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.sub?(ph?0:72):0,x0=(ph?92:122)+cw,st=(W-x0-4)/n,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
+  const yl=ks.map((k,i)=>i&&(mon?k.endsWith('-01'):k[0]==='1')?`<line x1="${(L+st*i).toFixed(1)}" x2="${(L+st*i).toFixed(1)}" y1="0" y2="99999" stroke="#35424e"/>`:'').join('');
+  let H,g='';
+  if(mon){H=40;ks.forEach((k,i)=>{const mo=+k.slice(5);if(mo===1||(!i&&(13-mo)*st>46))if((n-i)*st>34)g+=T(X(i)-st/2+4,15,16,k.slice(0,4),'#fff','start');if(st>=17||mo%3===1)g+=T(X(i),34,14,mo+(st>=30?'월':''),'#dfe5ea')})}
+  else if(st>=34){H=24;ks.forEach((k,i)=>g+=T(X(i),17,14,k))}
+  else{H=44;ks.forEach((k,i)=>g+=`<text transform="translate(${X(i)+5} 40) rotate(-90)" font-size="14" fill="#fff">${k}</text>`)}
+  const dh=`<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="transparent"/><rect class="bx" y="0" height="${H}" width="0" fill="#FFCB05" opacity=".3"/>${yl}${g}</svg>`;
+  let y=2,pv=null,sh=`<defs><linearGradient id="gr${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B9BD5"/><stop offset="1" stop-color="#5B9BD5" stop-opacity=".3"/></linearGradient></defs>`,lb='';const pos=[];
+  R.forEach(r=>{
+   // 숫자: 자리가 되면 전부, 촘촘하면 마지막 달과 중요한 것부터 겹치지 않게
+   const wd=i=>String(r.t[i]).length*(r.hot[i]?9.6:8.4)+5,on=new Set;
+   const q=r.t.map((v,i)=>i).filter(i=>r.t[i]!=null).sort((a,b)=>(o.few?0:(b===n-1)-(a===n-1))||r.pr[a]-r.pr[b]||b-a);if(o.few&&q.length>1&&q.includes(n-1))q.splice(1,0,...q.splice(q.indexOf(n-1),1).filter(i=>i!==q[0]));if(o.few&&r.t[n-1]!=null&&!q.includes(n-1))q.unshift(n-1);
+   for(const i of q)if([...on].every(j=>Math.abs(i-j)*st>=(wd(i)+wd(j))/2))on.add(i);
+   // 줄 간격: 윗줄 산·숫자와 안 겹칠 만큼만
+   const tp=i=>r.h[i]*M+(on.has(i)?(r.hot[i]?23:17):3);let gp=Math.max(17,M*Math.max(...r.h.map(v=>v||0))+12);
+   r.h.forEach((v,i)=>{if(v!=null)gp=Math.max(gp,pv?(pv.h[i]!=null?tp(i)-(pv.on.has(i)?pv.h[i]*M+4:0):0):tp(i))});
+   y+=gp;r.on=on;pv=r;pos.push(y);
+   let d='',p=null;const S=(x,h,m)=>{const Y=(y-h).toFixed(1),x1=x.toFixed(1);if(m)d+=`M${x1} ${y.toFixed(1)}`;else{const k=((p[0]+x)/2).toFixed(1);d+=`C${k} ${(y-p[1]).toFixed(1)} ${k} ${Y} ${x1} ${Y}`}p=[x,h]};
+   r.h.forEach((v,i)=>{if(v==null)return;if(!i||r.h[i-1]==null)S(X(i)-st/2,0,1);S(X(i),v*M+1.5);if(i===n-1||r.h[i+1]==null){S(X(i)+st/2,0);d+='Z'}});
+   sh+=`<line x1="${x0}" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#fff" stroke-opacity=".07"/><path d="${d}" fill="url(#gr${id})"/>`;
+   if(cw)lb+=T(2,y-3,15,r.c,'#9ecbff','start');
+   const w=x0-10-cw,len=[...r.b].reduce((a,c)=>a+(c>'\u2e80'?.9:.62),0);lb+=T(x0-8,y-3,Math.min(ph?15:18,w/len).toFixed(1),esc(r.b),'#fff','end');
+   let tx='';r.h.forEach((v,i)=>{if(v==null)return;const Y=y-v*M-1.5,hot=r.hot[i];if(hot&&(st>=19||on.has(i)||!o.few))lb+=`<circle cx="${X(i).toFixed(1)}" cy="${Y.toFixed(1)}" r="${st<19?3.2:5}" fill="#FFCB05" stroke="#161d25" stroke-width="1.5"/>`;
+    if(on.has(i))tx+=T(Math.max(L+wd(i)/2-5,Math.min(X(i),W-wd(i)/2+2)),Y-(hot?8:5),hot?17:14.5,r.t[i],hot?'#FFCB05':'#fff','middle',' stroke="#161d25" stroke-width="3" paint-order="stroke"')});lb+=tx});
+  const bl=(o.blank||[]).filter(i=>i>=s&&i<=e).map(i=>`<rect x="${(X(i-s)-st/2).toFixed(1)}" y="0" width="${st.toFixed(1)}" height="${y}" fill="#fff" opacity=".07"/>`).join('');
+  el.innerHTML=`<div class="d">${dh}</div><div class="a"><svg viewBox="0 0 ${W} ${(y+6).toFixed(1)}"><rect width="${W}" height="${y+6}" fill="transparent"/>${bl}${yl}<rect class="hv" y="0" height="${y}" width="${st.toFixed(1)}" fill="#fff" opacity="0"/>${sh}${lb}<circle class="pt" r="6" fill="#FFCB05" stroke="#fff" stroke-width="2" opacity="0"/></svg></div>`;
+  geo={W,L,st,n,s,R,pos,M,X}}
+ const px=e=>{const b=el.querySelector('.d svg').getBoundingClientRect();return(e.clientX-b.left)/b.width*geo.W},ix=x=>Math.max(0,Math.min(geo.n-1,Math.floor((x-geo.L)/geo.st)));
+ // 날짜 줄 끌기: 왼→오 확대, 오→왼 바로 전 기간, 두 번 누르기 전체(다른 차트와 같은 방식)
+ let dr=null,tap=0;
+ el.addEventListener('pointerdown',e=>{if(!e.target.closest('.d'))return;e.preventDefault();el.setPointerCapture(e.pointerId);dr=[px(e),px(e)]});
+ el.addEventListener('pointermove',e=>{
+  if(dr){dr[1]=px(e);const b=el.querySelector('.bx');b.setAttribute('x',Math.min(...dr));b.setAttribute('width',Math.abs(dr[1]-dr[0]));return}
+  const sv=e.target.closest&&e.target.closest('.a svg');if(!sv||!geo)return off();
+  const b=sv.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*geo.W,y=(e.clientY-b.top)/b.width*geo.W;if(x<geo.L)return off();
+  const i=ix(x);let k=geo.pos.findIndex(p=>p>=y);if(k<0)k=geo.pos.length-1;const r=geo.R[k];if(!r)return off();
+  const hv=sv.querySelector('.hv'),pt=sv.querySelector('.pt'),bx=el.querySelector('.bx');
+  hv.setAttribute('x',geo.L+geo.st*i);hv.setAttribute('opacity','.1');bx.setAttribute('x',geo.L+geo.st*i);bx.setAttribute('width',geo.st);
+  if(r.h[i]!=null){pt.setAttribute('cx',geo.X(i));pt.setAttribute('cy',geo.pos[k]-r.h[i]*geo.M-1.5);pt.setAttribute('opacity','1')}else pt.setAttribute('opacity','0');
+  const t=$('tip');t.innerHTML=`${esc(r.b)} · ${kn(o.keys[geo.s+i])} <b>${r.tip(i)}</b>`;t.style.display='block';const w=t.offsetWidth;t.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX-w/2))+'px';t.style.top=(e.clientY>70?e.clientY-52:e.clientY+22)+'px'});
+ const off=()=>{$('tip').style.display='none';const h=el.querySelector('.hv');if(h){h.setAttribute('opacity','0');el.querySelector('.pt').setAttribute('opacity','0');if(!dr)el.querySelector('.bx').setAttribute('width','0')}};
+ el.addEventListener('pointerleave',off);
+ el.addEventListener('pointerup',()=>{if(!dr)return;const[a,b]=dr;dr=null;
+  if(Math.abs(b-a)<8){const t=Date.now();if(t-tap<400){tap=0;past=[];z=full();draw()}else tap=t;return}
+  if(b>a){const i=ix(a),j=ix(b);if(j-i>=2){past.push(z);z=[geo.s+i,geo.s+j]}}else z=past.pop()||full();draw()});
+ el.addEventListener('pointercancel',()=>{dr=null;draw()});
+ return{draw,set(p){o=p;z=null;past=[];draw()}}}
+
+/* ── 1. 전체 순위: 업종 하나의 모든 브랜드 ── */
+const CATS=Object.keys(J.D);let tab=0,cat=CATS[0],u=1,all=1;
+const rank=(b,p,c)=>({b,c,p,h:p.map(hh),t:p.map(v=>v||null),hot:p.map(v=>v>0&&v<=3),pr:p.map(v=>v||99),tip:i=>p[i]?p[i]+'위':'30위 밖'});
+function rows0(s,e){const m=J.D[cat],R=[];for(const b in m){const p=m[b][u].slice(s,e+1),v=p.filter(Boolean);if(!v.length)continue;
+  const best=Math.min(...v),now=p[p.length-1]||99;if(best>10||!(all||best<=3||now<=10))continue;let l=-1;p.forEach((x,i)=>{if(x&&x<=10)l=i});R.push({...rank(b,p),l,best,now})}
+ return R.sort((a,b)=>(a.now<=10?a.now:99)-(b.now<=10?b.now:99)||b.l-a.l||a.best-b.best||a.now-b.now)}   // 지금 10위 안은 순위순, 그 아래는 최근까지 10위 안에 있던 순
+const ends=(ls)=>{let a=1e9,b=-1;ls.forEach(l=>l.forEach((v,i)=>{if(v){a=Math.min(a,i);b=Math.max(b,i)}}));return[a,b]};
+const C0=chart('c0',{keys:J.K[1],rows:()=>[]}),C1=chart('c1',{keys:J.K[1],rows:()=>[]}),C2=chart('c2',{keys:J.K[1],rows:()=>[]});
+function view0(){const I=J.B[cat],[a,b]=ends(Object.values(J.D[cat]).map(v=>v[u]));
+ $('n').innerHTML=CATS.map(k=>`<button data-c="${k}" class="${k===cat?'on':''}">${k}</button>`).join('');$('t0').textContent=cat+' 브랜드 순위 (위)';$('u').innerHTML=B('u',['분기','월'],u);$('o').innerHTML=B('o',['핵심','전체 브랜드'],all);
+ C0.set({keys:J.K[u],from:a,to:b,blank:I.blank[u],rows:rows0});
+ $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · 한 번이라도 10위 안에 든 브랜드 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위 · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
+
+/* ── 2. 급등: 최근 석 달을 1년 전 같은 석 달과 견줌 ── */
+const avg=l=>l.reduce((a,b)=>a+b,0)/l.length;
+function view1(){
+ // 검색량
+ const K=J.S.K,S=[];for(const b in J.S.D){const a=J.S.D[b];let e=K.length-1;const y=a.map((v,i)=>i<12||v==null||a[i-12]==null||a[i-12]<500?null:Math.round((v/a[i-12]-1)*100));
+  const now=a.slice(e-2,e+1),old=a.slice(e-14,e-11);if([...now,...old].some(v=>v==null)||avg(old)<500)continue;const g=avg(now)/avg(old)-1;if(g>=.3)S.push({b,a,y,g})}
+ S.sort((a,b)=>b.g-a.g);
+ if(S.length)C1.set({few:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.slice(0,25).map(r=>{const a=r.a.slice(s,e+1),y=r.y.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0));
+   return{b:r.b,h:a.map(v=>v==null?null:v/mx),t:y.map(v=>v==null?null:Math.min(v,999)),hot:y.map(v=>v!=null&&v>=50),pr:a.map(v=>-(v||0)),tip:i=>a[i]==null?'자료 없음':`하루 ${a[i]>=10000?Math.round(a[i]/10000)+'만':a[i].toLocaleString()}${y[i]==null?'':` · YoY ${y[i]>0?'+':''}${y[i]}%`}`}})});
+ else $('c1').textContent='자료 준비 중';
+ $('f1').textContent=`산 높이는 검색량(브랜드마다 자기 최고치 기준), 숫자는 YoY(999 넘으면 999), 노란색은 50% 이상 · 최근 석 달 검색량이 1년 전보다 30% 이상 늘어난 순 · 등록한 검색어 ${Object.keys(J.S.D).length}개 기준 · 자료: 더우인 지수${J.S.last?` (~${day(J.S.last,6)})`:''}`;
+ // 순위
+ const R=[];let last='';for(const c of CATS){const m=J.D[c],[,e]=ends(Object.values(m).map(v=>v[1]));if(J.B[c].last>last)last=J.B[c].last;
+  const ok=i=>!J.B[c].blank[1].includes(i),g=[];for(let i=e;i>=12&&g.length<3;i--)if(ok(i)&&ok(i-12))g.push(i);if(g.length<3)continue;
+  for(const b in m){const p=m[b][1],now=avg(g.map(i=>p[i]||31)),old=avg(g.map(i=>p[i-12]||31));if(now<=15&&old-now>=8)R.push({b,c,p,now,old,s:hh(now)-hh(old)})}}
+ R.sort((a,b)=>b.s-a.s);const top=R.slice(0,30),[,e2]=ends(top.map(r=>r.p));
+ C2.set({sub:1,keys:J.K[1],to:e2,rows:(s,e)=>top.map(r=>rank(r.b,r.p.slice(s,e+1),r.c))});
+ $('f2').textContent=`13개 업종을 모아, 최근 석 달 평균 순위가 1년 전보다 많이 오른 순(지금 15위 안, 8계단 이상) · 노란 점은 3위 안, 빈 곳은 30위 밖 · 자료: 더우인 브랜드 순위 (~${day(last,6)})`}
+
+function go(){$('tab').innerHTML=B('t',['전체 순위','급등 브랜드'],tab);$('v0').hidden=tab!==0;$('v1').hidden=tab!==1;tab?view1():view0()}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.t){tab=+d.t;try{history.replaceState(0,'',tab?'#up':location.pathname)}catch(x){}}else if(d.c)cat=d.c;else if(d.u)u=+d.u;else if(d.o)all=+d.o;go()});
+if(location.hash==='#up')tab=1;
+let w=phone();addEventListener('resize',()=>{if(innerWidth>50&&phone()!==w){w=!w;go()}});go();
+}).catch(e=>{console.error(e);document.getElementById('c0').textContent='불러오지 못했어요. 잠시 뒤 새로 고침해 주세요.'});
+</script></body></html>

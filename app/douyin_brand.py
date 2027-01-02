@@ -1,0 +1,223 @@
+"""더우인 브랜드 화면(/douyin) 자료: 업종별 주간 순위(업종마다 30위까지) + 등록한 검색어의 검색량.
+
+- 순위 2021-01 ~ 2026-11 첫 주: seed/douyin_brand.json.gz (공개 기록 SnailDev/douyin-hot-hub 를 주마다 하나로 정리)
+- 그 뒤: 서버가 하루 한 번 더우인 앱의 순위 주소를 받아 새 주만 dy_brand 에 적음(로그인·비용 없음). 사이에 빠진 주는 한 번만 다시 물어봄.
+- 화면에는 분기·월로 평균 내어 다시 매긴 순위만 보냄. 못 받은 기간은 비워 둠(blank).
+- 이름: seed/dybrand_ko.tsv(중국어→한글), 없으면 seed/zh_hangul.txt(한자 소리)로 적음.
+- 검색량: trends_w 의 더우인 지수(주간)를 월평균으로.
+"""
+import collections
+import datetime as dt
+import gzip
+import json
+import re
+import threading
+import time
+import traceback
+
+import requests
+
+from . import config as C
+from .db import q, x
+
+BASE = "https://aweme.snssdk.com/aweme/v1/hotsearch/brand/billboard/"
+PARAMS = {"device_platform": "android", "version_name": "13.2.0", "version_code": "130200", "aid": "1128"}
+HEAD = {"User-Agent": "okhttp3"}
+CATS = {"美妆": (12, "화장품"), "食品饮料": (14, "식음료"), "餐饮": (32, "외식"), "服饰鞋帽": (16, "옷·신발"), "奢侈品": (34, "명품"),
+        "母婴": (20, "유아·완구"), "家用电器": (28, "가전"), "日化": (13, "생활용품"), "大健康": (27, "건강"), "手机": (11, "휴대폰"),
+        "汽车": (10, "자동차"), "游戏": (999, "게임"), "酒旅": (21, "여행")}
+SEED = C.ROOT / "seed"
+GAP = 2
+KEEP = 6 * 3600   # 만든 답을 다시 쓰는 시간
+LOCK = threading.Lock()
+_OUT = [None, 0]
+
+
+def init():
+    x("CREATE TABLE IF NOT EXISTS dy_brand(cat TEXT, week TEXT, names TEXT, at TEXT, PRIMARY KEY(cat, week))")
+
+
+def parse(j):
+    """응답 → (주 시작일, [이름…순위대로]). 모양이 다르면 ValueError."""
+    week = str((j.get("weekly_info") or {}).get("start_date") or "")
+    if not dt.date(2021, 1, 1) < dt.date.fromisoformat(week) <= dt.date.today():
+        raise ValueError("주 날짜가 이상함 " + week)
+    names = [str(b["name"]).strip() for b in sorted(j.get("brand_list") or [], key=lambda b: b.get("rank") or 99)]
+    if len(names) < 10 or not all(names):
+        raise ValueError(f"브랜드 {len(names)}개뿐")
+    return week, names[:30]
+
+
+def fetch(cid, week=None):
+    r = requests.get(BASE, params={**PARAMS, "category_id": cid, **({"start_date": week} if week else {})}, headers=HEAD, timeout=25)
+    r.raise_for_status()
+    return parse(r.json())
+
+
+def _save(cat, week, names):
+    return x("INSERT OR IGNORE INTO dy_brand VALUES(?,?,?,?)", (cat, week, json.dumps(names, ensure_ascii=False), dt.datetime.utcnow().isoformat()[:19])).rowcount
+
+
+def _meta(k, v=None):
+    if v is not None:
+        x("INSERT OR REPLACE INTO meta VALUES(?,?,?)", (k, json.dumps(v, ensure_ascii=False), time.time()))
+        return v
+    r = q("SELECT value FROM meta WHERE key=?", (k,))
+    return json.loads(r[0]["value"]) if r else None
+
+
+def update():
+    """업종마다 지금 순위를 받고, 사이에 빠진 주를 메움."""
+    if not LOCK.acquire(blocking=False):
+        return {"busy": True}
+    try:
+        init()
+        new, errs, got = 0, [], {}
+        for cat, (cid, _) in CATS.items():
+            try:
+                got[cat], names = fetch(cid)
+                new += _save(cat, got[cat], names)
+            except Exception as e:
+                errs.append(f"{cat}: {type(e).__name__} {str(e)[:80]}")
+            time.sleep(GAP)
+        if got:   # 빠진 주: 날짜를 넣어 물어보고, 답의 날짜가 물어본 주와 같을 때만 적음. 한 번 물어본 주는 다시 묻지 않음
+            tried = set(_meta("dybrand:tried") or [])
+            last = dt.date.fromisoformat(max(got.values()))
+            have = {(c, w) for c, ws in _weeks().items() for w in ws}
+            for w in [(last - dt.timedelta(days=7 * i)).isoformat() for i in range(1, 13)]:
+                miss = [c for c in got if (c, w) not in have]
+                if not miss or w in tried:
+                    continue
+                for i, cat in enumerate(miss):
+                    time.sleep(GAP)
+                    try:
+                        gw, names = fetch(CATS[cat][0], w)
+                    except Exception:
+                        gw = None
+                    if gw == w:
+                        new += _save(cat, gw, names)
+                    elif i == 0:   # 첫 업종부터 지난 주를 안 주면 나머지도 안 줌
+                        break
+                tried.add(w)
+            _meta("dybrand:tried", sorted(tried)[-60:])
+        return _meta("dybrand:state", {"at": dt.datetime.utcnow().isoformat()[:16], "week": max(got.values(), default=None), "ok": len(got), "new": new, "errs": errs})
+    finally:
+        LOCK.release()
+        _OUT[0] = None
+
+
+def _weeks():
+    d = json.loads(gzip.decompress((SEED / "douyin_brand.json.gz").read_bytes()))
+    n = d["names"]
+    w = {c: {k: [n[i] for i in v] for k, v in ws.items()} for c, ws in d["weeks"].items()}
+    for r in q("SELECT cat, week, names FROM dy_brand"):
+        w.setdefault(r["cat"], {})[r["week"]] = json.loads(r["names"])
+    return w
+
+
+def _namer():
+    ko, same, snd = {}, {}, {}
+    for line in open(SEED / "dybrand_ko.tsv", encoding="utf-8"):
+        p = line.rstrip("\n").split("\t")
+        if len(p) == 2 and not line.startswith("#"):
+            (same if p[1].startswith("=") else ko)[p[0]] = p[1].lstrip("=")
+    for line in open(SEED / "zh_hangul.txt", encoding="utf-8"):
+        h, cs = line.rstrip("\n").split("\t")
+        snd.update(dict.fromkeys(cs, h))
+
+    def name(z):
+        z = same.get(z, z)
+        if z in ko:
+            return ko[z]
+        zh = re.findall(r"[\u4e00-\u9fff]", z)
+        return "".join(snd.get(c, "") for c in zh) or re.sub(r"[\u4e00-\u9fff]", "", z).strip() or "이름 모름"
+    return name
+
+
+def _month(w):
+    return "2021-01" if w < "2021" else w[:7]
+
+
+def _quarter(w):
+    m = _month(w)
+    return f"{(int(m[5:]) + 2) // 3}Q{m[2:4]}"
+
+
+def _months(a, b):
+    return [m for y in range(int(a[:4]), int(b[:4]) + 1) for m in (f"{y}-{i:02d}" for i in range(1, 13)) if a <= m <= b]
+
+
+def _ranks():
+    W, name = _weeks(), _namer()
+    M = _months("2021-01", _month(max(max(v) for v in W.values())))
+    Q = list(dict.fromkeys(_quarter(m + "-01") for m in M))
+    D, B = {}, {}
+    for cat, (_, title) in CATS.items():
+        ws, rows, blank = W.get(cat), {}, []
+        if not ws:
+            continue
+        for u, (keys, f) in enumerate(((Q, _quarter), (M, _month))):
+            by = collections.defaultdict(list)
+            for w, names in ws.items():
+                r = {}
+                for i, z in enumerate(names):
+                    r.setdefault(name(z), i + 1)
+                by[f(w)].append(r)
+            for i, k in enumerate(keys):
+                rs = by.get(k, [])
+                avg = {b: sum(r.get(b, 31) for r in rs) / len(rs) for b in {b for r in rs for b in r}}
+                for n, b in enumerate(sorted(avg, key=lambda b: (avg[b], b))[:30]):
+                    rows.setdefault(b, [[0] * len(Q), [0] * len(M)])[u][i] = n + 1
+            on = [i for i, k in enumerate(keys) if by.get(k)]
+            blank.append([i for i in range(on[0], on[-1]) if i not in on])
+        D[title] = {b: v for b, v in rows.items() if any(0 < n <= 10 for s in v for n in s)}
+        B[title] = {"blank": blank, "from": min(ws), "last": max(ws)}
+    return {"D": D, "K": [Q, M], "B": B}
+
+
+def _search():
+    """등록한 검색어의 하루 평균 검색량, 월별(2020-01부터 — 2021년 YoY 계산용)."""
+    ko = {}
+    for line in open(SEED / "dyword_ko.tsv", encoding="utf-8"):
+        p = line.rstrip("\n").split("\t")
+        if len(p) == 2 and not line.startswith("#"):
+            ko[p[0]] = p[1]
+    by = collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in q("SELECT keyword_id k, week, value FROM trends_w WHERE gprop='douyin' AND geo='CN' AND partial=0 AND week>='2020' AND value IS NOT NULL"):
+        by[r["k"]][r["week"][:7]].append(r["value"])
+    if not by:
+        return {"K": [], "D": {}, "last": None}
+    K = _months("2020-01", max(max(v) for v in by.values()))
+    D = {}
+    for r in q("SELECT id, name FROM keywords"):
+        if r["id"] not in by:
+            continue
+        z = json.loads((q("SELECT value FROM meta WHERE key=?", (f"zh:{r['id']}",)) or [{"value": "{}"}])[0]["value"] or "{}")
+        v = by[r["id"]]
+        D[ko.get(z.get("term")) or z.get("ko") or r["name"]] = [round(sum(v[m]) / len(v[m])) if m in v else None for m in K]
+    return {"K": K, "D": D, "last": q("SELECT MAX(week) w FROM trends_w WHERE gprop='douyin' AND geo='CN' AND partial=0")[0]["w"]}
+
+
+def build():
+    return {**_ranks(), "S": _search(), "state": _meta("dybrand:state")}
+
+
+def packed(pack):
+    if not _OUT[0] or time.time() - _OUT[1] > KEEP:
+        init()
+        _OUT[:] = [pack(json.dumps(build(), ensure_ascii=False, separators=(",", ":")).encode()), time.time()]
+    return _OUT[0]
+
+
+def _loop():
+    time.sleep(60)
+    while True:
+        try:
+            print("dybrand", update(), flush=True)
+        except Exception:
+            traceback.print_exc()
+        time.sleep(24 * 3600)
+
+
+def start():
+    threading.Thread(target=_loop, daemon=True, name="dybrand").start()

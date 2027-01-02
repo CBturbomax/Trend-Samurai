@@ -67,6 +67,7 @@ def _boot_run(box):
     except Exception as e:
         print("douyin import 실패", e, flush=True)
     from . import douyin_tags; douyin_tags.start()   # 더우인 화제 누적 조회수, 하루 1번
+    from . import douyin_brand; douyin_brand.start()   # 더우인 업종별 브랜드 순위(주간), 하루 1번
     from . import douyin_index; douyin_index.start()   # 抖音指数 로그인 쿠키(DOUYIN_COOKIE) 확인, 6시간마다
     from . import tg_douyin; tg_douyin.start()   # 더우인 차트 사진을 텔레그램으로(한 묶음에 한 번만)
     from . import monid; monid.start()   # 모니드 무료 소셜 API(레딧·틱톡·유튜브 글)
@@ -1947,6 +1948,18 @@ def topics_state():
 def joint_state(geo: str = "WW"):
     """점검용: 크기 비교로 이어진 키워드 수, 키워드별 크기, 예전 묶음 결과와 비교."""
     return joint.state(geo if geo in joint.GEOS else "WW")
+
+
+# ── 더우인 브랜드 순위(업종 전체·급등) ───────────────────
+@app.get("/douyin")
+def douyin_page():
+    return FileResponse(C.ROOT / "static" / "douyin.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/douyin_brand")
+def douyin_brand_data(request: Request):
+    from . import douyin_brand
+    return _packed(request, *douyin_brand.packed(_pack), "application/json")
 
 
 # ── 추가 후보 ──────────────────────────────────────────
