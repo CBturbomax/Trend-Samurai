@@ -1333,6 +1333,19 @@ def monid_series(k: str = ""):
     return {"spent": r["spent"], "out": {n: v for n, v in r["out"].items() if k in n}}
 
 
+@app.get("/api/monid/charts")
+def monid_charts():
+    from . import monid_paid
+    return monid_paid.charts()
+
+
+@app.get("/ai")
+def ai_page():
+    """AI 답변 속 브랜드 언급·팟캐스트 광고 시안(주소를 아는 사람만 보는 시험 화면)."""
+    from . import monid_paid
+    return Response(monid_paid.page(), media_type="text/html; charset=utf-8")
+
+
 @app.get("/api/monid/find")
 def monid_find(q: str, skip: str = "", n: int = 60, desc: int = 0):
     """모니드 도구 이름·가격 찾기(받아 둔 목록에서만, q=낱말|낱말)."""

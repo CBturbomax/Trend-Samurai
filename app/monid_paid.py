@@ -104,3 +104,81 @@ def state():
 def start():
     if M.key():
         threading.Thread(target=jobs, daemon=True, name="monidpaid").start()
+
+
+COL = {"메디큐브": "#FFCB05", "아누아": "#70C1B3", "바이오던스": "#B39DDB", "로드": "#5B9BD5", "세라비": "#E6ECF1",
+       "힘스": "#70C1B3", "집리크루터": "#FFCB05", "인디드": "#5B9BD5", "베터헬프": "#B39DDB", "쇼피파이": "#E6ECF1"}
+
+
+def charts():
+    """화면용: 차트 네 개의 값. 이번 달(덜 찬 달)과 모든 브랜드가 0인 달(자료 회사가 못 모은 달)은 비움."""
+    import datetime as dt
+    from . import joint
+    out, now = M.get("mpaid:out", {}), dt.date.today().strftime("%Y-%m")
+    ai = {}
+    for n in BRANDS:
+        v = (out.get(f"AI {n}") or {}).get("v")
+        rows = []
+
+        def walk(o):
+            if isinstance(o, dict):
+                if "year" in o and "month" in o and "metrics" in o:
+                    rows.append((f"{o['year']}-{int(o['month']):02d}", (o["metrics"] or {}).get("mentions") or 0))
+                else:
+                    [walk(w) for w in o.values()]
+            elif isinstance(o, list):
+                [walk(w) for w in o]
+        walk(v)
+        ai[n] = {m: c for m, c in rows if m < now}
+    ms = sorted({m for a in ai.values() for m in a if any(b.get(m) for b in ai.values())})
+    ai = {n: {m: a.get(m, 0) for m in ms} for n, a in ai.items()}
+    ads = {}
+    for n in ADS:
+        d = ((out.get(f"광고 {n}") or {}).get("v") or {}).get("d")
+        pts = {}
+
+        def pick(o):
+            if isinstance(o, dict):
+                if "label" in o and "episode_count" in o:
+                    m = dt.datetime.strptime(o["label"], "%b %Y").strftime("%Y-%m")
+                    if m < now:
+                        pts[m] = o["episode_count"]
+                else:
+                    [pick(w) for w in o.values()]
+            elif isinstance(o, list):
+                [pick(w) for w in o]
+        pick(d)
+        ads[n] = pts
+    en = {"메디큐브": "medicube", "아누아": "anua", "바이오던스": "biodance", "로드": "rhode", "세라비": "cerave"}
+    js = joint.get(list(en.values()), "US", ask=False)["series"]
+    g = {}
+    for n, k in en.items():
+        by = {}
+        for w, v in (js.get(k) or {}).items():
+            by.setdefault(w[:7], []).append(v)
+        g[n] = {m: sum(v) / len(v) for m, v in by.items() if ms and ms[0] <= m < now}
+    rel = lambda d: {n: {m: round(v / d["세라비"][m] * 100, 2) for m, v in s.items() if d.get("세라비", {}).get(m)} for n, s in d.items() if n != "세라비"}
+    return [{"t": "챗지피티 답변 속 언급 · 세라비 100번당", "u": "(단위: 번)", "s": rel(ai), "src": "데이터포SEO"},
+            {"t": "구글 검색량 · 세라비를 100으로", "u": "(단위: 지수)", "s": rel(g), "src": "구글 트렌드"},
+            {"t": "챗지피티 답변 속 언급 횟수", "u": "(단위: 번)", "s": ai, "src": "데이터포SEO"},
+            {"t": "팟캐스트 광고가 붙은 에피소드 수", "u": "(단위: 편)", "s": ads, "src": "팟스캔"}]
+
+
+def page(data=None):
+    import re
+    from . import insta
+    h = insta.page(None)
+    h = h.replace("k>4?680:k>1?470:420", "k>1?470:420")
+    a, b = h.index("let IG=null;"), h.index("addEventListener('resize',()=>render());")
+    lab = h[h.index("/* 숫자: 달마다"):h.index("if(IG)render();else")]
+    lab = lab.replace("['ig-v','ig-a','ig-n']", "CS.map((c,i)=>'c'+i)")
+    js = """
+let CS=__DATA__;const COL=__COL__;
+render=function(){zc=0;if(!CS)return;S.tab='ig';CS=CS.filter(c=>Object.values(c.s).some(p=>Object.keys(p).length));
+  setH($('#result'),CS.map((c,i)=>{const ks=[...new Set(Object.values(c.s).flatMap(s=>Object.keys(s)))].sort(),a=[];if(!ks.length)return '';
+    for(let y=+ks[0].slice(0,4),m=+ks[0].slice(5),e=ks[ks.length-1];;m++){if(m>12){m=1;y++}const k=y+'-'+String(m).padStart(2,'0');a.push(k);if(k>=e)break}
+    return chart('c'+i,{daily:true,months:a,cur:null,source:c.src,title:c.t,desc:c.u,series:Object.entries(c.s).map(([n,p])=>({name:n,color:COL[n],pts:p}))})}).join('')
+   +'<div class="cnote">챗지피티 26년 7월은 다섯 브랜드 모두 값이 없어 빈칸 · 미국 기준</div>')};
+""" + lab + "if(CS)render();else api('/api/monid/charts').then(r=>{CS=r;render()});\n"
+    js = js.replace("__DATA__", json.dumps(data, ensure_ascii=False) if data else "null").replace("__COL__", json.dumps(COL, ensure_ascii=False))
+    return h[:a] + js + h[b:]
