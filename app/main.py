@@ -69,6 +69,7 @@ def _boot_run(box):
     from . import douyin_tags; douyin_tags.start()   # 더우인 화제 누적 조회수, 하루 1번
     from . import douyin_index; douyin_index.start()   # 抖音指数 로그인 쿠키(DOUYIN_COOKIE) 확인, 6시간마다
     from . import monid; monid.start()   # 모니드 무료 소셜 API(레딧·틱톡·유튜브 글)
+    from . import gmaps; gmaps.start()   # 구글 지도 매장 리뷰 시험(에이피파이 무료 크레딧)
     from . import monid_paid; monid_paid.start()   # 유료 시계열 시험(합계 0.70달러까지)
     baidu.start()   # 바이두 지수(중국 검색): 중국어 검색어가 있는 키워드만, 주 1번. 쿠키(BAIDU_COOKIE) 없으면 쉼
     if not C.PULLPUSH_ENABLED:
@@ -1331,6 +1332,12 @@ def monid_series(k: str = ""):
     from . import monid_paid
     r = monid_paid.state()
     return {"spent": r["spent"], "out": {n: v for n, v in r["out"].items() if k in n}}
+
+
+@app.get("/api/gmaps")
+def gmaps_table():
+    from . import gmaps
+    return gmaps.table()
 
 
 @app.get("/api/monid/charts")
