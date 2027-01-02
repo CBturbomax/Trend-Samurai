@@ -4,13 +4,14 @@
 - 그 뒤: 서버가 하루 한 번 더우인 앱의 순위 주소를 받아 새 주만 dy_brand 에 적음(로그인·비용 없음). 사이에 빠진 주는 한 번만 다시 물어봄.
 - 화면에는 분기·월로 평균 내어 다시 매긴 순위만 보냄. 못 받은 기간은 비워 둠(blank).
 - 이름·짧은 설명: seed/dybrand_ko.tsv(중국어→친숙한 이름, 설명), 없으면 seed/zh_hangul.txt(한자 소리)로 적음.
-- 검색량: trends_w 의 더우인 지수(주간)를 월평균으로.
+- 검색량: trends_w 의 더우인 지수(주간) + seed/douyin_words.json.gz(급등 화면에서만 쓰는 검색어)를 월평균으로.
 """
 import collections
 import datetime as dt
 import gzip
 import json
 import re
+import statistics
 import threading
 import time
 import traceback
@@ -176,26 +177,43 @@ def _ranks():
 
 
 def _search():
-    """등록한 검색어의 하루 평균 검색량, 월별(2020-01부터 — 2021년 YoY 계산용)."""
-    ko = {}
+    """급등 검색어의 하루 평균 검색량, 월별(2020-01부터 — 2021년 YoY 계산용).
+    G = 최근 13주 중간값 / 1년 전 같은 13주 중간값 - 1. 중간값이라 한두 주 튄 것은 안 잡힘. 1년 전이 500 미만이면 없음."""
+    info = {}
     for line in open(SEED / "dyword_ko.tsv", encoding="utf-8"):
         p = line.rstrip("\n").split("\t")
         if len(p) >= 2 and not line.startswith("#"):
-            ko[p[0]] = p[1]
-    by = collections.defaultdict(lambda: collections.defaultdict(list))
-    for r in q("SELECT keyword_id k, week, value FROM trends_w WHERE gprop='douyin' AND geo='CN' AND partial=0 AND week>='2020' AND value IS NOT NULL"):
-        by[r["k"]][r["week"][:7]].append(r["value"])
-    if not by:
-        return {"K": [], "D": {}, "last": None}
-    K = _months("2020-01", max(max(v) for v in by.values()))
-    D = {}
+            info[p[0]] = (p[1], p[3] if len(p) > 3 else "")
+    f = SEED / "douyin_words.json.gz"   # 키워드로 등록하지 않고 여기서만 쓰는 검색어(주간)
+    W = {z: dict(v) for z, v in json.loads(gzip.decompress(f.read_bytes())).items()} if f.exists() else {}
+    by = collections.defaultdict(dict)
+    for r in q("SELECT keyword_id k, week, value FROM trends_w WHERE gprop='douyin' AND geo='CN' AND partial=0 AND value IS NOT NULL"):
+        by[r["k"]][r["week"]] = r["value"]
+    ko = {}
     for r in q("SELECT id, name FROM keywords"):
-        if r["id"] not in by:
-            continue
-        z = json.loads((q("SELECT value FROM meta WHERE key=?", (f"zh:{r['id']}",)) or [{"value": "{}"}])[0]["value"] or "{}")
-        v = by[r["id"]]
-        D[ko.get(z.get("term")) or z.get("ko") or r["name"]] = [round(sum(v[m]) / len(v[m])) if m in v else None for m in K]
-    return {"K": K, "D": D, "last": q("SELECT MAX(week) w FROM trends_w WHERE gprop='douyin' AND geo='CN' AND partial=0")[0]["w"]}
+        if r["id"] in by:
+            z = json.loads((q("SELECT value FROM meta WHERE key=?", (f"zh:{r['id']}",)) or [{"value": "{}"}])[0]["value"] or "{}")
+            t = z.get("term") or r["name"]
+            W[t] = {**W.get(t, {}), **by[r["id"]]}
+            ko[t] = z.get("ko") or r["name"]
+    W = {z: v for z, v in W.items() if v}
+    if not W:
+        return {"K": [], "D": {}, "G": {}, "C": {}, "last": None}
+    last = max(max(v) for v in W.values())
+    K = _months("2020-01", last[:7])
+    wk = [(dt.date.fromisoformat(last) - dt.timedelta(days=7 * i)).isoformat() for i in range(65)]
+    D, G, cats = {}, {}, {}
+    for z, v in W.items():
+        name, cats_ = info.get(z, (ko.get(z, ""), ""))
+        m = collections.defaultdict(list)
+        for w, n in v.items():
+            m[w[:7]].append(n)
+        D[name] = [round(sum(m[k]) / len(m[k])) if k in m else None for k in K]
+        cats[name] = cats_
+        now, old = ([v[w] for w in s if w in v] for s in (wk[:13], wk[52:]))
+        if len(now) >= 10 and len(old) >= 10 and statistics.median(old) >= 500:
+            G[name] = round(statistics.median(now) / statistics.median(old) - 1, 3)
+    return {"K": K, "D": D, "G": G, "C": cats, "last": last}
 
 
 def _about():
@@ -204,7 +222,7 @@ def _about():
     for f in ("dyword_ko.tsv", "dybrand_ko.tsv"):
         for line in open(SEED / f, encoding="utf-8"):
             p = line.rstrip("\n").split("\t")
-            if len(p) == 3 and not line.startswith("#"):
+            if len(p) >= 3 and p[2] and not line.startswith("#"):
                 d[p[1]] = p[2]
     return d
 

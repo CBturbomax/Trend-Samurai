@@ -107,13 +107,13 @@ function view0(){const I=J.B[cat],[a,b]=ends(Object.values(J.D[cat]).map(v=>v[u]
 const avg=l=>l.reduce((a,b)=>a+b,0)/l.length;
 function view1(){
  // 검색량
- const K=J.S.K,S=[];for(const b in J.S.D){const a=J.S.D[b];let e=K.length-1;const y=a.map((v,i)=>i<12||v==null||a[i-12]==null||a[i-12]<500?null:Math.round((v/a[i-12]-1)*100));
-  const now=a.slice(e-2,e+1),old=a.slice(e-14,e-11);if([...now,...old].some(v=>v==null)||avg(old)<500)continue;const g=avg(now)/avg(old)-1;if(g>=.3)S.push({b,a,y,g})}
+ const K=J.S.K,S=[];for(const b in J.S.D){const a=J.S.D[b],y=a.map((v,i)=>i<12||v==null||a[i-12]==null||a[i-12]<500?null:Math.round((v/a[i-12]-1)*100));
+  const g=J.S.G[b];if(g>=.3)S.push({b,a,y,g,c:J.S.C[b]})}
  S.sort((a,b)=>b.g-a.g);
- if(S.length)C1.set({few:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.slice(0,25).map(r=>{const a=r.a.slice(s,e+1),y=r.y.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0));
-   return{b:r.b,h:a.map(v=>v==null?null:v/mx),t:y.map(v=>v==null?null:Math.min(v,999)),hot:y.map(v=>v!=null&&v>=50),pr:a.map(v=>-(v||0)),tip:i=>a[i]==null?'자료 없음':`하루 ${a[i]>=10000?Math.round(a[i]/10000)+'만':a[i].toLocaleString()}${y[i]==null?'':` · YoY ${y[i]>0?'+':''}${y[i]}%`}`}})});
+ if(S.length)C1.set({few:1,sub:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.slice(0,50).map(r=>{const a=r.a.slice(s,e+1),y=r.y.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0));
+   return{b:r.b,c:r.c,h:a.map(v=>v==null?null:v/mx),t:y.map(v=>v==null?null:Math.min(v,999)),hot:y.map(v=>v!=null&&v>=50),pr:a.map(v=>-(v||0)),tip:i=>a[i]==null?'자료 없음':`하루 ${a[i]>=10000?Math.round(a[i]/10000)+'만':a[i].toLocaleString()}${y[i]==null?'':` · YoY ${y[i]>0?'+':''}${y[i]}%`}`}})});
  else $('c1').textContent='자료 준비 중';
- $('f1').textContent=`산 높이는 검색량(브랜드마다 자기 최고치 기준), 숫자는 YoY(999 넘으면 999), 노란색은 50% 이상 · 최근 석 달 검색량이 1년 전보다 30% 이상 늘어난 순 · 등록한 검색어 ${Object.keys(J.S.D).length}개 기준 · 자료: 더우인 지수${J.S.last?` (~${day(J.S.last,6)})`:''}`;
+ $('f1').textContent=`산 높이는 검색량(브랜드마다 자기 최고치 기준), 숫자는 YoY(999 넘으면 999), 노란색은 50% 이상 · 최근 13주 검색량(중간값)이 1년 전보다 30% 이상 늘어난 순, 한두 주 튄 것은 빠짐 · 검색어 ${Object.keys(J.S.D).length}개 기준 · 자료: 더우인 지수${J.S.last?` (~${day(J.S.last,6)})`:''}`;
  // 순위
  const R=[];let last='';for(const c of CATS){const m=J.D[c],[,e]=ends(Object.values(m).map(v=>v[1]));if(J.B[c].last>last)last=J.B[c].last;
   const ok=i=>!J.B[c].blank[1].includes(i),g=[];for(let i=e;i>=12&&g.length<3;i--)if(ok(i)&&ok(i-12))g.push(i);if(g.length<3)continue;
