@@ -1,14 +1,39 @@
 # Apify 무료 크레딧으로 받을 더우인 검색어, 위에서부터(app/dyget.py). 화면에 쓰려면 dyword_ko.tsv 나 dyword_merge.tsv 에도 적을 것
-cfm
-cf手游
+蒙口
+安耐晒
 阿迪
 神奇宝贝
+cfm
+cf手游
 小米su7
 小米yu7
-hirono
-方特欢乐世界
+鬼塚虎
+祖马龙
+卡洛驰
+拉尔夫劳伦
 潘多拉手链
-美的空调
+地方特色
+我的小菜园
+沙漠骆驼
+骆驼祥子
+骆驼奶
+山姆哥
+爱玛家
+迪奥戈
+刘兰芝
+姑苏蓝氏
+白象居
+mlbb
+阿迪达斯adidas
+adidas阿迪达斯
+newbalance
+新百伦newbalance
+卡骆驰crocs
+crocs卡骆驰
+无印良品muji
+muji无印良品
+kfc肯德基
+肯德基kfc
 韩国火鸡面
 奶油火鸡面
 火鸡面酱
@@ -20,61 +45,35 @@ buldak
 库迪
 蜜雪
 山姆
-popmart
-uniqlo
 nike
 adidas
-arcteryx
-salomon
-fila
 new balance
-asics
-descente
-ralph lauren
-the north face
-kailas
 chagee
 奈雪
 kfc
 sushiro
 chiikawa
 switch2
-dji
-dyson
 石头扫地机
 bambulab
-valorant
 瓦罗兰特
-anker
 名创
 亚朵酒店
-songmont
 北京环球
-缪缪
-jo malone
-lancome
-estee lauder
 卡骆驰
-skinceuticals
 yonex
-onitsuka tiger
 达美乐披萨
 三角洲
 dnf
 洛克王国世界
 黑神话
 switch
-pokemon
 上海迪士尼乐园
 老铺
 dior
-hermes
-cartier
 gucci
 loewe
-swarovski
 moncler
-puma
 宝可梦
 zanmang loopy
 香奈儿

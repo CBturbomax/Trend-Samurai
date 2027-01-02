@@ -53,12 +53,12 @@ function chart(id,o){
   if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.rt&&!ph?30:0,rw=o.rt?(ph?50:128):0,x0=(ph?104:380)+cw,st=(W-x0-4-rw)/n,WR=W-rw,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
   const yl=ks.map((k,i)=>i&&(mon?k.endsWith('-01'):k[0]==='1')?`<line class="yl" x1="${(L+st*i).toFixed(1)}" x2="${(L+st*i).toFixed(1)}" y1="0" y2="99999" stroke="#35424e"/>`:'').join('');
   // 2022년 6월: 집계 기준 변경 추정. 공식 공지는 못 찾음. 5/15 주와 6/12 주 사이 30위 안 브랜드가 업종 평균 46% 바뀌고(평소 4주 16%, 다른 때 최대 23%) 석 달 뒤에도 그대로임. 게임은 변화 없음, 건강·여행·외식은 그 전 자료 없음
-  const ci=o.cut?ks.findIndex(k=>k===(mon?'2022-06':'3Q22')):-1,cut=ci>0?`<line x1="${(L+st*ci).toFixed(1)}" x2="${(L+st*ci).toFixed(1)}" y1="0" y2="99999" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`:'';
+  const ci=o.cut?ks.findIndex(k=>k===o.cut[mon?0:1]):-1,cut=ci>0?`<line x1="${(L+st*ci).toFixed(1)}" x2="${(L+st*ci).toFixed(1)}" y1="0" y2="99999" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`:'';
   let H,g='';
   if(mon){H=40;ks.forEach((k,i)=>{const mo=+k.slice(5);if(mo===1||(!i&&(13-mo)*st>46))if((n-i)*st>34)g+=T(X(i)-st/2+4,15,16,k.slice(0,4),'#fff','start');if(st>=17||mo%(st*3<20?6:3)===1)g+=T(X(i),34,14,mo+(st>=30?'월':''),'#dfe5ea')})}
   else if(st>=34){H=24;ks.forEach((k,i)=>g+=T(X(i),17,14,k))}
   else{H=44;ks.forEach((k,i)=>g+=`<text transform="translate(${X(i)+5} 40) rotate(-90)" font-size="14" fill="#fff">${k}</text>`)}
-  if(cut){const lx=L+st*ci,r=lx>W-160;H+=20;g=`<g transform="translate(0 20)">${g}</g>`+T(lx+(r?-6:6),14,14,'집계 기준 변경 추정','#ED7D31',r?'end':'start',' stroke="#161d25" stroke-width="5" paint-order="stroke"')}
+  if(cut){const lx=L+st*ci,r=lx>W-160;H+=20;g=`<g transform="translate(0 20)">${g}</g>`+T(lx+(r?-6:6),14,14,o.cut[2],'#ED7D31',r?'end':'start',' stroke="#161d25" stroke-width="5" paint-order="stroke"')}
   if(o.rt)g+=ph?T(W-3,15,12,'3개월','#fff','end')+T(W-3,33,12,'YoY','#93a3b1','end'):T(W-62,34,14,'최근 3개월','#fff','end')+T(W-4,34,14,'YoY','#fff','end');
   const dh=`<svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="transparent"/><rect class="bx" y="0" height="${H}" width="0" fill="#FFCB05" opacity=".3"/>${yl}${cut}${g}</svg>`;
   let y=2,pv=null,sh=`<defs><linearGradient id="gr${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B9BD5"/><stop offset="1" stop-color="#5B9BD5" stop-opacity=".3"/></linearGradient></defs>`,lb='',mt='',tv='';const pos=[];
@@ -125,7 +125,7 @@ function chart(id,o){
  return{draw,set(p){o=p;z=null;past=[];draw(1)}}}
 
 /* ── 1. 전체 순위: 업종 하나의 모든 브랜드 ── */
-const CATS=Object.keys(J.D);let tab=0,cat=CATS[0],u=1,all=1;
+const CATS=Object.keys(J.D),cutR=c=>c==='게임'?['2023-06','3Q23','집계 기준 변경 추정','2023-05-28']:['건강','여행','외식'].includes(c)?0:['2022-06','3Q22','집계 기준 변경 추정','2022-06-05'];let tab=0,cat=CATS[0],u=1,all=1;
 // 신고가: 최근 3개월 안에 지금까지 가장 높은 달이 나온 것. 순위는 전보다 올라야 하고(1위 유지는 아님), 검색량은 1년 넘게 기록이 있는 것만
 const hiR=(c,b)=>{const p=J.D[c][b][1],e=p.length-3,f=l=>Math.min(99,...l.filter(Boolean)),n=f(p.slice(e));return n<f(p.slice(0,e))};
 const hiS=b=>{const a=J.S.D[b],m=Math.max(...a.map(v=>v||0));return J.S.V[b]>0&&a.filter(v=>v!=null).length>12&&a.lastIndexOf(m)>=a.length-3};
@@ -135,10 +135,10 @@ function rows0(s,e){const R=[];for(const c of cat==='전체'?CATS:[cat])for(cons
  return R.sort((a,b)=>(a.now<=10?a.now:99)-(b.now<=10?b.now:99)||b.l-a.l||a.best-b.best||a.now-b.now)}   // 지금 10위 안은 순위순, 그 아래는 최근까지 10위 안에 있던 순
 const ends=(ls)=>{let a=1e9,b=-1;ls.forEach(l=>l.forEach((v,i)=>{if(v){a=Math.min(a,i);b=Math.max(b,i)}}));return[a,b]};
 const C0=chart('c0',{keys:J.K[1],rows:()=>[]}),C1=chart('c1',{keys:J.K[1],rows:()=>[]});
-function view0(){const tt=cat==='전체',cs=tt?CATS:[cat],I=tt?{blank:[[],[]],from:cs.map(c=>J.B[c].from).sort()[0],last:cs.map(c=>J.B[c].last).sort().pop()}:J.B[cat],[a,b]=ends(cs.flatMap(c=>Object.values(J.D[c]).map(v=>v[u]))),CT=!tt&&!['게임','건강','여행','외식'].includes(cat),any=all||cs.some(c=>Object.keys(J.D[c]).some(b=>hiR(c,b)));
+function view0(){const tt=cat==='전체',cs=tt?CATS:[cat],I=tt?{blank:[[],[]],from:cs.map(c=>J.B[c].from).sort()[0],last:cs.map(c=>J.B[c].last).sort().pop()}:J.B[cat],[a,b]=ends(cs.flatMap(c=>Object.values(J.D[c]).map(v=>v[u]))),CT=tt?0:cutR(cat),any=all||cs.some(c=>Object.keys(J.D[c]).some(b=>hiR(c,b)));
  $('n').innerHTML=['전체',...CATS].map(k=>`<button data-c="${k}" class="${k===cat?'on':''}">${k}</button>`).join('');$('t0').textContent=(tt?'':cat+' ')+(all?'브랜드 순위 (위)':'순위 신고가 (위)');$('u').innerHTML=B('u',['분기','월'],u);$('o').innerHTML=B('o',['신고가','전체 브랜드'],all);
  if(!any)$('c0').innerHTML='<p class="no">최근 3개월 안에 나온 신고가가 없습니다</p>';else C0.set({cut:CT,keys:J.K[u],from:a,to:b,blank:I.blank[u],rows:rows0});
- $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · ${!all?'최근 3개월 안에 지금까지 가장 높은 월 순위에 오른 브랜드':tt?'업종마다 지금 10위 안인 브랜드':'한 번이라도 10위 안에 든 브랜드'} · 브랜드를 누르면 주간 차트 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위${CT&&I.from<'2022-06'?' · 주황 점선: 2022년 6월, 더우인 집계가 바뀐 것으로 보이는 때(앞뒤를 바로 비교하기 어려움)':''} · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
+ $('f0').textContent=`산이 높을수록 상위, 노란 점은 3위 안, 빈 곳은 30위 밖${I.blank[u].length?', 회색 칸은 자료 없음':''} · ${!all?'최근 3개월 안에 지금까지 가장 높은 월 순위에 오른 브랜드':tt?'업종마다 지금 10위 안인 브랜드':'한 번이라도 10위 안에 든 브랜드'} · 브랜드를 누르면 주간 차트 · 더우인 주간 순위를 ${u?'월':'분기'}평균으로 다시 매긴 순위${CT&&I.from<CT[0]?` · 주황 점선: ${kn(CT[0])}, 더우인 집계가 바뀐 것으로 보이는 때(앞뒤를 바로 비교하기 어려움)`:''} · 자료: 더우인 브랜드 순위 (${day(I.from)}~${day(I.last,6)})`}
 
 /* ── 2. 검색량 ── */
 let sc='전체',wide=0;
@@ -151,7 +151,7 @@ function view1(){
  S.sort((a,b)=>b.v-a.v);
  $('n1').innerHTML=CS.map(k=>`<button data-sc="${k}" class="${k===sc?'on':''}">${k}</button>`).join('');
  $('t1').textContent=`더우인 검색량 ${wide?'순위':'신고가'} (일평균)`;$('w').innerHTML=B('w',['신고가','전체 브랜드'],wide);
- if(S.length)C1.set({few:1,sub:1,rt:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.map(r=>{const a=r.a.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0)),top={},fine=a.length<=24;
+ if(S.length)C1.set({cut:['2023-01','1Q23','집계 방식 변경'],few:1,sub:1,rt:1,keys:K,from:12,to:K.length-1,rows:(s,e)=>S.map(r=>{const a=r.a.slice(s,e+1),mx=Math.max(1,...a.map(v=>v||0)),top={},fine=a.length<=24;
    a.forEach((v,i)=>{const k=K[s+i],q=fine?k.slice(0,4)+Math.ceil(k.slice(5)/3):k.slice(0,4);if(v&&v>=mx*.12&&(top[q]==null||v>a[top[q]]))top[q]=i});
    const on=new Set(Object.values(top)),g=r.g==null?null:Math.round(r.g*100);
    return{b:r.b,c:r.c,mx,v:man(r.v),g:g==null?'':g>=1000?Math.round(g/100+1)+'배':(g>0?'+':'')+g+'%',gh:g>=50,h:a.map(v=>v==null?null:v/mx),t:a.map((v,i)=>on.has(i)?man(v):null),hot:a.map(v=>v===mx),pr:a.map(v=>-(v||0)),tip:i=>a[i]==null?'자료 없음':man(a[i])}})});
@@ -168,16 +168,16 @@ const DL=$('dl'),CU='#FE2C55',CR='#5B9BD5',WEEK=6048e5;let lst=[],at=0,zz=null,p
 const got={},load=k=>got[k]||(got[k]=fetch('/api/douyin_week?k='+k).then(r=>{if(!r.ok)throw 0;return r.json()}).then(v=>got['_'+k]=v).catch(e=>{delete got[k];throw e}));
 const pre=()=>{load(tab?'s':'r').catch(()=>{}).then(()=>load(tab?'r':'s')).catch(()=>{})};
 function show(i,l){lst=l;open1(i);if(!DL.open){DL.showModal();DL.focus();history.pushState({dl:1},'')}}
-function open1(i){at=i;zz=null;pz=[];const b=lst[i][0];$('dt').innerHTML=esc(b)+(J.N[b]?`<i>${esc(J.N[b])}</i>`:'');$('dp').textContent=tkf(b);const mg=(J.S.M||{})[SN[b]||b];$('dm').textContent=mg?'합친 검색어: '+mg.join(', '):'';
+function open1(i){at=i;zz=null;pz=[];const b=lst[i][0];$('dt').innerHTML=esc(b)+(J.N[b]?`<i>${esc(J.N[b])}</i>`:'');$('dp').textContent=tkf(b);const mg=(J.S.M||{})[SN[b]||b],mx=(J.S.X||{})[SN[b]||b];$('dm').textContent=[mg&&'합친 검색어: '+[...new Set(mg)].join(', '),mx&&'뺀 검색어: '+mx.join(', ')].filter(Boolean).join(' · ');
  document.querySelectorAll('[data-go]').forEach(x=>x.disabled=lst.length<2);
  if(got._s&&got._r){panels();return week()}$('wk').textContent='불러오는 중…';
  Promise.all([load('s'),load('r')]).then(()=>{if(at===i){panels();week()}}).catch(()=>{$('wk').textContent='불러오지 못했어요. 다시 눌러 주세요.'})}
 // 제품 이름은 순위에 회사(브랜드) 이름으로 올라옴
 const SN={'삼양':'불닭볶음면'},UP={'불닭볶음면':'삼양','라부부':'팝마트','트윙클트윙클':'팝마트','스컬판다':'팝마트','크라이베이비':'팝마트','히로노':'팝마트'};
 function panels(){const[b0,c]=lst[at];let b=b0;PN=[];const s=got._s[b]||got._s[SN[b]];
- if(s){const d0=Date.parse(s[0]),D=[],V=[];s[1].forEach((v,i)=>{if(v!=null){D.push(d0+i*WEEK);V.push(v)}});PN.push({D,V,c:CU,cut:1,n:'더우인 검색 지수 (주간)'})}
+ if(s){const d0=Date.parse(s[0]),D=[],V=[];s[1].forEach((v,i)=>{if(v!=null){D.push(d0+i*WEEK);V.push(v)}});PN.push({D,V,c:CU,cut:'2023-01-02',n:'더우인 검색 지수 (주간)'})}
  const Q=got._r;if(UP[b]&&!CATS.some(k=>Q[k]&&Q[k].N.includes(b)))b=UP[b];const cs=CATS.filter(k=>Q[k]&&Q[k].N.includes(b)),cn=k=>{const x=Q[k].N.indexOf(b);return Q[k].R.filter(r=>r.includes(x)).length},k=cs.includes(c)?c:cs.includes(cat)&&!tab?cat:cs.sort((x,y)=>cn(y)-cn(x))[0];
- if(k){const q=Q[k],x=q.N.indexOf(b);PN.push({D:q.W.map(w=>Date.parse(w)),V:q.R.map(r=>r.indexOf(x)+1||null),c:CR,r:1,cut:!['게임','건강','여행','외식'].includes(k),n:`${b===b0?'':b+' · '}더우인 ${k} 순위 (주간, 위)`})}}
+ if(k){const q=Q[k],x=q.N.indexOf(b);PN.push({D:q.W.map(w=>Date.parse(w)),V:q.R.map(r=>r.indexOf(x)+1||null),c:CR,r:1,cut:(cutR(k)||[])[3],n:`${b===b0?'':b+' · '}더우인 ${k} 순위 (주간, 위)`})}}
 function week(){if(!PN.length){$('wk').textContent='주간 자료가 없어요';return}
  const t0=zz?zz[0]:Math.min(...PN.map(p=>p.D[0])),t1=zz?zz[1]:Math.max(...PN.map(p=>p.D[p.D.length-1]));wg=[];$('wk').innerHTML=PN.map(p=>pane(p,t0,t1)).join('')+(PN.some(p=>p.r)?'':'<p class="no" style="padding:10px 0 4px">더우인 순위: 30위 안에 든 적 없음</p>')}
 function pane(P,t0,t1){const I=[];P.D.forEach((d,i)=>{if(d>=t0-WEEK/2&&d<=t1+WEEK/2)I.push(i)});const D=I.map(i=>P.D[i]),V=I.map(i=>P.V[i]),n=D.length,two=PN.length>1,ph=phone(),W=ph?420:1020,H=ph?(two?262:340):(two?318:470),L=ph?47:58,RR=W-(ph?12:22),T0=ph?44:48,BB=H-(ph?30:34),f=ph?13:15,sp=Math.max(1,t1-t0),xt=t=>L+(RR-L)*(t-t0)/sp,X=i=>xt(D[i]);
@@ -187,7 +187,7 @@ function pane(P,t0,t1){const I=[];P.D.forEach((d,i)=>{if(d>=t0-WEEK/2&&d<=t1+WEE
  for(const v of tk)g+=`<line x1="${L}" x2="${RR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#26303a"/>`+T(L-7,Y(v)+5,f,!P.r&&v>=1e4?+(v/1e4).toFixed(2)+'만':v.toLocaleString(),'#fff','end');
  const wm=(RR-L)/(sp/2629746e3),sm=[1,2,3,6].find(k=>k*wm>=(ph?62:76))||(12*wm>=(ph?32:40)?12:24),d0=new Date(t0);
  for(let k=d0.getUTCFullYear()*12+d0.getUTCMonth();;k++){const x=xt(Date.UTC(Math.floor(k/12),k%12,1));if(x>RR)break;if(x<L-1||(sm>12?k%24:k%sm))continue;const yr=k%12===0;g+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T0}" y2="${BB}" stroke="${yr?'#3a4754':'#26303a'}"/>`;const dl=Math.floor(k/12)%100+'년'+(sm>=12?'':' '+(k%12+1)+'월'),hw=dl.length*f*.36;if(x<W-hw)g+=T(x,BB+(ph?20:23),f,dl,'#fff',x-hw<0?'start':'middle')}
- const cx0=xt(Date.parse(P.r?'2022-06-05':'2023-01-02')),cut=P.cut&&cx0>L&&cx0<RR-130;if(P.cut&&cx0>L&&cx0<RR-130)g+=`<line x1="${cx0.toFixed(1)}" x2="${cx0.toFixed(1)}" y1="${T0}" y2="${BB}" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ const cx0=xt(Date.parse(P.cut||0)),cut=P.cut&&cx0>L&&cx0<RR-130;if(P.cut&&cx0>L&&cx0<RR-130)g+=`<line x1="${cx0.toFixed(1)}" x2="${cx0.toFixed(1)}" y1="${T0}" y2="${BB}" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`;
  // 순위 밖 주는 바닥(31)으로, 자료가 빠진 주는 잇되 6주 넘게 비면 끊음
  let ln='',ar='',s=-1;const yy=j=>Y(V[j]??31).toFixed(1),end=i=>{if(s<0)return;let d='';for(let j=s;j<=i;j++)d+=`${j>s?'L':'M'}${X(j).toFixed(1)} ${yy(j)}`;if(i===s)g+=`<circle cx="${X(s).toFixed(1)}" cy="${yy(s)}" r="2.2" fill="${P.c}"/>`;ln+=d;ar+=`${d}L${X(i).toFixed(1)} ${BB}L${X(s).toFixed(1)} ${BB}Z`;s=-1};
  for(let i=0;i<n;i++){if(s>=0&&D[i]-D[i-1]>WEEK*6.5)end(i-1);if(s<0)s=i}end(n-1);

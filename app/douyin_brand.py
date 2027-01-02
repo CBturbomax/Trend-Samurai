@@ -34,6 +34,7 @@ LOCK = threading.Lock()
 _OUT = {"at": 0}   # b 화면 자료, s 주간 검색 지수, r 주간 순위 — 셋 다 압축해 둔 것
 _BUILD = threading.Lock()
 LASTW = {}   # 검색어 → (마지막 주, 합쳐지는 검색어), dyget 이 묵은 것부터 다시 받는 데 씀
+FAKE = re.compile("测试|^美妆账号$")   # 순위에 섞여 나온 더우인 내부 시험 계정
 _WK = {}   # 이름 → {주: 검색 지수}, 눌러서 보는 주간 차트용(_search 가 채움)
 
 
@@ -130,7 +131,7 @@ def _weeks():
     w = {c: {k: [n[i] for i in v] for k, v in ws.items()} for c, ws in d["weeks"].items()}
     for r in q("SELECT cat, week, names FROM dy_brand"):
         w.setdefault(r["cat"], {})[r["week"]] = json.loads(r["names"])
-    return w
+    return {c: {k: [z for z in v if not FAKE.search(z)] for k, v in ws.items()} for c, ws in w.items()}
 
 
 def _namer():
@@ -200,41 +201,65 @@ def _ranks():
 SUB = "2023-01-02"   # 이 주부터 지수가 '그 낱말이 들어간 검색'을 모두 셈. 그전에는 낱말마다 따로
 
 
-def _union(ws):
-    """같은 브랜드 낱말들을 겹치지 않게 더하는 계수. 다른 낱말을 품은 긴 낱말은 이미 세어졌으니 0,
-    두 낱말을 함께 품었으면(삼양 + 불닭볶음면) 두 번 세어졌으니 한 번 뺌."""
-    n = {w: w.replace(" ", "").lower() for w in ws}
+def _union(ws, cut=()):
+    """같은 브랜드 낱말들(ws)을 겹치지 않게 더하고, 뜻이 다른 긴 말(cut)은 빼는 계수. 다른 낱말을 품은 긴 낱말은 이미 세어졌으니 0,
+    두 낱말을 함께 품었으면(삼양 + 불닭볶음면) 두 번 세어졌으니 한 번 뺌. cut 은 그것을 품은 낱말 수만큼 뺌(아이마 - 산후조리원 '아이마네')."""
+    n = {w: w.replace(" ", "").lower() for w in (*ws, *cut)}
     top = [w for w in ws if not any(v != w and n[v] in n[w] for v in ws)]
-    return {w: 1 if w in top else 1 - sum(n[t] in n[w] for t in top) for w in ws}
+    k = {w: 1 if w in top else 1 - sum(n[t] in n[w] for t in top) for w in ws}
+    return {**k, **{w: -sum(n[t] in n[w] for t in top) for w in cut}}
+
+
+def _pairs():
+    """dyword_merge.tsv → [(검색어, 대표 검색어, 화면 이름, 종류)]. 종류: '+' 합침, '-' 뺌, '!' 뺌(값을 받기 전에는 브랜드를 안 보여 줌)."""
+    out = []
+    for line in open(SEED / "dyword_merge.tsv", encoding="utf-8"):
+        p = line.rstrip("\n").split("\t")
+        if len(p) >= 3 and not line.startswith("#"):
+            out.append((p[0], p[1], p[2].lstrip("-!"), p[2][0] if p[2][0] in "-!" else "+"))
+    return out
 
 
 def _merge(W):
-    """같은 브랜드의 다른 검색어(dyword_merge.tsv)를 주마다 합침. 마지막 주가 다르면 짧은 쪽에서 끊고, 8주 넘게 뒤처진 낱말은 아예 안 더함(끝에서 값이 꺾여 보이지 않게)."""
+    """검색어를 주마다 합치고 뺌. 마지막 주가 다르면 짧은 쪽에서 끊고, 8주 넘게 뒤처진 낱말은 아예 안 씀(끝에서 값이 꺾여 보이지 않게).
+    → ({대표: [합친 이름]}, {대표: [뺀 이름]}, 지금 값에 실제로 쓰인 낱말)"""
     far = lambda a, b: (dt.date.fromisoformat(a) - dt.date.fromisoformat(b)).days
-    add = collections.defaultdict(list)
-    for line in open(SEED / "dyword_merge.tsv", encoding="utf-8"):
-        p = line.rstrip("\n").split("\t")
-        if len(p) >= 3 and not line.startswith("#") and p[0] in W:
-            v = W.pop(p[0])
-            if p[1] in W:
-                add[p[1]].append((p[2], v, p[0]))
-    out = {}
+    add, hold = collections.defaultdict(list), set()
+    for w, z, name, kind in _pairs():
+        if kind == "!" and w not in W:
+            hold.add(z)
+        v = W.pop(w, None)
+        if v and W.get(z):
+            add[z].append((name, v, w, kind))
+    for z in hold:
+        W.pop(z, None)
+    plus, minus, live = {}, {}, {z for z in W if z not in add}
     for z, l in add.items():
-        m = W[z]
-        l = [e for e in l if far(max(m), max(e[1])) <= 56]
-        if l:
-            end = min([max(m), *(max(v) for _, v, _ in l)])
-            g = {z: m, **{w: v for _, v, w in l}}
-            memo = {}   # 그 주에 값이 있는 낱말끼리만 따짐(짧은 말이 아직 수록되기 전 주를 잃지 않게)
-            def tot(w):
-                has = tuple(a for a in g if g[a].get(w))
-                if w < SUB:
-                    return sum(g[a][w] for a in has)
-                k = memo.get(has) or memo.setdefault(has, _union(has))
-                return max(0, sum(g[a][w] * k[a] for a in has))
-            W[z] = {w: tot(w) for w in m if w <= end}
-            out[z] = [n for n, _, _ in l]
-    return out
+        if z not in W:
+            continue
+        g = {z: W[z], **{w: v for _, v, w, _ in l}}
+        cut = {w for _, _, w, kind in l if kind != "+"}
+        memo = {}
+
+        def coef(has):   # 그 주에 값이 있는 낱말끼리만 따짐(짧은 말이 아직 수록되기 전 주를 잃지 않게)
+            return memo.get(has) or memo.setdefault(has, _union([a for a in has if a not in cut], [a for a in has if a in cut]))
+        top = max(max(v) for v in g.values())
+        g = {a: v for a, v in g.items() if far(top, max(v)) <= 56 or a == z}
+        now = {a for a, k in coef(tuple(g)).items() if k}   # 계수가 0인 낱말(긴 말)은 묵어도 됨
+        end = min(max(g[a]) for a in now)
+        live |= now
+
+        def tot(w):
+            has = tuple(a for a in g if g[a].get(w))
+            if w < SUB:
+                return sum(g[a][w] for a in has if a not in cut)
+            return max(0, sum(g[a][w] * k for a, k in coef(has).items()))
+        W[z] = {w: tot(w) for w in sorted({w for a, v in g.items() if a not in cut for w in v}) if w <= end}
+        for o, ks in ((plus, "+"), (minus, "-!")):
+            ns = [n for n, _, w, kind in l if kind in ks and w in g]
+            if ns:
+                o[z] = ns
+    return plus, minus, live
 
 
 def _search():
@@ -258,16 +283,19 @@ def _search():
             W[t] = {**W.get(t, {}), **by[r["id"]]}
             ko[t] = z.get("ko") or r["name"]
     from . import dyget
-    mg = {p[0]: p[1] for p in (l.rstrip("\n").split("\t") for l in open(SEED / "dyword_merge.tsv", encoding="utf-8")) if len(p) >= 3 and p[0][0] != "#"}
+    mg = {w: z for w, z, _, _ in _pairs()}
     for z, v in dyget.load().items():   # 무료 크레딧으로 저절로 받은 값(app/dyget.py)이 더 새것
-        if v.get("w") and (z in W or z in info or z in mg):
-            W[z] = {**W.get(z, {}), **v["w"]}
+        if z in W or z in info or z in mg:
+            W[z] = {**W.get(z, {}), **(v.get("w") or {})}   # 비어 있으면 더우인에 없는 말(아주 적음)
+    ends = {z: max(v) for z, v in W.items() if v}
+    plus, minus, live = _merge(W)
     W = {z: v for z, v in W.items() if v}
     LASTW.clear()
-    LASTW.update({z: (max(v), mg.get(z, z)) for z, v in W.items()})
+    LASTW.update({z: (e, mg.get(z, z)) for z, e in ends.items() if z in live})
     if not W:
-        return {"K": [], "D": {}, "G": {}, "V": {}, "C": {}, "M": {}, "last": None}
-    M = {(info.get(z) or (ko.get(z) or z,))[0]: [(info.get(z) or (ko.get(z) or z,))[0], *l] for z, l in _merge(W).items()}
+        return {"K": [], "D": {}, "G": {}, "V": {}, "C": {}, "M": {}, "X": {}, "last": None}
+    nm = lambda z: (info.get(z) or (ko.get(z) or z,))[0]
+    M, X = {nm(z): [nm(z), *l] for z, l in plus.items()}, {nm(z): l for z, l in minus.items()}
     last = max(max(v) for v in W.values())
     K = _months("2020-01", last[:7])
     D, G, V, cats, wks = {}, {}, {}, {}, {}   # V = 최근 13주 중간값(검색량 순서)
@@ -290,7 +318,7 @@ def _search():
         if len(now) >= 10 and len(old) >= 10 and statistics.median(old) >= 500:
             G[name] = round(statistics.median(now) / statistics.median(old) - 1, 3)
     _WK.update(wks)
-    return {"K": K, "D": D, "G": G, "V": V, "C": cats, "M": M, "last": last}
+    return {"K": K, "D": D, "G": G, "V": V, "C": cats, "M": M, "X": X, "last": last}
 
 
 def _about():

@@ -3,13 +3,12 @@
 # douyin_brand._merge 가 겹친 것을 빼고 합침. 그전 주는 낱말마다 따로 셌으므로 다 더함.
 # 사진 검색 주소까지 세므로 0~9·a~f 로만 된 짧은 말(cf, 3ce)은 값이 가짜. 뜻이 여럿인 말(美的, 小野, 潘多拉)도 마찬가지
 # 짧은 영어·숫자는 엉뚱한 말에도 걸림(byd→daybyday, 九号→선저우 19호, kolon→michikolondon, 普拉达→영화 제목). 그런 것은 넣지 말 것
+# 대표 검색어의 5%가 안 되는 영어 별칭은 넣지 말 것(두 이름을 같이 친 검색이 두 번 세어지는 오차가 더 큼). 큰 것은 같이 친 말(adidas阿迪达斯)도 넣으면 저절로 한 번 빠짐
+# 이름 앞에 - 를 붙이면 뺌(대표 검색어를 품었지만 뜻이 다른 말). ! 는 뺄 값을 받기 전까지 브랜드를 안 보여 줌
 三养	火鸡面	삼양
 三养火鸡面	火鸡面	삼양 불닭볶음면
 labubu	拉布布	labubu
 muji	无印良品	muji
-露露乐蒙	lululemon	루루러멍
-insta360	影石	insta360
-birkenstock	勃肯	birkenstock
 韩国火鸡面	火鸡面	한국 불닭볶음면
 奶油火鸡面	火鸡面	크림 불닭
 火鸡面酱	火鸡面	불닭소스
@@ -20,61 +19,35 @@ buldak	火鸡面	buldak
 库迪	库迪咖啡	코티
 蜜雪	蜜雪冰城	미쉐 줄임말
 山姆	山姆超市	샘스
-popmart	泡泡玛特	popmart
-uniqlo	优衣库	uniqlo
 nike	耐克	nike
 adidas	阿迪达斯	adidas
-arcteryx	始祖鸟	arcteryx
-salomon	萨洛蒙	salomon
-fila	斐乐	fila
 new balance	新百伦	new balance
-asics	亚瑟士	asics
-descente	迪桑特	descente
-ralph lauren	拉夫劳伦	ralph lauren
-the north face	北面	the north face
-kailas	凯乐石	kailas
 chagee	霸王茶姬	chagee
 奈雪	奈雪的茶	나이쉐 줄임말
 kfc	肯德基	KFC
 sushiro	寿司郎	sushiro
 chiikawa	吉伊卡哇	chiikawa
 switch2	任天堂	스위치2
-dji	大疆	DJI
-dyson	戴森	dyson
 石头扫地机	石头科技	로보락 청소기
 bambulab	拓竹	bambulab
-valorant	无畏契约	valorant
 瓦罗兰特	无畏契约	발로란트 소리 이름
-anker	安克	anker
 名创	名创优品	미니소 줄임말
 亚朵酒店	亚朵	아투어 호텔
-songmont	山下有松	songmont
 北京环球	北京环球影城	베이징 유니버설
-缪缪	miumiu	미우미우 중국어 이름
-jo malone	祖玛珑	jo malone
-lancome	兰蔻	lancome
-estee lauder	雅诗兰黛	estee lauder
 卡骆驰	crocs	크록스 중국어 이름
-skinceuticals	修丽可	skinceuticals
 yonex	尤尼克斯	yonex
-onitsuka tiger	鬼冢虎	onitsuka tiger
 达美乐披萨	达美乐	도미노피자
 三角洲	三角洲行动	델타 줄임말
 dnf	地下城与勇士	던파
 洛克王国世界	洛克王国	로코왕국 월드
 黑神话	黑神话悟空	검은신화
 switch	任天堂	스위치
-pokemon	宝可梦	pokemon
 上海迪士尼乐园	上海迪士尼	상하이 디즈니랜드
 老铺	老铺黄金	라오푸
 dior	迪奥	dior
-hermes	爱马仕	hermes
-cartier	卡地亚	cartier
 gucci	古驰	gucci
 loewe	罗意威	loewe
-swarovski	施华洛世奇	swarovski
 moncler	盟可睐	moncler
-puma	彪马	puma
 蔚来汽车	蔚来	니오 자동차
 极氪汽车	极氪	지커 자동차
 波司登羽绒服	波司登	보스덩 패딩
@@ -84,7 +57,6 @@ puma	彪马	puma
 零跑	零跑汽车	립모터 줄임말
 小鹏	小鹏汽车	샤오펑 줄임말
 锅圈	锅圈食汇	궈취안 줄임말
-勃肯鞋	勃肯	버켄스탁 신발
 雅迪电动车	雅迪	야디 전기오토바이
 王者	王者荣耀	왕자영요 줄임말
 爱玛	爱玛电动车	아이마 줄임말
@@ -94,3 +66,32 @@ cf手游	穿越火线	CF 모바일 게임
 神奇宝贝	宝可梦	포켓몬 옛 이름
 小米su7	小米汽车	샤오미 SU7
 小米yu7	小米汽车	샤오미 YU7
+蒙口	盟可睐	몽클 줄임말
+安耐晒	安热沙	아네사 옛 이름
+鬼塚虎	鬼冢虎	다른 표기
+祖马龙	祖玛珑	다른 표기
+卡洛驰	crocs	크록스 다른 표기
+拉尔夫劳伦	拉夫劳伦	랄프로렌 정식 이름
+阿迪达斯adidas	阿迪达斯	같이 친 것
+adidas阿迪达斯	阿迪达斯	같이 친 것
+newbalance	新百伦	newbalance
+新百伦newbalance	新百伦	같이 친 것
+卡骆驰crocs	crocs	같이 친 것
+crocs卡骆驰	crocs	같이 친 것
+无印良品muji	无印良品	같이 친 것
+muji无印良品	无印良品	같이 친 것
+kfc肯德基	肯德基	같이 친 것
+肯德基kfc	肯德基	같이 친 것
+勃肯鞋	勃肯	-비슷한 신발을 두루 부르는 말
+迪奥戈	迪奥	-축구 선수 디오구 조타
+爱玛家	爱玛电动车	-산후조리원 아이마네
+刘兰芝	兰芝	-옛 시 속 인물 유란지
+姑苏蓝氏	蓝氏	-소설 속 가문
+沙漠骆驼	骆驼	-노래 사막의 낙타
+骆驼祥子	骆驼	-소설 낙타샹즈
+骆驼奶	骆驼	-낙타 우유
+山姆哥	山姆超市	-인터넷 방송인
+白象居	白象	-충칭 아파트
+地方特色	方特	!지방 특색
+我的小菜园	小菜园	-텃밭 영상
+mlbb	mlb	-게임 모바일 레전드
