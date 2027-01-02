@@ -1,4 +1,4 @@
-"""더우인(중국 틱톡) 검색 지수 차트를 키워드마다 사진 한 장씩 텔레그램 Trend Samurai 채널로. 한 묶음(ROUND)에 키워드마다 한 번만 보냄."""
+"""더우인(중국 틱톡) 검색 지수 차트를 키워드마다 사진 한 장씩 봇과 본인의 1:1 대화방으로. 한 묶음(ROUND)에 키워드마다 한 번만 보냄."""
 import datetime as dt
 import html
 import json
@@ -9,7 +9,6 @@ import requests
 from . import tg, tgchart
 from .db import q, x
 
-CHAT = -1005943946685   # Trend Samurai 채널(신고가 알림이 가는 곳)
 ROUND = "2027-01-02"    # 사용자가 보내 달라고 한 날. 같은 묶음은 다시 안 보냄
 W, H = 820, 430
 NAMES = [l.split("=") for l in """popmart=팝마트
@@ -143,16 +142,17 @@ def run():
     todo = [i for i in items() if i[0] not in done]
     if not todo or not tg._tok():
         return
-    ch = tg._call("getChat", chat_id=CHAT)
-    if not ch.get("ok"):
-        print("더우인 사진: 채널에 못 보냄", ch.get("description"), flush=True)
+    me = [c for c in tg.chats() if c > 0]   # 봇과 1:1 로 이야기한 사람 = 본인 한 명이어야 함
+    if len(me) != 1:
+        print("더우인 사진: 1:1 대화방이", len(me), "개 → 멈춤", flush=True)
         return
-    n = tg._call("getChatMemberCount", chat_id=CHAT).get("result")
-    if not n or n > 4:   # 본인과 봇 말고 다른 사람이 보는 채널이면 멈추고 먼저 물어봄
-        print("더우인 사진: 채널 인원", n, "→ 멈춤", flush=True)
+    chat = me[0]
+    c = tg._call("getChat", chat_id=chat).get("result") or {}
+    who = " ".join(str(c.get(k) or "") for k in ("first_name", "last_name", "username")).strip()
+    if not any(w in who.lower() for w in ("cb", "chan", "park", "찬범")):
+        print("더우인 사진: 받는 사람 이름이 본인과 달라 멈춤", flush=True)
         return
-    print("더우인 사진: 채널 인원", n, flush=True)
-    print("더우인 사진:", ch["result"].get("title"), len(todo), "장 시작", flush=True)
+    print("더우인 사진: 본인 1:1 대화방 확인,", len(todo), "장 시작", flush=True)
     for j in range(0, len(todo), 15):
         part = todo[j:j + 15]
         for (k, name, pts), png in zip(part, tgchart.render_svgs([svg(n, p) for _, n, p in part])):
@@ -161,7 +161,7 @@ def run():
             ok = False
             for _ in range(4):
                 r = requests.post(f"https://api.telegram.org/bot{tg._tok()}/sendPhoto", timeout=90, files={"photo": ("c.png", png, "image/png")},
-                                  data={"chat_id": CHAT, "caption": cap, "parse_mode": "HTML", "disable_notification": bool(done)}).json()
+                                  data={"chat_id": chat, "caption": cap, "parse_mode": "HTML", "disable_notification": bool(done)}).json()
                 if r.get("ok"):
                     ok = True
                     break
