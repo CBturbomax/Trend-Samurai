@@ -29,6 +29,9 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const hh=v=>v?Math.pow((31-v)/30,2.6):null;   // 순위 → 산 높이(상위권 차이를 키움)
 const day=(t,p=0)=>{const q=new Date(t+'T00:00:00Z');q.setUTCDate(q.getUTCDate()+p);return `${q.getUTCFullYear()}.${q.getUTCMonth()+1}.${q.getUTCDate()}`};
 const kn=k=>k[4]==='-'?`${k.slice(2,4)}년 ${+k.slice(5)}월`:k;
+const tkr=b=>{const t=J.T&&J.T[b];if(!t)return;if(/^비상장/.test(t))return['비상장',1];if(/^상장 준비/.test(t))return['상장 준비 중',1];
+ const a=t.split(' · ')[0],m=a.replace(/\(.*/,'').trim(),i=m.lastIndexOf(' '),co=m.slice(0,i),c=m.slice(i+1).split('/')[0],n=(a.match(/\((.*)\)/)||[])[1]||'',q=/지분 \d+%|거래정지/.exec(n),x=q?q[0]:/매각/.test(n)?'매각 중':/지분|투자/.test(n)?'소수지분':'';
+ return[x?co+' '+c+' '+x.replace('지분 ',''):co===b||co.length>6?c:co+' '+c,0,x?c+' '+x:c]};
 const T=(x,y,s,t,f='#fff',a='middle',e='')=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${s}" fill="${f}" text-anchor="${a}"${e}>${t}</text>`;
 const B=(k,l,v)=>l.map((t,i)=>`<button data-${k}="${i}" class="${i===v?'on':''}">${t}</button>`).join('');
 
@@ -38,7 +41,7 @@ function chart(id,o){
  const el=$(id);let z=null,past=[],geo=null;
  const full=()=>[o.from||0,o.to??o.keys.length-1];
  function draw(){
-  if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.sub?(ph?0:78):0,x0=(ph?104:250)+cw,st=(W-x0-4)/n,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
+  if(!z)z=full();const[s,e]=z,ks=o.keys.slice(s,e+1),n=ks.length,ph=phone(),mon=ks[0][4]==='-',W=ph?420:1020,cw=o.sub?(ph?0:78):0,x0=(ph?104:262)+cw,st=(W-x0-4)/n,L=x0+2,X=i=>L+st*(i+.5),M=ph?28:32,R=o.rows(s,e);
   const yl=ks.map((k,i)=>i&&(mon?k.endsWith('-01'):k[0]==='1')?`<line x1="${(L+st*i).toFixed(1)}" x2="${(L+st*i).toFixed(1)}" y1="0" y2="99999" stroke="#35424e"/>`:'').join('');
   // 2022년 6월: 더우인 순위의 집계가 바뀐 자리(5/15 주와 6/12 주 사이에 거의 모든 업종의 브랜드가 한꺼번에 바뀜)
   const ci=o.cut?ks.findIndex(k=>k===(mon?'2022-06':'3Q22')):-1,cut=ci>0?`<line x1="${(L+st*ci).toFixed(1)}" x2="${(L+st*ci).toFixed(1)}" y1="0" y2="99999" stroke="#ED7D31" stroke-width="1.5" stroke-dasharray="5 4"/>`:'';
@@ -55,15 +58,18 @@ function chart(id,o){
    for(const i of q)if([...on].every(j=>Math.abs(i-j)*st>=(wd(i)+wd(j))/2))on.add(i);
    // 줄 간격: 윗줄 산·숫자와 안 겹칠 만큼만
    const tp=i=>r.h[i]*M+(on.has(i)?(r.hot[i]?23:17):3);let gp=Math.max(17,M*Math.max(...r.h.map(v=>v||0))+12);
-   r.h.forEach((v,i)=>{if(v!=null)gp=Math.max(gp,pv?(pv.h[i]!=null?tp(i)-(pv.on.has(i)?pv.h[i]*M+4:0):0):tp(i))});const ab=J.N[r.b];gp=Math.max(gp,ab&&ph?42:ph?27:34);
+   r.h.forEach((v,i)=>{if(v!=null)gp=Math.max(gp,pv?(pv.h[i]!=null?tp(i)-(pv.on.has(i)?pv.h[i]*M+4:0):0):tp(i))});const ab=J.N[r.b];const tk=tkr(r.b);gp=Math.max(gp,ph?27+(ab?15:0)+(tk?14:0):ab&&tk?44:34);
    y+=gp;r.on=on;pv=r;pos.push(y);
    let d='',p=null;const S=(x,h,m)=>{const Y=(y-h).toFixed(1),x1=x.toFixed(1);if(m)d+=`M${x1} ${y.toFixed(1)}`;else{const k=((p[0]+x)/2).toFixed(1);d+=`C${k} ${(y-p[1]).toFixed(1)} ${k} ${Y} ${x1} ${Y}`}p=[x,h]};
    r.h.forEach((v,i)=>{if(v==null)return;if(!i||r.h[i-1]==null)S(X(i)-st/2,0,1);S(X(i),v*M+1.5);if(i===n-1||r.h[i+1]==null){S(X(i)+st/2,0);d+='Z'}});
    const y0=pos.length>1?pos[pos.length-2]:0;sh+=`${ri%2?'':`<rect y="${y0.toFixed(1)}" width="${W}" height="${(y-y0).toFixed(1)}" fill="#fff" opacity=".045"/>`}<line x1="0" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#4a5a69"/><path d="${d}" fill="url(#gr${id})"/>`;
-   if(cw)lb+=T(6,y-11,13,r.c,'#93a3b1','start');
+   if(cw)lb+=T(6,y-(ab&&tk?16:11),13,r.c,'#93a3b1','start');
    const wd2=t=>[...t].reduce((a,c)=>a+(c>'\u2e80'?.9:c===' '?.3:.62),0),ds=' style="font-weight:400"',w=ph?94:118;
-   lb+=T(ph?x0-8:cw+10,y-(ph?ab?23:8:11),Math.min(ph?15:18,w/wd2(r.b)).toFixed(1),esc(r.b),'#fff',ph?'end':'start',' data-n=""');
-   if(ab)lb+=T(ph?x0-8:cw+136,y-(ph?8:11.5),Math.min(ph?12:13.5,(ph?94:108)/wd2(ab)).toFixed(1),esc(ab),'#8fb8dc',ph?'end':'start',ds);
+   const two=ab&&tk,fx=ph?x0-8:cw+134,fa=ph?'end':'start',fw=ph?94:120;
+   lb+=T(ph?x0-8:cw+10,y-(ph?8+(ab?15:0)+(tk?14:0):two?15:11),Math.min(ph?15:18,w/wd2(r.b)).toFixed(1),esc(r.b),'#fff',fa,' data-n=""');
+   if(ab)lb+=T(fx,y-(ph?tk?21:8:two?24:11.5),Math.min(ph?12:13.5,fw/wd2(ab)).toFixed(1),esc(ab),'#8fb8dc',fa,ds);
+   if(tk&&tk[2]&&fw/wd2(tk[0])<(ph?10.5:11.5))tk[0]=tk[2];
+   if(tk)lb+=T(fx,y-(ph?7:two?8:11.5),Math.min(ph?12:13.5,fw/wd2(tk[0])).toFixed(1),esc(tk[0]),tk[1]?'#7c8a97':'#8fd19e',fa,tk[1]?ds:'');
    let tx='';r.h.forEach((v,i)=>{if(v==null)return;const Y=y-v*M-1.5,hot=r.hot[i];if(hot&&(st>=19||on.has(i)||!o.few))lb+=`<circle cx="${X(i).toFixed(1)}" cy="${Y.toFixed(1)}" r="${st<19?3.2:5}" fill="#FFCB05" stroke="#161d25" stroke-width="1.5"/>`;
     if(on.has(i))tx+=T(Math.max(L+wd(i)/2-5,Math.min(X(i),W-wd(i)/2+2)),Y-(hot?8:5),hot?17:14.5,r.t[i],hot?'#FFCB05':'#fff','middle',' stroke="#161d25" stroke-width="3" paint-order="stroke"')});lb+=tx});
   const bl=(o.blank||[]).filter(i=>i>=s&&i<=e).map(i=>`<rect x="${(X(i-s)-st/2).toFixed(1)}" y="0" width="${st.toFixed(1)}" height="${y}" fill="#fff" opacity=".07"/>`).join('');
